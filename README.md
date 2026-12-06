@@ -2,6 +2,25 @@
 
 > Bu fayl faqat **joriy holatni** tasvirlaydi. Eski bosqichlar yozuvi `docs/HISTORY.md`da (ba'zi joylari eskirgan, unga tayanmang).
 
+## 🚀 Jonli deployment (2026-12-06)
+
+| Nima | Manzil |
+| --- | --- |
+| Sayt | https://altb-project.vercel.app |
+| Kirish / taklif | https://altb-project.vercel.app/join.html |
+| Shikoyat | https://altb-project.vercel.app/abuse.html |
+| Windows installer | https://github.com/turdimurodovbehruz2012-code/altb/releases/latest/download/ALTB-Setup.exe |
+| Manba kodi | https://github.com/turdimurodovbehruz2012-code/altb |
+
+- **Backend:** Django + waitress, Cloudflare quick tunnel orqali ochiladi. Tunnel manzili repo'dagi
+  `site-config.json`da saqlanadi; sayt va ilova ishga tushganda shu fayldan o'qiydi.
+- **Kompyuter qayta yoqilganda:** Desktop'dagi **`ALTB Server.bat`** faylini ishga tushiring. U backend va
+  tunnelni ko'taradi, tunnel URL o'zgargan bo'lsa `site-config.json`ni yangilab GitHub'ga push qiladi.
+  (Windows bu kompyuterda Startup papkasi va Task Scheduler'ga yozishga ruxsat bermadi.)
+- **Email:** hozircha demo rejim (`ALTB_DEMO_CODE=true`) — tasdiqlash kodi API javobida ham qaytadi va
+  sayt/ilova uni ko'rsatadi. Gmail app password qo'shilgach, `ALTB_DEMO_CODE=false` qilish kifoya.
+- **Installer:** `desktop-app-electron/dist/ALTB-Setup.exe` (GitHub Release `v1.0.0`).
+
 ```
 jprq-full-project/
 ├── .github/workflows/       ← Windows/Mac/Linux avtomatik build
