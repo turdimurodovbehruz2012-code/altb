@@ -1,0 +1,13 @@
+{
+  "name": "altb-relay",
+  "version": "1.0.0",
+  "description": "ALTB — central WebSocket relay for shared *.altb.dev subdomains",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node tests/relay.test.js"
+  },
+  "dependencies": {
+    "ws": "^8.21.3"
+  }
+}

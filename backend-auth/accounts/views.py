@@ -1,0 +1,469 @@
+"""
+jprq — Email code request/verify views
+---------------------------------------
+Bu ikki endpoint frontend'dagi login oqimiga to'g'ridan-to'g'ri ulanadi:
+  POST /api/auth/send-code/    { "email": "user@gmail.com" }
+  POST /api/auth/verify-code/  { "email": "user@gmail.com", "code": "123456" }
+"""
+
+import json
+import re
+import hmac
+import urllib.request
+import urllib.parse
+from django.core.mail import send_mail
+from django.conf import settings
+from django.http import JsonResponse
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
+from django.contrib.auth import get_user_model, login
+from django.utils import timezone
+
+from . import tokens
+from .models import EmailVerificationCode, License, Referral, ReferredUser
+
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def health(request):
+    """Render health-check / keep-warm ping. Ataylab bazaga murojaat qilmaydi."""
+    return JsonResponse({"ok": True})
+
+
+def get_client_ip(request):
+    forwarded = request.META.get("HTTP_X_FORWARDED_FOR")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.META.get("REMOTE_ADDR")
+
+
+@csrf_exempt  # Real loyihada CSRF'ni to'g'ri sozlash tavsiya etiladi (masalan SPA token orqali)
+@require_POST
+def send_code(request):
+    try:
+        data = json.loads(request.body)
+    except json.JSONDecodeError:
+        return JsonResponse({"error": "Invalid request"}, status=400)
+
+    email = (data.get("email") or "").strip().lower()
+    ip = get_client_ip(request)
+
+    if not EMAIL_RE.match(email):
+        return JsonResponse({"error": "Enter a valid email address."}, status=400)
+
+    # 1) Bir email 1 daqiqada faqat 1 marta kod so'rashi mumkin
+    recent = EmailVerificationCode.objects.filter(
+        email=email, created_at__gte=timezone.now() - timezone.timedelta(seconds=60)
+    ).exists()
+    if recent:
+        return JsonResponse({"error": "Please wait a minute before requesting another code."}, status=429)
+
+    # 2) Bir email — kuniga ko'pi bilan 10 marta (uzoq muddatli spam'ning oldini olish)
+    daily_email_count = EmailVerificationCode.objects.filter(
+        email=email, created_at__gte=timezone.now() - timezone.timedelta(hours=24)
+    ).count()
+    if daily_email_count >= 10:
+        return JsonResponse({"error": "Too many requests for this email today. Try again tomorrow."}, status=429)
+
+    # 3) Bitta IP — soatiga ko'pi bilan 15 marta (turli soxta email'lar bilan spam qilishning oldini olish)
+    if ip:
+        hourly_ip_count = EmailVerificationCode.objects.filter(
+            ip_address=ip, created_at__gte=timezone.now() - timezone.timedelta(hours=1)
+        ).count()
+        if hourly_ip_count >= 15:
+            return JsonResponse({"error": "Too many requests from this network. Please try again later."}, status=429)
+
+    verification = EmailVerificationCode.create_for_email(email, ip_address=ip)
+
+    send_mail(
+        subject="Your ALTB verification code",
+        message=(
+            f"Your ALTB verification code is: {verification.code}\n\n"
+            f"This code expires in 10 minutes. If you didn't request this, "
+            f"you can safely ignore this email."
+        ),
+        from_email=settings.DEFAULT_FROM_EMAIL,  # masalan: "jprq <no-reply@jprq.dev>"
+        recipient_list=[email],
+        fail_silently=False,
+    )
+
+    payload = {"status": "sent"}
+    # SMTP sozlanmagan demo rejimida kodni javobda qaytaramiz (veb-sayt va ilova ko'rsatadi).
+    if getattr(settings, "ALTB_DEMO_CODE", False) and not settings.EMAIL_HOST_USER:
+        payload["dev_code"] = verification.code
+    return JsonResponse(payload)
+
+
+@csrf_exempt
+@require_POST
+def establish_session(request, email, referral_code=""):
+    """
+    Email tasdiqlangandan keyin (kod orqali YOKI Google orqali) hisob
+    yaratiladi/topiladi, sessiya ochiladi, taklif hisoblanadi. Ikkala
+    kirish usuli ham shu bitta funksiyani chaqiradi.
+    """
+    User = get_user_model()
+    user, created = User.objects.get_or_create(
+        email=email,
+        defaults={"username": email.split("@")[0]},
+    )
+    login(request, user)
+
+    my_referral = Referral.get_or_create_for_email(email)
+
+    if created and referral_code and referral_code != my_referral.code:
+        process_referral_redemption(referral_code, email)
+
+    return {
+        "status": "verified",
+        "redirect": "/app/tunnels/",
+        "is_new_user": created,
+        "referral_code": my_referral.code,
+        "email": email,
+        # Imzolangan sessiya tokeni: ilova shu bilan "bu email egasiman" deb isbotlaydi
+        "token": tokens.make_token(email, settings.SECRET_KEY),
+    }
+
+
+@csrf_exempt
+@require_POST
+def verify_code(request):
+    try:
+        data = json.loads(request.body)
+    except json.JSONDecodeError:
+        return JsonResponse({"error": "Invalid request"}, status=400)
+
+    email = (data.get("email") or "").strip().lower()
+    code = (data.get("code") or "").strip()
+    referral_code = (data.get("referral_code") or "").strip().upper()
+
+    verification = (
+        EmailVerificationCode.objects
+        .filter(email=email, is_used=False)
+        .order_by("-created_at")
+        .first()
+    )
+
+    if not verification or not verification.is_valid():
+        return JsonResponse({"error": "Code expired or not found. Request a new one."}, status=400)
+
+    if verification.code != code:
+        verification.attempts += 1
+        verification.save(update_fields=["attempts"])
+        return JsonResponse({"error": "Incorrect code."}, status=400)
+
+    verification.is_used = True
+    verification.save(update_fields=["is_used"])
+
+    return JsonResponse(establish_session(request, email, referral_code))
+
+
+@csrf_exempt
+@require_POST
+def google_auth(request):
+    """
+    POST /api/auth/google/  { "access_token": "...", "referral_code": "..." }
+
+    Electron'dan kelgan Google access_token'ni biz MUSTAQIL ravishda
+    Google'ning o'zidan tekshiramiz (Electron aytgan email'ga ishonmaymiz).
+    """
+    try:
+        data = json.loads(request.body)
+    except json.JSONDecodeError:
+        return JsonResponse({"error": "Invalid request"}, status=400)
+
+    access_token = (data.get("access_token") or "").strip()
+    referral_code = (data.get("referral_code") or "").strip().upper()
+
+    if not access_token:
+        return JsonResponse({"error": "Missing access token."}, status=400)
+
+    expected_client_id = getattr(settings, "GOOGLE_CLIENT_ID", None)
+    if not expected_client_id:
+        # Fail-closed: kalit sozlanmagan bo'lsa, hech kimni kiritmaymiz
+        return JsonResponse({"error": "Server misconfigured: GOOGLE_CLIENT_ID not set."}, status=500)
+
+    def truthy(v):
+        return str(v).lower() == "true"
+
+    # 1) Token QAYSI ILOVA uchun berilganini tekshiramiz (aud). Busiz, boshqa
+    #    ilovaga berilgan Google token bilan bizga kirib olish mumkin bo'lardi.
+    try:
+        tokeninfo_req = urllib.request.Request(
+            "https://oauth2.googleapis.com/tokeninfo",
+            data=urllib.parse.urlencode({"access_token": access_token}).encode("utf-8"),
+            method="POST",
+        )
+        token_data = json.loads(urllib.request.urlopen(tokeninfo_req, timeout=8).read().decode("utf-8"))
+    except Exception:
+        return JsonResponse({"error": "Couldn't verify this token with Google."}, status=401)
+
+    if token_data.get("aud") != expected_client_id:
+        return JsonResponse({"error": "This token wasn't issued for ALTB."}, status=401)
+
+    if not token_data.get("email") or not truthy(token_data.get("email_verified")):
+        return JsonResponse({"error": "Google account has no verified email."}, status=401)
+
+    # 2) Ism va rasm uchun profilni olamiz (token header'da — URL'da emas, log'ga tushmasligi uchun)
+    google_data = {}
+    try:
+        profile_req = urllib.request.Request(
+            "https://www.googleapis.com/oauth2/v3/userinfo",
+            headers={"Authorization": "Bearer " + access_token},
+        )
+        google_data = json.loads(urllib.request.urlopen(profile_req, timeout=8).read().decode("utf-8"))
+    except Exception:
+        pass  # ism/rasm bo'lmasa ham kirish ishlayveradi
+
+    email = token_data["email"].strip().lower()
+    result = establish_session(request, email, referral_code)
+    result["name"] = google_data.get("name", "")
+    result["picture"] = google_data.get("picture", "")
+    return JsonResponse(result)
+
+
+# =====================================================================
+# LITSENZIYA — Pro/Team faollashtirish
+# =====================================================================
+# POST /api/license/activate/  { "key": "ALTB-XXXX-XXXX-XXXX", "device_id": "..." }
+# POST /api/license/status/    { "key": "ALTB-XXXX-XXXX-XXXX" }
+
+@csrf_exempt
+@require_POST
+def activate_license(request):
+    try:
+        data = json.loads(request.body)
+    except json.JSONDecodeError:
+        return JsonResponse({"error": "Invalid request"}, status=400)
+
+    key = (data.get("key") or "").strip().upper()
+    device_id = (data.get("device_id") or "").strip()
+
+    try:
+        license_obj = License.objects.get(key=key)
+    except License.DoesNotExist:
+        return JsonResponse({"error": "License key not found."}, status=404)
+
+    if not license_obj.is_valid():
+        return JsonResponse({"error": "This license has expired or was revoked."}, status=403)
+
+    if not license_obj.activated_device_id:
+        license_obj.activated_device_id = device_id
+        license_obj.activated_at = timezone.now()
+        license_obj.save(update_fields=["activated_device_id", "activated_at"])
+    elif license_obj.activated_device_id != device_id:
+        return JsonResponse({
+            "error": "This license is already activated on another device."
+        }, status=403)
+
+    return JsonResponse({
+        "status": "activated",
+        "plan": license_obj.plan,
+        "tunnel_limit": license_obj.tunnel_limit(),
+        "expires_at": license_obj.expires_at.isoformat(),
+    })
+
+
+@csrf_exempt
+@require_POST
+def license_mine(request):
+    """
+    POST /api/license/mine/  { "token": "<sessiya tokeni>" }
+    -> { "license": { key, plan, tunnel_limit, expires_at } | null }
+
+    Kalit ko'chirib qo'yish shart emas: admin litsenziyani EMAIL'ga bergan bo'lsa,
+    egasi kirgach Pro avtomatik yoqiladi. Email'ga faqat imzolangan token orqali
+    ishonamiz (so'rovdagi email'ga emas), shuning uchun birovning litsenziyasini
+    so'rab bo'lmaydi. Qurilmaga bog'lanmaydi: hisob (email) o'zi kalit vazifasini o'taydi.
+    """
+    try:
+        data = json.loads(request.body)
+    except json.JSONDecodeError:
+        return JsonResponse({"error": "Invalid request"}, status=400)
+
+    try:
+        email = tokens.read_token((data.get("token") or ""), settings.SECRET_KEY)
+    except tokens.TokenError:
+        return JsonResponse({"error": "Your session expired. Please sign in again.", "code": "invalid_token"}, status=401)
+
+    fresh_token = tokens.make_token(email, settings.SECRET_KEY)   # faol foydalanuvchi qayta kirmaydi
+    rank = {"team": 2, "pro": 1}
+    valid = [l for l in License.objects.filter(email__iexact=email, is_active=True) if l.is_valid()]
+    if not valid:
+        return JsonResponse({"license": None, "token": fresh_token})
+
+    best = max(valid, key=lambda l: (rank.get(l.plan, 0), l.expires_at))
+    return JsonResponse({"license": {
+        "key": best.key,
+        "plan": best.plan,
+        "tunnel_limit": best.tunnel_limit(),
+        "expires_at": best.expires_at.isoformat(),
+    }, "token": fresh_token})
+
+
+@csrf_exempt
+@require_POST
+def license_deactivate(request):
+    """
+    POST /api/license/deactivate/  { "key": "...", "device_id": "..." }
+    Kalitni SHU qurilmadan bo'shatadi, shunda uni boshqa qurilmada faollashtirish mumkin.
+    Avval ilovadagi "Deactivate" faqat lokal o'chirardi, server kalitni eski qurilmaga
+    bog'lab qo'yaverardi.
+    """
+    try:
+        data = json.loads(request.body)
+    except json.JSONDecodeError:
+        return JsonResponse({"error": "Invalid request"}, status=400)
+
+    key = (data.get("key") or "").strip().upper()
+    device_id = (data.get("device_id") or "").strip()
+    try:
+        license_obj = License.objects.get(key=key)
+    except License.DoesNotExist:
+        return JsonResponse({"error": "License key not found."}, status=404)
+
+    if license_obj.activated_device_id and license_obj.activated_device_id != device_id:
+        return JsonResponse({"error": "This license is activated on a different device."}, status=403)
+
+    license_obj.activated_device_id = None
+    license_obj.save(update_fields=["activated_device_id"])
+    return JsonResponse({"ok": True})
+
+
+@csrf_exempt
+@require_POST
+def license_status(request):
+    try:
+        data = json.loads(request.body)
+    except json.JSONDecodeError:
+        return JsonResponse({"error": "Invalid request"}, status=400)
+
+    key = (data.get("key") or "").strip().upper()
+
+    try:
+        license_obj = License.objects.get(key=key)
+    except License.DoesNotExist:
+        return JsonResponse({"valid": False, "plan": "free", "tunnel_limit": 1})
+
+    if not license_obj.is_valid():
+        return JsonResponse({"valid": False, "plan": "free", "tunnel_limit": 1})
+
+    return JsonResponse({
+        "valid": True,
+        "plan": license_obj.plan,
+        "tunnel_limit": license_obj.tunnel_limit(),
+        "expires_at": license_obj.expires_at.isoformat(),
+    })
+
+
+@csrf_exempt
+@require_POST
+def generate_license(request):
+    """
+    Faqat admin uchun — foydalanuvchi to'lov qilgandan keyin (hozircha
+    qo'lda, karta orqali) shu endpoint chaqirilib, litsenziya kaliti
+    yaratiladi.
+
+    HIMOYALANGAN: so'rov sarlavhasida to'g'ri X-Admin-Key bo'lmasa,
+    endpoint ishlamaydi. Kalitni settings.py'da ADMIN_API_KEY sifatida
+    (yoki .env orqali) o'rnatasiz — bu maxfiy, hech kimga aytmang.
+    """
+    admin_key = request.headers.get("X-Admin-Key", "")
+    expected_key = getattr(settings, "ADMIN_API_KEY", None)
+
+    if not expected_key:
+        # Agar ADMIN_API_KEY sozlanmagan bo'lsa, xavfsizlik uchun butunlay rad etamiz
+        return JsonResponse({"error": "Server misconfigured: ADMIN_API_KEY not set."}, status=500)
+
+    if not hmac.compare_digest(admin_key, expected_key):
+        return JsonResponse({"error": "Forbidden — invalid or missing admin key."}, status=403)
+
+    try:
+        data = json.loads(request.body)
+    except json.JSONDecodeError:
+        return JsonResponse({"error": "Invalid request"}, status=400)
+
+    email = (data.get("email") or "").strip().lower()
+    plan = data.get("plan", "pro")
+    payment_note = data.get("payment_note", "")
+
+    if not email or plan not in ("pro", "team"):
+        return JsonResponse({"error": "Email and plan (pro or team) are required."}, status=400)
+
+    license_obj = License.create_license(email=email, plan=plan, days=30, payment_note=payment_note)
+
+    return JsonResponse({
+        "key": license_obj.key,
+        "email": license_obj.email,
+        "plan": license_obj.plan,
+        "expires_at": license_obj.expires_at.isoformat(),
+    })
+
+
+# =====================================================================
+# TAKLIF QILISH TIZIMI (Referral)
+# =====================================================================
+
+def process_referral_redemption(referral_code, new_user_email):
+    """
+    Yangi foydalanuvchi kimningdir taklif kodi orqali ro'yxatdan
+    o'tganda chaqiriladi. 3-chi (yoki har keyingi 3-chi) taklifda
+    taklif qilganga avtomatik 1 oylik bepul Pro beriladi.
+    """
+    try:
+        referral = Referral.objects.get(code=referral_code)
+    except Referral.DoesNotExist:
+        return  # noto'g'ri kod bo'lsa, sokin e'tiborsiz qoldiramiz
+
+    # Bir email faqat bir marta "taklif qilingan" deb hisoblanadi
+    if ReferredUser.objects.filter(referred_email=new_user_email).exists():
+        return
+
+    ReferredUser.objects.create(referral=referral, referred_email=new_user_email)
+
+    count = referral.redeemed_count()
+    milestones_reached = count // Referral.REFERRALS_NEEDED_FOR_REWARD
+    milestones_already_rewarded = referral.last_rewarded_at_count // Referral.REFERRALS_NEEDED_FOR_REWARD
+
+    if milestones_reached > milestones_already_rewarded:
+        License.create_license(
+            email=referral.owner_email,
+            plan="pro",
+            days=Referral.REWARD_DAYS,
+            payment_note=f"Referral reward — {count} friends invited",
+        )
+        referral.last_rewarded_at_count = count
+        referral.save(update_fields=["last_rewarded_at_count"])
+
+
+@csrf_exempt
+@require_POST
+def referral_status(request):
+    """
+    POST /api/referral/status/  { "email": "user@gmail.com" }
+    Foydalanuvchining taklif kodi va hozirgi holatini qaytaradi —
+    auth-gate.html shu yerdan o'qib, "N/3 do'st taklif qilindi" deb ko'rsatadi.
+    """
+    try:
+        data = json.loads(request.body)
+    except json.JSONDecodeError:
+        return JsonResponse({"error": "Invalid request"}, status=400)
+
+    email = (data.get("email") or "").strip().lower()
+    if not email:
+        return JsonResponse({"error": "email talab qilinadi."}, status=400)
+
+    referral = Referral.get_or_create_for_email(email)
+    count = referral.redeemed_count()
+    remainder = count % Referral.REFERRALS_NEEDED_FOR_REWARD
+    remaining_for_next_reward = (
+        0 if remainder == 0 and count > 0 and count == referral.last_rewarded_at_count
+        else Referral.REFERRALS_NEEDED_FOR_REWARD - remainder
+    )
+
+    return JsonResponse({
+        "code": referral.code,
+        "redeemed_count": count,
+        "needed_for_next_reward": Referral.REFERRALS_NEEDED_FOR_REWARD,
+        "remaining_for_next_reward": remaining_for_next_reward,
+    })

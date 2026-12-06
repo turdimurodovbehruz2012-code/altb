@@ -1,0 +1,43 @@
+name: Build ALTB Desktop App
+
+# Bu workflow uchta bulutdagi kompyuterda (Windows, Mac, Linux) bir vaqtda
+# ishga tushadi — shu jumladan HAQIQIY Mac kompyuterda, sizda Mac bo'lmasa ham.
+# Natijada .exe, .dmg, va .AppImage fayllari avtomatik GitHub Release'ga yuklanadi.
+
+on:
+  push:
+    tags:
+      - "v*"          # masalan: v1.0.1 nomli tag push qilinganda ishga tushadi
+  workflow_dispatch:    # yoki GitHub sahifasida qo'lda "Run workflow" bosilganda
+
+permissions:
+  contents: write       # Release'ga .exe/.dmg/.AppImage yuklash uchun
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+
+    runs-on: ${{ matrix.os }}
+
+    defaults:
+      run:
+        working-directory: desktop-app-electron
+
+    steps:
+      - name: Repositoryni yuklab olish
+        uses: actions/checkout@v4
+
+      - name: Node.js o'rnatish
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Kutubxonalarni o'rnatish
+        run: npm install
+
+      - name: Build qilish va GitHub Release'ga yuklash
+        run: npx electron-builder --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

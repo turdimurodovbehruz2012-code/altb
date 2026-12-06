@@ -1,0 +1,2100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<title>ALTB — Localhost, Live in Seconds</title>
+<meta name="description" content="Get your local server online in seconds. ALTB is a desktop tunnel app with live request inspection, replay, and password-protected links.">
+
+<!-- Open Graph / Telegram / Facebook -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="ALTB — Your Localhost, Live in Seconds">
+<meta property="og:description" content="Share a server running on your computer with a public link in seconds. A desktop app with a live request inspector.">
+<meta property="og:image" content="https://steady-gnome-747a0f.netlify.app/og-image.png">
+<meta property="og:url" content="https://steady-gnome-747a0f.netlify.app">
+
+<!-- Twitter -->
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="ALTB — Your Localhost, Live in Seconds">
+<meta name="twitter:description" content="Share a server running on your computer with a public link in seconds. A desktop app with a live request inspector.">
+<meta name="twitter:image" content="https://steady-gnome-747a0f.netlify.app/og-image.png">
+<style>
+  :root {
+    --bg: #141A22;
+    --bg-elevated: #222C38;
+    --bg-card: #1B232D;
+    --border: #2E3B4A;
+    --text: #E8EDF2;
+    --text-dim: #94A3B2;
+    --text-faint: #61707F;
+    --accent: #34D399;
+    --accent-dim: rgba(52,211,153,0.14);
+    --amber: #F5A524;
+    --white: #ffffff;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Space Grotesk", -apple-system, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+  }
+
+  /* ---------------- NAV ---------------- */
+  nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 22px 48px;
+  }
+
+  .logo {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+  }
+
+  .nav-links {
+    display: flex;
+    gap: 34px;
+    list-style: none;
+  }
+  .nav-links a {
+    color: var(--text-dim);
+    text-decoration: none;
+    font-size: 14.5px;
+    font-weight: 500;
+    transition: color 0.15s ease;
+  }
+  .nav-links a:hover { color: var(--text); }
+
+  .nav-download {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--white);
+    color: #0a0a0a;
+    border: none;
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  @media (max-width: 860px) {
+    .nav-links { display: none; }
+  }
+
+  /* ---------------- HERO ---------------- */
+  .hero {
+    max-width: 720px;
+    margin: 0 auto;
+    text-align: center;
+    padding: 70px 24px 40px;
+  }
+
+  /* Signal / ping indicator — the signature element.
+     ALTB is built around a simple idea: watching traffic hit your tunnel
+     is a live signal, so the eyebrow badge behaves like an active
+     network ping rather than a static dot. */
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 13px;
+    color: var(--text-dim);
+    letter-spacing: 0.02em;
+    margin-bottom: 26px;
+    padding: 7px 14px 7px 12px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: rgba(255,255,255,0.02);
+  }
+
+  .signal {
+    position: relative;
+    width: 8px;
+    height: 8px;
+    flex-shrink: 0;
+  }
+
+  .signal::before,
+  .signal::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  .signal::before {
+    animation: signal-ping 2.2s cubic-bezier(0.2, 0.7, 0.4, 1) infinite;
+  }
+
+  .signal::after {
+    box-shadow: 0 0 6px 1px rgba(34,197,94,0.7);
+  }
+
+  @keyframes signal-ping {
+    0%   { transform: scale(1);   opacity: 0.7; }
+    70%  { transform: scale(3.2); opacity: 0; }
+    100% { transform: scale(3.2); opacity: 0; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .signal::before { animation: none; display: none; }
+  }
+
+  h1 {
+    font-size: clamp(34px, 5.4vw, 50px);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.07;
+    margin-bottom: 16px;
+  }
+
+  p.sub {
+    color: var(--text-dim);
+    font-size: 16.5px;
+    line-height: 1.6;
+    max-width: 460px;
+    margin: 0 auto 36px;
+  }
+
+  /* ---------------- SMART DOWNLOAD BUTTON ---------------- */
+
+  .download-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+
+  .download-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: stretch;
+  }
+
+  .btn-main {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--white);
+    color: #0a0a0a;
+    border: none;
+    padding: 14px 20px;
+    font-size: 15px;
+    font-weight: 600;
+    border-radius: 10px 0 0 10px;
+    cursor: pointer;
+    transition: background 0.15s ease;
+    font-family: inherit;
+  }
+  .btn-main { background: var(--amber) !important; color: #1A1206 !important; }
+  .btn-main:hover { background: #FFB733 !important; }
+  .btn-main .os-icon { width: 18px; height: 18px; flex-shrink: 0; }
+
+  .btn-caret {
+    background: var(--white);
+    color: #0a0a0a;
+    border: none;
+    border-left: 1px solid rgba(0,0,0,0.12);
+    padding: 14px 14px;
+    border-radius: 0 10px 10px 0;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    transition: background 0.15s ease;
+  }
+  .btn-caret:hover { background: #e7e7e7; }
+  .btn-caret.open svg { transform: rotate(180deg); }
+  .btn-caret svg { transition: transform 0.15s ease; }
+
+  .cli-link {
+    color: var(--text-dim);
+    font-size: 14.5px;
+    font-weight: 600;
+    text-decoration: none;
+    border-bottom: 1px solid transparent;
+    transition: color 0.15s ease, border-color 0.15s ease;
+  }
+  .cli-link:hover { color: var(--text); border-color: var(--text-faint); }
+
+  .dropdown {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    right: 0;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 6px;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-6px);
+    transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s;
+    z-index: 20;
+    text-align: left;
+    box-shadow: 0 16px 40px rgba(0,0,0,0.55);
+  }
+  .dropdown.open { opacity: 1; visibility: visible; transform: translateY(0); }
+
+  .dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    background: none;
+    border: none;
+    color: var(--text);
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    font-family: inherit;
+    text-align: left;
+  }
+  .dropdown-item:hover { background: rgba(255,255,255,0.06); }
+  .dropdown-item .os-icon { width: 16px; height: 16px; opacity: 0.85; flex-shrink: 0; }
+
+  .dropdown-item .tag {
+    margin-left: auto;
+    font-size: 10.5px;
+    color: var(--accent);
+    background: var(--accent-dim);
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+
+  /* ---------------- APP PREVIEW / LIVE REQUEST TICKER ---------------- */
+
+  .preview {
+    max-width: 920px;
+    margin: 64px auto 0;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--bg-card);
+    overflow: hidden;
+    box-shadow: 0 40px 80px -30px rgba(0,0,0,0.7);
+  }
+
+  .preview-titlebar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .tb-dot { width: 10px; height: 10px; border-radius: 50%; }
+  .tb-dot.red { background: #ff5f57; }
+  .tb-dot.yellow { background: #febc2e; }
+  .tb-dot.green { background: #28c840; }
+
+  .preview-body {
+    display: grid;
+    grid-template-columns: 180px 1fr;
+    min-height: 260px;
+  }
+
+  .preview-sidebar {
+    border-right: 1px solid var(--border);
+    padding: 16px 10px;
+  }
+  .sb-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 9px 10px;
+    border-radius: 7px;
+    font-size: 13.5px;
+    color: var(--text-dim);
+    font-weight: 500;
+  }
+  .sb-item.active { background: rgba(255,255,255,0.06); color: var(--text); }
+  .sb-item svg { width: 14px; height: 14px; opacity: 0.8; }
+
+  .preview-main { padding: 18px 20px; }
+
+  .pm-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .pm-title { font-size: 15px; font-weight: 700; }
+  .pm-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--accent-dim);
+    color: var(--accent);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 999px;
+  }
+
+  .request-row {
+    display: grid;
+    grid-template-columns: 54px 1fr 70px 60px;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 8px;
+    border-radius: 8px;
+    font-size: 13px;
+    opacity: 0;
+    transform: translateY(6px);
+    animation: row-in 0.4s ease forwards;
+  }
+  .request-row:hover { background: rgba(255,255,255,0.03); }
+
+  @keyframes row-in {
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .method {
+    font-weight: 700;
+    font-size: 11.5px;
+    padding: 3px 7px;
+    border-radius: 5px;
+    text-align: center;
+    letter-spacing: 0.02em;
+  }
+  .method.get  { background: rgba(59,130,246,0.15); color: #60a5fa; }
+  .method.post { background: rgba(34,197,94,0.15); color: #4ade80; }
+  .method.put  { background: rgba(234,179,8,0.15); color: #facc15; }
+
+  .path { color: var(--text-dim); font-family: "JetBrains Mono", "SF Mono", Menlo, monospace; font-size: 12.5px; }
+  .status { color: var(--text-faint); font-size: 12px; }
+  .status.ok { color: var(--accent); }
+  .time { color: var(--text-faint); font-size: 12px; text-align: right; }
+
+  .detect-note {
+    margin-top: 16px;
+    font-size: 12.5px;
+    color: var(--text-faint);
+  }
+  .detect-note span { color: var(--text-dim); font-weight: 600; }
+
+  @media (max-width: 640px) {
+    .preview-body { grid-template-columns: 1fr; }
+    .preview-sidebar { display: none; }
+  }
+
+  /* ---------------- FEATURES ---------------- */
+
+  .features {
+    max-width: 1040px;
+    margin: 120px auto 0;
+    padding: 0 24px;
+  }
+
+  .features-head {
+    text-align: center;
+    max-width: 520px;
+    margin: 0 auto 56px;
+  }
+
+  .features-eyebrow {
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 12px;
+  }
+
+  .features-head h2 {
+    font-size: clamp(26px, 3.6vw, 34px);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+    margin-bottom: 12px;
+  }
+
+  .features-head p {
+    color: var(--text-dim);
+    font-size: 15.5px;
+    line-height: 1.6;
+  }
+
+  .features-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+
+  .feature-card {
+    background: var(--bg-card);
+    padding: 28px 24px 30px;
+    transition: background 0.2s ease;
+    position: relative;
+  }
+  .feature-card:hover { background: #131313; }
+
+  .feature-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 18px;
+  }
+  .feature-icon svg { width: 17px; height: 17px; stroke: var(--text); }
+
+  .feature-card h3 {
+    font-size: 15.5px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    letter-spacing: -0.01em;
+  }
+
+  .feature-card p {
+    font-size: 13.5px;
+    color: var(--text-dim);
+    line-height: 1.6;
+  }
+
+  .feature-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 14px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent);
+    letter-spacing: 0.01em;
+  }
+  .feature-tag .signal { width: 5px; height: 5px; }
+
+  @media (max-width: 900px) {
+    .features-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 560px) {
+    .features-grid { grid-template-columns: 1fr; }
+  }
+
+  /* ---------------- PRICING ---------------- */
+
+  .pricing {
+    max-width: 1040px;
+    margin: 130px auto 0;
+    padding: 0 24px;
+  }
+
+  .pricing-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 18px;
+    margin-top: 56px;
+  }
+
+  .plan-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px 26px 30px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .plan-card.featured {
+    border-color: rgba(34,197,94,0.35);
+    background: linear-gradient(180deg, rgba(34,197,94,0.06), var(--bg-card) 40%);
+    position: relative;
+  }
+
+  .plan-badge {
+    position: absolute;
+    top: -12px;
+    left: 26px;
+    background: var(--accent);
+    color: #06210f;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+    letter-spacing: 0.02em;
+  }
+
+  .plan-name {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 14px;
+  }
+  .plan-card.featured .plan-name { color: var(--accent); }
+
+  .plan-price {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    margin-bottom: 6px;
+  }
+  .plan-price .amount {
+    font-size: 38px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .plan-price .period {
+    font-size: 13.5px;
+    color: var(--text-faint);
+  }
+
+  .plan-desc {
+    font-size: 13.5px;
+    color: var(--text-dim);
+    margin-bottom: 24px;
+    line-height: 1.5;
+  }
+
+  .plan-cta {
+    width: 100%;
+    padding: 12px;
+    border-radius: 9px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text);
+    font-family: inherit;
+    margin-bottom: 26px;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+  .plan-cta:hover { background: rgba(255,255,255,0.05); }
+  .plan-card.featured .plan-cta {
+    background: var(--white);
+    color: #0a0a0a;
+    border-color: transparent;
+  }
+  .plan-card.featured .plan-cta:hover { background: #e7e7e7; }
+
+  .plan-features {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+  }
+  .plan-features li {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    font-size: 13.5px;
+    color: var(--text-dim);
+  }
+  .plan-features li svg {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+    margin-top: 1px;
+    stroke: var(--accent);
+  }
+
+  @media (max-width: 820px) {
+    .pricing-grid { grid-template-columns: 1fr; }
+  }
+
+  /* ---------------- FAQ ---------------- */
+
+  .faq {
+    max-width: 720px;
+    margin: 130px auto 140px;
+    padding: 0 24px;
+  }
+
+  .faq-list {
+    margin-top: 48px;
+    border-top: 1px solid var(--border);
+  }
+
+  .faq-item {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .faq-q {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    background: none;
+    border: none;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    text-align: left;
+    padding: 20px 4px;
+    cursor: pointer;
+  }
+
+  .faq-q .plus {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    position: relative;
+  }
+  .faq-q .plus::before,
+  .faq-q .plus::after {
+    content: "";
+    position: absolute;
+    background: var(--text-dim);
+    transition: transform 0.2s ease, opacity 0.2s ease;
+  }
+  .faq-q .plus::before { top: 50%; left: 0; width: 100%; height: 1.5px; transform: translateY(-50%); }
+  .faq-q .plus::after { left: 50%; top: 0; height: 100%; width: 1.5px; transform: translateX(-50%); }
+  .faq-item.open .faq-q .plus::after { opacity: 0; }
+
+  .faq-a {
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.25s ease;
+  }
+  .faq-a p {
+    color: var(--text-dim);
+    font-size: 14px;
+    line-height: 1.65;
+    padding: 0 4px 22px;
+    max-width: 560px;
+  }
+
+  /* ---------------- USE CASES ---------------- */
+
+  .usecases {
+    max-width: 1040px;
+    margin: 130px auto 0;
+    padding: 0 24px;
+  }
+
+  .usecases-grid {
+    display: grid;
+    grid-template-columns: 1.1fr 0.9fr;
+    gap: 18px;
+    margin-top: 56px;
+  }
+
+  .uc-main {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 32px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 280px;
+  }
+
+  .uc-main .uc-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 10px;
+  }
+  .uc-main h3 { font-size: 21px; font-weight: 700; margin-bottom: 10px; letter-spacing: -0.01em; }
+  .uc-main p { color: var(--text-dim); font-size: 14px; line-height: 1.65; max-width: 380px; }
+
+  .uc-terminal {
+    margin-top: 22px;
+    background: #050505;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    font-family: "JetBrains Mono", "SF Mono", Menlo, monospace;
+    font-size: 12.5px;
+    color: #9ca3af;
+    line-height: 1.7;
+  }
+  .uc-terminal .prompt { color: var(--accent); }
+  .uc-terminal .url { color: #60a5fa; }
+
+  .uc-side {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .uc-card {
+    flex: 1;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 22px 24px;
+  }
+  .uc-card .uc-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 14px;
+  }
+  .uc-card .uc-icon svg { width: 16px; height: 16px; stroke: var(--text); }
+  .uc-card h4 { font-size: 14.5px; font-weight: 700; margin-bottom: 6px; }
+  .uc-card p { font-size: 13px; color: var(--text-dim); line-height: 1.6; }
+
+  @media (max-width: 820px) {
+    .usecases-grid { grid-template-columns: 1fr; }
+  }
+
+  /* ---------------- TESTIMONIALS ---------------- */
+
+  .testimonials {
+    max-width: 1040px;
+    margin: 130px auto 0;
+    padding: 0 24px;
+  }
+
+  .t-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 18px;
+    margin-top: 56px;
+  }
+
+  .t-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .t-quote {
+    font-size: 14px;
+    line-height: 1.65;
+    color: var(--text);
+  }
+
+  .t-person {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: auto;
+  }
+  .t-avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #06210f;
+    flex-shrink: 0;
+  }
+  .t-person .meta { display: flex; flex-direction: column; }
+  .t-person .name { font-size: 13px; font-weight: 700; }
+  .t-person .role { font-size: 12px; color: var(--text-faint); }
+
+  @media (max-width: 820px) {
+    .t-grid { grid-template-columns: 1fr; }
+  }
+
+  /* ---------------- FINAL CTA ---------------- */
+
+  .final-cta {
+    max-width: 720px;
+    margin: 130px auto 0;
+    padding: 64px 40px;
+    text-align: center;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    background:
+      radial-gradient(circle at 50% 0%, rgba(34,197,94,0.08), transparent 60%),
+      var(--bg-card);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .final-cta h2 {
+    font-size: clamp(24px, 3.4vw, 32px);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    margin-bottom: 12px;
+  }
+  .final-cta p {
+    color: var(--text-dim);
+    font-size: 15px;
+    margin-bottom: 30px;
+  }
+
+  /* ---------------- FOOTER ---------------- */
+
+  footer {
+    max-width: 1040px;
+    margin: 90px auto 0;
+    padding: 40px 24px 48px;
+    border-top: 1px solid var(--border);
+  }
+
+  .footer-top {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 40px;
+    margin-bottom: 40px;
+  }
+
+  .footer-brand .logo { margin-bottom: 10px; }
+  .footer-brand p {
+    color: var(--text-faint);
+    font-size: 13px;
+    max-width: 220px;
+    line-height: 1.6;
+  }
+
+  .footer-cols {
+    display: flex;
+    gap: 56px;
+    flex-wrap: wrap;
+  }
+
+  .footer-col h5 {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-faint);
+    margin-bottom: 14px;
+  }
+  .footer-col ul { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+  .footer-col a {
+    color: var(--text-dim);
+    text-decoration: none;
+    font-size: 13.5px;
+    transition: color 0.15s ease;
+  }
+  .footer-col a:hover { color: var(--text); }
+
+  .footer-bottom {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 16px;
+    padding-top: 24px;
+    border-top: 1px solid var(--border);
+  }
+  .footer-bottom .copyright { font-size: 12.5px; color: var(--text-faint); }
+
+  .footer-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    color: var(--text-dim);
+  }
+
+  /* ---------------- ACCESSIBILITY: FOCUS STATES ---------------- */
+
+  a:focus-visible,
+  button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+  .btn-main:focus-visible,
+  .btn-caret:focus-visible,
+  .nav-download:focus-visible,
+  .plan-cta:focus-visible {
+    outline-offset: -2px;
+  }
+
+  /* ---------------- SCROLL REVEAL ---------------- */
+
+  .reveal {
+    opacity: 0;
+    transform: translateY(22px);
+    transition: opacity 0.6s ease, transform 0.6s ease;
+  }
+  .reveal.in-view {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  .reveal-stagger > * {
+    opacity: 0;
+    transform: translateY(16px);
+    transition: opacity 0.5s ease, transform 0.5s ease;
+  }
+  .reveal-stagger.in-view > * {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  .reveal-stagger.in-view > *:nth-child(1) { transition-delay: 0.02s; }
+  .reveal-stagger.in-view > *:nth-child(2) { transition-delay: 0.09s; }
+  .reveal-stagger.in-view > *:nth-child(3) { transition-delay: 0.16s; }
+  .reveal-stagger.in-view > *:nth-child(4) { transition-delay: 0.23s; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .reveal, .reveal-stagger > * {
+      opacity: 1 !important;
+      transform: none !important;
+      transition: none !important;
+    }
+  }
+
+  /* ---------------- MOBILE NAV ---------------- */
+
+  .nav-burger {
+    display: none;
+    flex-direction: column;
+    justify-content: center;
+    gap: 5px;
+    width: 34px;
+    height: 34px;
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .nav-burger span {
+    width: 14px;
+    height: 1.5px;
+    background: var(--text);
+    margin: 0 auto;
+    transition: transform 0.2s ease, opacity 0.2s ease;
+  }
+  .nav-burger.open span:nth-child(1) { transform: translateY(6.5px) rotate(45deg); }
+  .nav-burger.open span:nth-child(2) { opacity: 0; }
+  .nav-burger.open span:nth-child(3) { transform: translateY(-6.5px) rotate(-45deg); }
+
+  .mobile-menu {
+    display: none;
+    flex-direction: column;
+    gap: 2px;
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.25s ease;
+    padding: 0 24px;
+  }
+  .mobile-menu.open { max-height: 320px; padding-bottom: 16px; }
+  .mobile-menu a {
+    color: var(--text-dim);
+    text-decoration: none;
+    font-size: 15px;
+    font-weight: 500;
+    padding: 12px 4px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  @media (max-width: 860px) {
+    .nav-links { display: none; }
+    .nav-burger { display: flex; }
+    .mobile-menu { display: flex; }
+  }
+
+  /* ---- hero route: machine -> relay -> public url ---- */
+  .hero { text-align: left; max-width: 1040px; }
+  .hero .sub { margin: 0; max-width: 54ch; }
+  .hero .eyebrow { margin-bottom: 22px; }
+  [hidden] { display: none !important; }
+  .features-eyebrow, .uc-label {
+    text-transform: none !important;
+    letter-spacing: 0 !important;
+    font-size: 13px !important;
+  }
+  .nav-download {
+    background: transparent !important;
+    color: var(--text) !important;
+    border: 1px solid var(--border) !important;
+  }
+  .nav-download:hover { background: var(--bg-card) !important; }
+  .route {
+    display: grid;
+    grid-template-columns: minmax(300px, 350px) minmax(150px, 1fr) minmax(300px, 400px);
+    align-items: stretch;
+    margin-top: 44px;
+  }
+  .node, .out {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .node-label {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11.5px; color: var(--text-faint); margin-bottom: 14px;
+  }
+  .platforms { display: flex; flex-direction: column; gap: 2px; margin-bottom: 18px; }
+  .platform {
+    display: flex; align-items: center; gap: 11px; width: 100%;
+    background: none; border: 1px solid transparent; border-radius: 9px;
+    padding: 10px 12px; color: var(--text-dim);
+    font-family: inherit; font-size: 14px; font-weight: 500;
+    text-align: left; cursor: pointer;
+  }
+  .platform:hover { background: var(--bg-elevated); color: var(--text); }
+  .platform[aria-pressed="true"] { background: var(--bg-elevated); border-color: var(--border); color: var(--text); }
+  .platform svg { width: 17px; height: 17px; flex-shrink: 0; }
+  .platform .detected-tag {
+    margin-left: auto; font-family: "JetBrains Mono", monospace;
+    font-size: 10.5px; color: var(--amber);
+  }
+  .get {
+    display: block; width: 100%;
+    background: var(--amber); color: #1A1206;
+    border: none; border-radius: 10px; padding: 14px;
+    font-family: inherit; font-size: 15px; font-weight: 700;
+    letter-spacing: -0.01em; cursor: pointer;
+  }
+  .get:hover { background: #FFB733; }
+  .meta {
+    font-family: "JetBrains Mono", monospace; font-size: 11.5px;
+    color: var(--text-faint); text-align: center; margin-top: 12px;
+  }
+  .wire { position: relative; display: flex; align-items: center; }
+  .wire svg { width: 100%; height: 120px; display: block; overflow: visible; }
+  .track { stroke: var(--border); stroke-width: 2; fill: none; }
+  .draw {
+    stroke: var(--amber); stroke-width: 2; fill: none;
+    stroke-dasharray: 600; stroke-dashoffset: 600;
+    animation: wiredraw 1.1s cubic-bezier(0.65,0,0.35,1) 0.3s forwards;
+  }
+  @keyframes wiredraw { to { stroke-dashoffset: 0; } }
+  .packet { fill: var(--accent); opacity: 0; animation: wireflow 2.6s linear 1.4s infinite; }
+  .packet:nth-of-type(2) { animation-delay: 2.3s; }
+  @keyframes wireflow {
+    0% { opacity: 0; transform: translateX(0); }
+    8% { opacity: 1; } 92% { opacity: 1; }
+    100% { opacity: 0; transform: translateX(320px); }
+  }
+  .hop {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%);
+    background: var(--bg); padding: 5px 12px;
+    font-family: "JetBrains Mono", monospace; font-size: 11.5px;
+    color: var(--text-dim); border: 1px solid var(--border);
+    border-radius: 999px; white-space: nowrap;
+  }
+  .out-status {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-family: "JetBrains Mono", monospace; font-size: 11px;
+    color: var(--accent); margin-bottom: 12px;
+  }
+  .out-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+  .out-url {
+    font-family: "JetBrains Mono", monospace; font-size: 14px;
+    color: var(--accent); word-break: break-all; margin-bottom: 8px;
+  }
+  .out-note { font-size: 13px; color: var(--text-dim); line-height: 1.5; }
+  .reqs {
+    margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 9px;
+  }
+  .req {
+    display: grid; grid-template-columns: 46px 1fr auto; align-items: center; gap: 10px;
+    font-family: "JetBrains Mono", monospace; font-size: 11.5px;
+  }
+  .get-m { color: #7DA7D9; }
+  .post-m { color: var(--accent); }
+  .req .rp { color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .req .rs { color: var(--text-faint); }
+  .alt-row {
+    display: flex; gap: 18px; align-items: center; flex-wrap: wrap;
+    margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--border);
+    font-size: 13.5px; color: var(--text-dim);
+  }
+  .alt-row code {
+    font-family: "JetBrains Mono", monospace; font-size: 12.5px;
+    background: var(--bg-card); border: 1px solid var(--border);
+    padding: 3px 8px; border-radius: 6px; color: var(--amber);
+  }
+  .alt-row a { color: var(--text-dim); text-decoration: none; border-bottom: 1px solid transparent; }
+  .alt-row a:hover { color: var(--text); border-color: var(--text-faint); }
+
+  @media (max-width: 880px) {
+    .route { grid-template-columns: 1fr; gap: 14px; }
+    .wire { min-height: 56px; }
+    .wire svg { display: none; }
+    .hop { position: static; transform: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .draw { animation: none; stroke-dashoffset: 0; }
+    .packet { animation: none; opacity: 1; }
+  }
+
+  /* ---- sheets ---- */
+  .sheet-overlay {
+    position: fixed; inset: 0; background: rgba(8,12,17,0.72);
+    backdrop-filter: blur(3px); z-index: 90;
+    opacity: 0; transition: opacity .22s ease;
+  }
+  .sheet-overlay.in { opacity: 1; }
+
+  .sheet {
+    position: fixed; z-index: 91;
+    left: 50%; top: 50%;
+    width: min(440px, calc(100vw - 32px));
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 16px; padding: 26px 24px 22px;
+    box-shadow: 0 24px 60px rgba(0,0,0,.5);
+    transform: translate(-50%, -46%) scale(.97);
+    opacity: 0; transition: opacity .22s ease, transform .22s cubic-bezier(.2,.8,.3,1);
+  }
+  .sheet.in { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
+  .sheet h3 { font-size: 19px; font-weight: 700; letter-spacing: -.01em; margin-bottom: 6px; }
+  .sheet-lede { font-size: 13.5px; color: var(--text-dim); margin-bottom: 20px; line-height: 1.55; }
+  .sheet-x {
+    position: absolute; top: 14px; right: 16px;
+    background: none; border: none; color: var(--text-faint);
+    font-size: 22px; line-height: 1; cursor: pointer; padding: 4px;
+  }
+  .sheet-x:hover { color: var(--text); }
+
+  .steps { list-style: none; display: flex; flex-direction: column; gap: 14px; margin-bottom: 20px; }
+  .steps li { display: flex; gap: 12px; font-size: 13.5px; color: var(--text-dim); line-height: 1.5; }
+  .steps strong { color: var(--text); font-weight: 600; }
+  .step-n {
+    flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%;
+    background: var(--amber); color: var(--amber-ink);
+    font-size: 12px; font-weight: 700;
+    display: grid; place-items: center;
+  }
+
+  .pay-row {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 10px; padding: 11px 13px; margin-bottom: 16px;
+  }
+  .pay-label { font-size: 12px; color: var(--text-faint); }
+  .pay-row code {
+    flex: 1; font-family: "JetBrains Mono", monospace;
+    font-size: 13px; color: var(--text);
+  }
+  .mini {
+    background: var(--bg-elevated); border: 1px solid var(--border);
+    color: var(--text-dim); border-radius: 7px; padding: 5px 10px;
+    font-family: inherit; font-size: 12px; cursor: pointer;
+  }
+  .mini:hover { color: var(--text); }
+
+  .sheet-cta {
+    display: block; text-align: center; text-decoration: none;
+    background: var(--amber); color: var(--amber-ink);
+    border-radius: 10px; padding: 12px; font-weight: 700; font-size: 14.5px;
+  }
+  .sheet-cta:hover { background: #FFB733; }
+  .sheet-foot { font-size: 12px; color: var(--text-faint); margin-top: 14px; text-align: center; line-height: 1.5; }
+  .sheet-foot code {
+    font-family: "JetBrains Mono", monospace; font-size: 11.5px;
+    background: var(--bg); border: 1px solid var(--border);
+    padding: 2px 6px; border-radius: 5px; color: var(--amber);
+  }
+
+  .dl-list { display: flex; flex-direction: column; gap: 8px; }
+  .dl-item {
+    display: flex; align-items: center; gap: 12px;
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px 14px;
+    color: var(--text); text-decoration: none; font-size: 14px;
+  }
+  .dl-item:hover { border-color: var(--amber); }
+  .dl-item svg { width: 17px; height: 17px; flex-shrink: 0; }
+  .dl-item .dl-meta {
+    margin-left: auto; font-family: "JetBrains Mono", monospace;
+    font-size: 11.5px; color: var(--text-faint);
+  }
+
+  /* ---- smoother motion ---- */
+  html { scroll-behavior: smooth; }
+  [id] { scroll-margin-top: 80px; }
+  .reveal, .reveal-stagger > * { will-change: opacity, transform; }
+  .reveal.in-view, .reveal-stagger.in-view > * { will-change: auto; }
+
+  nav { position: sticky; top: 0; z-index: 40; transition: background .25s ease, border-color .25s ease; border-bottom: 1px solid transparent; }
+  nav.stuck {
+    background: rgba(20,26,34,.82);
+    backdrop-filter: saturate(150%) blur(12px);
+    border-bottom-color: var(--border);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .sheet, .sheet-overlay { transition: none; }
+  }
+
+  /* ---- phones & small tablets ---- */
+  .detected-tag { font-size: 11px !important; }
+  @media (max-width: 880px) {
+    .route { gap: 0; }
+    .wire { position: relative; display: flex; justify-content: center; align-items: center; min-height: 72px; }
+    .wire::before {
+      content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; transform: translateX(-50%);
+      background: linear-gradient(var(--border), var(--amber), var(--border));
+    }
+    .hop { position: relative; left: auto; top: auto; z-index: 1; transform: none; }
+  }
+  @media (max-width: 600px) {
+    .nav-download { display: none !important; }
+    #langToggle { white-space: nowrap; padding: 10px 12px !important; min-height: 40px; }
+    .nav-burger { min-width: 44px; min-height: 44px; }
+    .footer-col a, .alt-row a, .cli-link { display: inline-block; padding: 11px 0; }
+    .footer-col ul { gap: 0; }
+    .final-cta { margin-left: 16px !important; margin-right: 16px !important; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="logo">ALTB</div>
+  <ul class="nav-links">
+    <li><a href="#features">Features</a></li>
+    <li><a href="#usecases">Use cases</a></li>
+    <li><a href="#pricing">Pricing</a></li>
+    <li><a href="#faq">FAQ</a></li>
+  </ul>
+  <div style="display:flex; align-items:center; gap:12px;">
+    <button id="langToggle" data-lang-toggle data-no-i18n style="background:rgba(255,255,255,0.05); border:1px solid var(--border); border-radius:8px; padding:8px 12px; color:var(--text-dim); font-size:13px; font-weight:600; cursor:pointer; font-family:inherit;">🌐 UZ</button>
+    <button class="nav-download" id="navDownloadBtn">
+      <span id="navOsLabel">Download for</span>
+      <span class="os-icon" id="navOsIcon" style="width:15px;height:15px;display:flex;"></span>
+    </button>
+    <button class="nav-burger" id="navBurger" aria-label="Toggle menu">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+</nav>
+<div class="mobile-menu" id="mobileMenu">
+  <a href="#features">Features</a>
+  <a href="#usecases">Use cases</a>
+  <a href="#pricing">Pricing</a>
+  <a href="#faq">FAQ</a>
+</div>
+
+<div class="hero reveal in-view">
+  <div class="eyebrow"><span class="signal"></span> Detects your OS automatically</div>
+  <h1>Your Localhost,<br>Live in Seconds.</h1>
+  <p class="sub">Point ALTB at a port and get a working public link right away — no router settings, no config files, no waiting around.</p>
+
+  <div class="route" id="download">
+    <div class="node">
+      <div class="node-label">your machine</div>
+      <div class="platforms" role="group" aria-label="Choose your operating system">
+        <button class="platform" data-os="windows" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5L10.5 4.4V11.3H3V5.5M11.4 4.3L21 3V11.2H11.4V4.3M3 12.3H10.5V19.2L3 18.1V12.3M11.4 12.3H21V20.6L11.4 19.3V12.3Z"/></svg>
+          Windows<span class="detected-tag"></span>
+        </button>
+        <button class="platform" data-os="mac" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.572-2.27 1.206-2.98.804-.94 2.142-1.64 3.248-1.68.03.13.05.28.05.43zm4.565 15.71c-.03.07-.463 1.58-1.518 3.12-.945 1.34-1.94 2.71-3.43 2.71-1.517 0-1.9-.88-3.63-.88-1.698 0-2.302.91-3.67.91-1.377 0-2.332-1.26-3.428-2.8-1.287-1.82-2.323-4.63-2.323-7.28 0-4.28 2.797-6.55 5.552-6.55 1.448 0 2.675.95 3.6.95.865 0 2.222-1.01 3.902-1.01.63 0 2.958.06 4.51 2.22-.116.07-2.678 1.53-2.678 4.73 0 3.61 3.185 4.88 3.113 4.88z"/></svg>
+          macOS<span class="detected-tag"></span>
+        </button>
+        <button class="platform" data-os="linux" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.5 2c-1.5 0-2.5 1.5-2.5 3.5 0 1.2.4 2 .5 3-1 .5-2 1.5-2.5 3-.5 1.5-.5 3-1.5 4-1 1-1.5 2-1 3.5.5 1.5 2 2 3.5 1.5.8-.3 1.3-.7 2-.7s1.2.4 2 .7c1.5.5 3 0 3.5-1.5.5-1.5 0-2.5-1-3.5-1-1-1-2.5-1.5-4-.5-1.5-1.5-2.5-2.5-3 .1-1 .5-1.8.5-3C15 3.5 14 2 12.5 2z"/></svg>
+          Linux<span class="detected-tag"></span>
+        </button>
+      </div>
+      <button class="get" id="mainDownloadBtn">
+        <span class="os-icon" id="mainOsIcon" hidden></span>
+        <span id="mainOsLabel">Download for Windows</span>
+      </button>
+      <div class="meta">Free · <span id="detectedLabel">—</span> detected</div>
+      <button class="btn-caret" id="caretBtn" hidden></button>
+      <div class="dropdown" id="dropdown" hidden></div>
+    </div>
+
+    <div class="wire">
+      <svg viewBox="0 0 320 120" preserveAspectRatio="none" aria-hidden="true">
+        <path class="track" d="M0,60 H320"/>
+        <path class="draw" d="M0,60 H320"/>
+        <circle class="packet" cx="0" cy="60" r="3.5"/>
+        <circle class="packet" cx="0" cy="60" r="3.5"/>
+      </svg>
+      <span class="hop">altb relay</span>
+    </div>
+
+    <div class="out">
+      <span class="out-status"><span class="out-dot"></span>live</span>
+      <div class="out-url">https://sunny-fox-42.altb.dev</div>
+      <p class="out-note">Anyone with this link reaches the port you chose. Close the app and the link goes dark.</p>
+      <div class="reqs">
+        <div class="req"><span class="m get-m">GET</span><span class="rp">/api/session</span><span class="rs">200</span></div>
+        <div class="req"><span class="m post-m">POST</span><span class="rp">/webhooks/stripe</span><span class="rs">200</span></div>
+        <div class="req"><span class="m get-m">GET</span><span class="rp">/assets/app.css</span><span class="rs">200</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="alt-row">
+    <span>Prefer the terminal?</span>
+    <code>npm install -g altb-cli</code>
+    <a href="cli-docs.html">CLI docs</a>
+    <a href="#" data-open-downloads>All downloads</a>
+  </div>
+</div>
+
+<div class="preview reveal">
+  <div class="preview-titlebar">
+    <span class="tb-dot red"></span>
+    <span class="tb-dot yellow"></span>
+    <span class="tb-dot green"></span>
+  </div>
+  <div class="preview-body">
+    <div class="preview-sidebar">
+      <div class="sb-item active">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+        Tunnels
+      </div>
+      <div class="sb-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+        Requests
+      </div>
+    </div>
+    <div class="preview-main">
+      <div class="pm-header">
+        <span class="pm-title">Live Requests</span>
+        <span class="pm-badge"><span class="signal" style="width:6px;height:6px;"></span> 2 active tunnels</span>
+      </div>
+      <div id="requestFeed"></div>
+    </div>
+  </div>
+</div>
+
+<div class="features reveal" id="features">
+  <div class="features-head">
+    <div class="features-eyebrow">Features</div>
+    <h2>Everything a tunnel needs. Nothing it doesn't.</h2>
+    <p>Built for the moment you need localhost online — and want to watch exactly what happens next.</p>
+  </div>
+
+  <div class="features-grid reveal-stagger">
+    <div class="feature-card">
+      <div class="feature-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h8l-1 8 10-12h-8l1-8z"/></svg>
+      </div>
+      <h3>Instant public URL</h3>
+      <p>One command spins up a secure tunnel through cloudflared — no port forwarding, no router config.</p>
+      <span class="feature-tag"><span class="signal"></span>Live in seconds</span>
+    </div>
+
+    <div class="feature-card">
+      <div class="feature-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+      </div>
+      <h3>See every request</h3>
+      <p>A live inspector streams each request as it hits your tunnel — method, path, status, and timing.</p>
+    </div>
+
+    <div class="feature-card">
+      <div class="feature-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+      </div>
+      <h3>Password protection</h3>
+      <p>Lock a tunnel behind a username and password, so only the people you share it with can open it. Available on Pro.</p>
+    </div>
+
+    <div class="feature-card">
+      <div class="feature-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
+      </div>
+      <h3>Replay any request</h3>
+      <p>Send a captured request to your local server again with one click. Ideal for debugging webhooks. Available on Pro.</p>
+    </div>
+  </div>
+</div>
+
+<div class="usecases reveal" id="usecases">
+  <div class="features-head">
+    <div class="features-eyebrow">Use cases</div>
+    <h2>One command, a dozen situations.</h2>
+    <p>Wherever localhost needs to leave your machine, ALTB gets it there.</p>
+  </div>
+
+  <div class="usecases-grid reveal-stagger">
+    <div class="uc-main">
+      <div>
+        <div class="uc-label">Most common</div>
+        <h3>Sharing work-in-progress with a client</h3>
+        <p>Show a live build running on your machine without deploying — no staging server, no waiting on CI.</p>
+      </div>
+      <div class="uc-terminal">
+        <div><span class="prompt">$</span> altb http 3000</div>
+        <div>tunnel ready → <span class="url">https://sunny-fox-42.altb.dev</span></div>
+      </div>
+    </div>
+
+    <div class="uc-side">
+      <div class="uc-card">
+        <div class="uc-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12V8a2 2 0 00-2-2h-3l-2-3H9L7 6H4a2 2 0 00-2 2v10a2 2 0 002 2h6"/><circle cx="17" cy="17" r="4"/><path d="M17 15.5v3l1.5 1"/></svg></div>
+        <h4>Testing webhooks locally</h4>
+        <p>Point Stripe, Telegram, or GitHub webhooks at your machine and watch every payload arrive live.</p>
+      </div>
+      <div class="uc-card">
+        <div class="uc-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></svg></div>
+        <h4>Mobile device testing</h4>
+        <p>Open your local dev server on a real phone over the internet, no matter which wifi it's on.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="pricing reveal" id="pricing">
+  <div class="features-head">
+    <div class="features-eyebrow">Pricing</div>
+    <h2>Free to start. Fair as you grow.</h2>
+    <p>No credit card for the first tunnel. Pay only when ALTB becomes part of your workflow.</p>
+  </div>
+
+  <div class="pricing-grid reveal-stagger">
+    <div class="plan-card">
+      <div class="plan-name">Free</div>
+      <div class="plan-price"><span class="amount">$0</span><span class="period">/forever</span></div>
+      <p class="plan-desc">For trying things out and personal projects.</p>
+      <button class="plan-cta" id="freeCta">Get started</button>
+      <ul class="plan-features">
+        <li><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>1 active tunnel</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Random subdomain</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Live request inspector</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Support by email</li>
+      </ul>
+    </div>
+
+    <div class="plan-card featured">
+      <span class="plan-badge">Most popular</span>
+      <div class="plan-name">Pro</div>
+      <div class="plan-price"><span class="amount">$5</span><span class="period">/month</span></div>
+      <p class="plan-desc">For developers shipping demos and client work weekly.</p>
+      <button class="plan-cta" id="proCta">Upgrade to Pro</button>
+      <ul class="plan-features">
+        <li><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>4 active tunnels</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Custom domain</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Request replay & export</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Password-protected tunnels</li>
+      </ul>
+    </div>
+
+    <div class="plan-card">
+      <div class="plan-name">Team</div>
+      <div class="plan-price"><span class="amount">$29</span><span class="period">/month</span></div>
+      <p class="plan-desc">For teams sharing tunnels across a project.</p>
+      <button class="plan-cta" id="teamCta">Contact us</button>
+      <ul class="plan-features">
+        <li><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Unlimited tunnels</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Everything in Pro</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Shared workspace (coming soon)</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Roles and SSO (coming soon)</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<div class="faq reveal" id="faq">
+  <div class="features-head">
+    <div class="features-eyebrow">FAQ</div>
+    <h2>Questions, answered.</h2>
+    <p>Still unsure about something? The CLI docs cover the rest.</p>
+  </div>
+
+  <div class="faq-list" id="faqList">
+    <div class="faq-item open">
+      <button class="faq-q">
+        Do I need to install anything?
+        <span class="plus"></span>
+      </button>
+      <div class="faq-a"><p>The desktop app is a regular installer for Windows, macOS and Linux. The CLI needs Node.js 16 or newer and downloads a small helper (cloudflared) the first time you run it.</p></div>
+    </div>
+
+    <div class="faq-item">
+      <button class="faq-q">
+        Who can open my tunnel?
+        <span class="plus"></span>
+      </button>
+      <div class="faq-a"><p>Anyone who has the link. The addresses are long and random, but they are not secret. On Pro you can add a password, so only people you give it to can get in.</p></div>
+    </div>
+
+    <div class="faq-item">
+      <button class="faq-q">
+        Can I use my own domain?
+        <span class="plus"></span>
+      </button>
+      <div class="faq-a"><p>Yes, on Pro. Connect a domain you manage in Cloudflare and ALTB serves your tunnel on it. Pointing any domain with a single CNAME record is coming once our relay launches.</p></div>
+    </div>
+
+    <div class="faq-item">
+      <button class="faq-q">
+        What happens if I close the app mid-tunnel?
+        <span class="plus"></span>
+      </button>
+      <div class="faq-a"><p>Closing the window keeps your tunnels running from the system tray. Quit ALTB from the tray (or stop the CLI) and the tunnels close with it.</p></div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll(".faq-item").forEach((item) => {
+  const btn = item.querySelector(".faq-q");
+  const answer = item.querySelector(".faq-a");
+  if (item.classList.contains("open")) {
+    answer.style.maxHeight = answer.scrollHeight + "px";
+  }
+  btn.addEventListener("click", () => {
+    const isOpen = item.classList.contains("open");
+    document.querySelectorAll(".faq-item").forEach((i) => {
+      i.classList.remove("open");
+      i.querySelector(".faq-a").style.maxHeight = 0;
+    });
+    if (!isOpen) {
+      item.classList.add("open");
+      answer.style.maxHeight = answer.scrollHeight + "px";
+    }
+  });
+});
+</script>
+
+<div class="final-cta reveal">
+  <h2>Your localhost, one tunnel away.</h2>
+  <p>Free forever plan. No credit card. Ready in under a minute.</p>
+  <div class="download-row" style="justify-content:center;">
+    <div class="download-wrap">
+      <button class="btn-main" id="ctaDownloadBtn">
+        <span class="os-icon" id="ctaOsIcon"></span>
+        <span id="ctaOsLabel">Download for Windows</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <div class="footer-top">
+    <div class="footer-brand">
+      <div class="logo">ALTB</div>
+      <p>Share a server from your own machine with a public link.</p>
+    </div>
+    <div class="footer-cols">
+      <div class="footer-col">
+        <h5>Product</h5>
+        <ul>
+          <li><a href="#features">Features</a></li>
+          <li><a href="#pricing">Pricing</a></li>
+          <li><a href="cli-docs.html">CLI docs</a></li>
+          <li><a href="https://github.com/turdimurodovbehruz2012-code/altb/releases" target="_blank" rel="noopener">Changelog</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h5>Company</h5>
+        <ul>
+          <li><a href="#features">What it does</a></li>
+          <li><a href="https://github.com/turdimurodovbehruz2012-code/altb" target="_blank" rel="noopener">Source</a></li>
+          <li><a href="mailto:turdimurodovbehruz2012@gmail.com">Contact</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h5>Legal</h5>
+        <ul>
+          <li><a href="legal/privacy.html">Privacy</a></li>
+          <li><a href="legal/terms.html">Terms</a></li>
+          <li><a href="abuse.html">Report abuse</a></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="footer-bottom">
+    <span class="copyright">© 2026 ALTB. All rights reserved.</span>
+    
+  </div>
+</footer>
+
+<script>
+/**
+ * jprq — Smart Download Button + OS Detection
+ * ---------------------------------------------------
+ */
+const OS_DATA = {
+  windows: {
+    label: "Windows",
+    downloadLabel: "Download for Windows",
+    url: "https://github.com/turdimurodovbehruz2012-code/altb/releases/latest/download/ALTB-Setup.exe",
+    icon: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5L10.5 4.4V11.3H3V5.5M11.4 4.3L21 3V11.2H11.4V4.3M3 12.3H10.5V19.2L3 18.1V12.3M11.4 12.3H21V20.6L11.4 19.3V12.3Z"/></svg>`
+  },
+  mac: {
+    label: "macOS",
+    downloadLabel: "Download for Mac",
+    url: "https://github.com/turdimurodovbehruz2012-code/altb/releases/latest/download/ALTB.dmg",
+    icon: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.572-2.27 1.206-2.98.804-.94 2.142-1.64 3.248-1.68.03.13.05.28.05.43zm4.565 15.71c-.03.07-.463 1.58-1.518 3.12-.945 1.34-1.94 2.71-3.43 2.71-1.517 0-1.9-.88-3.63-.88-1.698 0-2.302.91-3.67.91-1.377 0-2.332-1.26-3.428-2.8-1.287-1.82-2.323-4.63-2.323-7.28 0-4.28 2.797-6.55 5.552-6.55 1.448 0 2.675.95 3.6.95.865 0 2.222-1.01 3.902-1.01.63 0 2.958.06 4.51 2.22-.116.07-2.678 1.53-2.678 4.73 0 3.61 3.185 4.88 3.113 4.88z"/></svg>`
+  },
+  linux: {
+    label: "Linux",
+    downloadLabel: "Download for Linux",
+    url: "https://github.com/turdimurodovbehruz2012-code/altb/releases/latest/download/ALTB.AppImage",
+    icon: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.5 2c-1.5 0-2.5 1.5-2.5 3.5 0 1.2.4 2 .5 3-1 .5-2 1.5-2.5 3-.5 1.5-.5 3-1.5 4-1 1-1.5 2-1 3.5.5 1.5 2 2 3.5 1.5.8-.3 1.3-.7 2-.7s1.2.4 2 .7c1.5.5 3 0 3.5-1.5.5-1.5 0-2.5-1-3.5-1-1-1-2.5-1.5-4-.5-1.5-1.5-2.5-2.5-3 .1-1 .5-1.8.5-3C15 3.5 14 2 12.5 2z"/></svg>`
+  }
+};
+
+function detectOS() {
+  const ua = navigator.userAgent.toLowerCase();
+  const platform = (navigator.userAgentData?.platform || navigator.platform || "").toLowerCase();
+  if (platform.includes("win") || ua.includes("windows")) return "windows";
+  if (platform.includes("mac") || ua.includes("mac os") || ua.includes("macintosh")) return "mac";
+  if (platform.includes("linux") || ua.includes("linux")) return "linux";
+  return "windows";
+}
+
+const detected = detectOS();
+
+document.getElementById("mainOsIcon").innerHTML = OS_DATA[detected].icon;
+document.getElementById("mainOsLabel").textContent = OS_DATA[detected].downloadLabel;
+document.getElementById("detectedLabel").textContent = OS_DATA[detected].label;
+document.getElementById("navOsIcon").innerHTML = OS_DATA[detected].icon;
+document.getElementById("ctaOsIcon").innerHTML = OS_DATA[detected].icon;
+document.getElementById("ctaOsLabel").textContent = OS_DATA[detected].downloadLabel;
+
+[document.getElementById("mainDownloadBtn"), document.getElementById("navDownloadBtn"), document.getElementById("ctaDownloadBtn")].forEach(btn => {
+  btn.addEventListener("click", () => { window.location.href = OS_DATA[detected].url; });
+});
+
+const dropdown = document.getElementById("dropdown");
+Object.entries(OS_DATA).forEach(([key, data]) => {
+  const item = document.createElement("button");
+  item.className = "dropdown-item";
+  item.innerHTML = `
+    <span class="os-icon">${data.icon}</span>
+    <span>${data.downloadLabel}</span>
+    ${key === detected ? '<span class="tag">Recommended</span>' : ""}
+  `;
+  item.addEventListener("click", () => { window.location.href = data.url; });
+  dropdown.appendChild(item);
+});
+
+const caretBtn = document.getElementById("caretBtn");
+caretBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  dropdown.classList.toggle("open");
+  caretBtn.classList.toggle("open");
+});
+document.addEventListener("click", (e) => {
+  if (!dropdown.contains(e.target) && e.target !== caretBtn) {
+    dropdown.classList.remove("open");
+    caretBtn.classList.remove("open");
+  }
+});
+
+/**
+ * Live request ticker — mimics jprq's real product surface
+ * (a live feed of HTTP requests hitting the tunnel).
+ */
+const SAMPLE_REQUESTS = [
+  { method: "GET",  path: "/api/users/42",        status: 200 },
+  { method: "POST", path: "/webhooks/stripe",     status: 200 },
+  { method: "GET",  path: "/assets/app.css",      status: 200 },
+  { method: "PUT",  path: "/api/session",         status: 204 },
+  { method: "GET",  path: "/favicon.ico",         status: 404 },
+  { method: "POST", path: "/api/auth/login",      status: 200 },
+];
+
+const feed = document.getElementById("requestFeed");
+let i = 0;
+
+function pushRow() {
+  const r = SAMPLE_REQUESTS[i % SAMPLE_REQUESTS.length];
+  i++;
+  const row = document.createElement("div");
+  row.className = "request-row";
+  row.setAttribute("data-no-i18n", "");      // trafik ma'lumoti, tarjima qilinmaydi
+  const statusClass = r.status < 400 ? "ok" : "";
+  row.innerHTML = `
+    <span class="method ${r.method.toLowerCase()}">${r.method}</span>
+    <span class="path">${r.path}</span>
+    <span class="status ${statusClass}">${r.status}</span>
+    <span class="time">${(Math.random() * 90 + 10).toFixed(0)}ms</span>
+  `;
+  feed.prepend(row);
+  while (feed.children.length > 5) feed.removeChild(feed.lastChild);
+}
+
+pushRow(); pushRow(); pushRow();
+setInterval(pushRow, 1800);
+
+/**
+ * Scroll reveal — sections fade/slide in as they enter the viewport.
+ * Respects prefers-reduced-motion via CSS (see .reveal rules above).
+ */
+const revealObserver = new IntersectionObserver((entries) => {
+  entries.forEach((entry) => {
+    if (entry.isIntersecting) {
+      entry.target.classList.add("in-view");
+      revealObserver.unobserve(entry.target);
+    }
+  });
+}, { threshold: 0.15, rootMargin: "0px 0px -40px 0px" });
+
+document.querySelectorAll(".reveal, .reveal-stagger").forEach((el) => {
+  revealObserver.observe(el);
+});
+
+/**
+ * Mobile nav toggle
+ */
+const navBurger = document.getElementById("navBurger");
+const mobileMenu = document.getElementById("mobileMenu");
+navBurger.addEventListener("click", () => {
+  navBurger.classList.toggle("open");
+  mobileMenu.classList.toggle("open");
+});
+mobileMenu.querySelectorAll("a").forEach((link) => {
+  link.addEventListener("click", () => {
+    navBurger.classList.remove("open");
+    mobileMenu.classList.remove("open");
+  });
+});
+
+
+/* route platform picker */
+(function () {
+  const buttons = document.querySelectorAll(".platform");
+  if (!buttons.length || typeof OS_DATA === "undefined") return;
+
+  let current = detected;
+
+  function apply(os) {
+    current = os;
+    buttons.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.os === os)));
+    document.getElementById("mainOsLabel").textContent = OS_DATA[os].downloadLabel;
+    document.getElementById("detectedLabel").textContent = OS_DATA[os].label;
+  }
+
+  const tag = document.querySelector('.platform[data-os="' + detected + '"] .detected-tag');
+  if (tag) tag.textContent = "detected";
+
+  buttons.forEach(b => b.addEventListener("click", () => apply(b.dataset.os)));
+  apply(detected);
+
+  const main = document.getElementById("mainDownloadBtn");
+  const fresh = main.cloneNode(true);
+  main.parentNode.replaceChild(fresh, main);
+  fresh.addEventListener("click", () => { window.location.href = OS_DATA[current].url; });
+  buttons.forEach(b => b.addEventListener("click", () => apply(b.dataset.os)));
+})();
+
+
+// Nusxalash: ruxsat berilmasa yoki sahifa HTTPS bo'lmasa ham tugma qotib qolmaydi
+function legacyCopy(text) {
+  const ta = document.createElement("textarea");
+  ta.value = text; ta.setAttribute("readonly", "");
+  ta.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+  document.body.appendChild(ta); ta.select();
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch (e) {}
+  document.body.removeChild(ta);
+  return ok;
+}
+function copyText(text) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).then(() => true, () => legacyCopy(text));
+    }
+  } catch (e) {}
+  return Promise.resolve(legacyCopy(text));
+}
+
+/* ================= sheets, CTAs, sticky nav ================= */
+function initSheets() {
+  const overlay = document.getElementById("sheetOverlay");
+  const sheets = { upgrade: document.getElementById("upgradeSheet"),
+                   downloads: document.getElementById("downloadsSheet") };
+  let openSheet = null, lastFocus = null;
+
+  function open(name) {
+    const s = sheets[name];
+    if (!s) return;
+    lastFocus = document.activeElement;
+    openSheet = s;
+    overlay.hidden = false; s.hidden = false;
+    requestAnimationFrame(() => { overlay.classList.add("in"); s.classList.add("in"); });
+    const f = s.querySelector("button, a, input");
+    if (f) f.focus();
+    document.body.style.overflow = "hidden";
+  }
+
+  function close() {
+    if (!openSheet) return;
+    const s = openSheet;
+    overlay.classList.remove("in"); s.classList.remove("in");
+    setTimeout(() => { overlay.hidden = true; s.hidden = true; }, 220);
+    openSheet = null;
+    document.body.style.overflow = "";
+    if (lastFocus) lastFocus.focus();
+  }
+
+  overlay.addEventListener("click", close);
+  document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", close));
+  document.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
+
+  /* pricing CTAs */
+  const freeCta = document.getElementById("freeCta");
+  if (freeCta) freeCta.addEventListener("click", () => {
+    document.querySelector(".route").scrollIntoView({ behavior: "smooth", block: "center" });
+  });
+
+  const proCta = document.getElementById("proCta");
+  if (proCta) proCta.addEventListener("click", () => open("upgrade"));
+
+  const teamCta = document.getElementById("teamCta");
+  if (teamCta) teamCta.addEventListener("click", () => {
+    window.location.href = "mailto:turdimurodovbehruz2012@gmail.com?subject=ALTB%20Team%20plan";
+  });
+
+  /* copy card number */
+  const copyCard = document.getElementById("copyCard");
+  if (copyCard) copyCard.addEventListener("click", () => {
+    copyText(document.getElementById("payCard").textContent.trim());
+    copyCard.textContent = "Copied";
+    setTimeout(() => { copyCard.textContent = "Copy"; }, 1400);
+  });
+
+  /* all downloads sheet */
+  const dlList = document.getElementById("dlList");
+  if (dlList && typeof OS_DATA !== "undefined") {
+    const sizes = { windows: "78 MB · .exe", mac: "82 MB · .dmg", linux: "80 MB · .AppImage" };
+    Object.entries(OS_DATA).forEach(([key, data]) => {
+      const a = document.createElement("a");
+      a.className = "dl-item";
+      a.href = data.url;
+      a.innerHTML = `<span style="display:flex">${data.icon}</span>${data.label}<span class="dl-meta">${sizes[key] || ""}</span>`;
+      dlList.appendChild(a);
+    });
+  }
+
+  document.querySelectorAll("[data-open-downloads]").forEach(el => {
+    el.addEventListener("click", e => { e.preventDefault(); open("downloads"); });
+  });
+
+  /* sticky nav shadow */
+  const nav = document.querySelector("nav");
+  if (nav) {
+    const onScroll = () => nav.classList.toggle("stuck", window.scrollY > 12);
+    addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+  }
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initSheets);
+} else {
+  initSheets();
+}
+</script>
+
+
+<div class="sheet-overlay" id="sheetOverlay" hidden></div>
+
+<div class="sheet" id="upgradeSheet" hidden role="dialog" aria-modal="true" aria-labelledby="upgradeTitle">
+  <button class="sheet-x" data-close aria-label="Close">&times;</button>
+  <h3 id="upgradeTitle">Getting Pro</h3>
+  <p class="sheet-lede">Card payments aren't automated yet, so this takes one message. It's quick.</p>
+  <ol class="steps">
+    <li><span class="step-n">1</span><div><strong>Send $5</strong> for the month to the card below.</div></li>
+    <li><span class="step-n">2</span><div><strong>Message us</strong> with the email you'll use in ALTB.</div></li>
+    <li><span class="step-n">3</span><div>You get a <strong>license key</strong> — paste it into Settings → License key.</div></li>
+  </ol>
+  <div class="pay-row">
+    <span class="pay-label">Card</span>
+    <code id="payCard">0000 0000 0000 0000</code>
+    <button class="mini" id="copyCard">Copy</button>
+  </div>
+  <a class="sheet-cta" href="mailto:turdimurodovbehruz2012@gmail.com?subject=ALTB%20Pro">Message us</a>
+  <p class="sheet-foot">Prefer not to pay? Invite 3 friends and Pro is free for a month.</p>
+</div>
+
+<div class="sheet" id="downloadsSheet" hidden role="dialog" aria-modal="true" aria-labelledby="dlTitle">
+  <button class="sheet-x" data-close aria-label="Close">&times;</button>
+  <h3 id="dlTitle">All downloads</h3>
+  <p class="sheet-lede">Every build comes from the same release, published automatically.</p>
+  <div class="dl-list" id="dlList"></div>
+  <p class="sheet-foot">Or install the CLI: <code>npm install -g altb-cli</code></p>
+</div>
+
+<!-- ALTB-I18N-START -->
+<script>window.ALTB_DICT={"ALTB — Localhost, Live in Seconds":"ALTB — Localhost bir necha soniyada onlayn","Features":"Imkoniyatlar","Use cases":"Qo'llanilishi","Pricing":"Narxlar","FAQ":"Savol-javob","Download for":"Yuklab olish","Toggle menu":"Menyuni ochish","Detects your OS automatically":"Tizimingizni o'zi aniqlaydi","Your Localhost,":"Localhost'ingiz,","Live in Seconds.":"bir necha soniyada onlayn.","Point ALTB at a port and get a working public link right away — no router settings, no config files, no waiting around.":"ALTB'ga portni ko'rsating va darhol ishlaydigan ochiq havolani oling. Router sozlamalari ham, konfiguratsiya fayllari ham, kutish ham shart emas.","your machine":"sizning kompyuteringiz","Choose your operating system":"Operatsion tizimni tanlang","Free ·":"Bepul ·","detected":"aniqlandi","live":"faol","Anyone with this link reaches the port you chose. Close the app and the link goes dark.":"Bu havolaga ega bo'lgan har kim siz tanlagan portga kira oladi. Ilovani yopsangiz, havola o'chadi.","Prefer the terminal?":"Terminalni afzal ko'rasizmi?","CLI docs":"CLI hujjatlari","All downloads":"Barcha yuklamalar","Tunnels":"Tunnellar","Requests":"So'rovlar","Live Requests":"Jonli so'rovlar","Everything a tunnel needs. Nothing it doesn't.":"Tunnel uchun kerak bo'lgan hamma narsa. Ortiqchasi yo'q.","Built for the moment you need localhost online — and want to watch exactly what happens next.":"Localhost'ingizni onlayn qilish kerak bo'lgan lahza uchun yaratilgan. Keyin nima bo'lishini aniq ko'rib turasiz.","Instant public URL":"Bir zumda ochiq havola","One command spins up a secure tunnel through cloudflared — no port forwarding, no router config.":"Bitta buyruq cloudflared orqali xavfsiz tunnel ochadi. Port yo'naltirish ham, router sozlamasi ham kerak emas.","Live in seconds":"Soniyalarda ishga tushadi","See every request":"Har bir so'rovni ko'ring","A live inspector streams each request as it hits your tunnel — method, path, status, and timing.":"Jonli inspektor tunnelingizga kelgan har bir so'rovni darhol ko'rsatadi: metod, yo'l, status va vaqt.","Password protection":"Parol bilan himoya","Lock a tunnel behind a username and password, so only the people you share it with can open it. Available on Pro.":"Tunnelni login va parol bilan yoping, shunda uni faqat siz ulashgan odamlar ocha oladi. Pro tarifida mavjud.","Replay any request":"Istalgan so'rovni qayta yuboring","Send a captured request to your local server again with one click. Ideal for debugging webhooks. Available on Pro.":"Qayd etilgan so'rovni bir bosishda mahalliy serveringizga qayta yuboring. Webhook'larni sozlash uchun qulay. Pro tarifida mavjud.","One command, a dozen situations.":"Bitta buyruq, o'nlab vaziyat.","Wherever localhost needs to leave your machine, ALTB gets it there.":"Localhost kompyuteringizdan tashqariga chiqishi kerak bo'lgan har qanday joyda ALTB yordam beradi.","Most common":"Eng ko'p uchraydi","Sharing work-in-progress with a client":"Tugallanmagan ishni mijozga ko'rsatish","Show a live build running on your machine without deploying — no staging server, no waiting on CI.":"Kompyuteringizda ishlayotgan versiyani deploy qilmasdan ko'rsating: sinov serveri ham, CI kutish ham kerak emas.","Testing webhooks locally":"Webhook'larni lokal sinash","Point Stripe, Telegram, or GitHub webhooks at your machine and watch every payload arrive live.":"Stripe, Telegram yoki GitHub webhook'larini kompyuteringizga yo'naltiring va har bir ma'lumot jonli kelishini kuzating.","Mobile device testing":"Telefonda sinash","Open your local dev server on a real phone over the internet, no matter which wifi it's on.":"Mahalliy serveringizni haqiqiy telefonda internet orqali oching, u qaysi wifi'da bo'lishidan qat'i nazar.","Free to start. Fair as you grow.":"Bepul boshlang. O'sganingiz sayin adolatli.","No credit card for the first tunnel. Pay only when ALTB becomes part of your workflow.":"Birinchi tunnel uchun karta kerak emas. ALTB ish jarayoningizning bir qismiga aylangandagina to'laysiz.","Free":"Bepul","/forever":"/doimiy","/month":"/oy","For trying things out and personal projects.":"Sinab ko'rish va shaxsiy loyihalar uchun.","Get started":"Boshlash","Random subdomain":"Tasodifiy subdomen","Live request inspector":"Jonli so'rovlar inspektori","Support by email":"Email orqali yordam","Most popular":"Eng ommabop","For developers shipping demos and client work weekly.":"Har hafta demo va mijoz ishlarini topshiradigan dasturchilar uchun.","Upgrade to Pro":"Pro'ga o'tish","Custom domain":"O'z domeningiz","Request replay & export":"So'rovni qayta yuborish va eksport","Password-protected tunnels":"Parol bilan himoyalangan tunnellar","For teams sharing tunnels across a project.":"Loyiha bo'yicha tunnellarni birga ishlatadigan jamoalar uchun.","Contact us":"Biz bilan bog'laning","Unlimited tunnels":"Cheksiz tunnellar","Everything in Pro":"Pro'dagi hamma narsa","Shared workspace (coming soon)":"Umumiy workspace (tez orada)","Roles and SSO (coming soon)":"Rollar va SSO (tez orada)","Questions, answered.":"Savollaringizga javob.","Still unsure about something? The CLI docs cover the rest.":"Biror narsa hali noaniqmi? Qolganini CLI hujjatlarida topasiz.","Do I need to install anything?":"Biror narsa o'rnatish kerakmi?","The desktop app is a regular installer for Windows, macOS and Linux. The CLI needs Node.js 16 or newer and downloads a small helper (cloudflared) the first time you run it.":"Desktop ilova Windows, macOS va Linux uchun oddiy o'rnatuvchi ko'rinishida. CLI uchun Node.js 16 yoki undan yangisi kerak, u birinchi ishga tushganda kichik yordamchi dastur (cloudflared) yuklab oladi.","Who can open my tunnel?":"Tunnelimni kim ocha oladi?","Anyone who has the link. The addresses are long and random, but they are not secret. On Pro you can add a password, so only people you give it to can get in.":"Havolaga ega bo'lgan har kim. Manzillar uzun va tasodifiy, lekin sir emas. Pro tarifida parol qo'yish mumkin, shunda faqat parolni bilganlar kira oladi.","Can I use my own domain?":"O'z domenimdan foydalana olamanmi?","Yes, on Pro. Connect a domain you manage in Cloudflare and ALTB serves your tunnel on it. Pointing any domain with a single CNAME record is coming once our relay launches.":"Ha, Pro tarifida. Cloudflare'da boshqaradigan domeningizni ulang, ALTB tunnelingizni shu domenda ishga tushiradi. Istalgan domenni bitta CNAME yozuvi bilan ulash imkoniyati relay ishga tushgach qo'shiladi.","What happens if I close the app mid-tunnel?":"Tunnel ochiqligida ilovani yopsam nima bo'ladi?","Closing the window keeps your tunnels running from the system tray. Quit ALTB from the tray (or stop the CLI) and the tunnels close with it.":"Oynani yopsangiz, tunnellar tizim tray'ida ishlashda davom etadi. ALTB'ni tray'dan o'chirsangiz (yoki CLI'ni to'xtatsangiz), tunnellar ham yopiladi.","Your localhost, one tunnel away.":"Localhost'ingiz bitta tunnel narida.","Free forever plan. No credit card. Ready in under a minute.":"Doimiy bepul tarif. Karta kerak emas. Bir daqiqadan kamda tayyor.","Share a server from your own machine with a public link.":"O'z kompyuteringizdagi serverni ochiq havola bilan ulashing.","Product":"Mahsulot","Changelog":"O'zgarishlar tarixi","Company":"Kompaniya","What it does":"Nima qiladi","Source":"Manba kodi","Contact":"Aloqa","Legal":"Huquqiy","Privacy":"Maxfiylik","Terms":"Shartlar","© 2026 ALTB. All rights reserved.":"© 2026 ALTB. Barcha huquqlar himoyalangan.","Close":"Yopish","Getting Pro":"Pro olish","Card payments aren't automated yet, so this takes one message. It's quick.":"Karta to'lovi hali avtomatik emas, shuning uchun bu bitta xabar bilan hal bo'ladi. Tez.","Send $5":"$5 yuboring","for the month to the card below.":"bir oy uchun pastdagi kartaga.","Message us":"Bizga yozing","with the email you'll use in ALTB.":"ALTB'da ishlatadigan email'ingiz bilan.","You get a":"Siz","license key":"litsenziya kalitini","— paste it into Settings → License key.":"olasiz va uni Sozlamalar → Litsenziya kaliti maydoniga qo'yasiz.","Card":"Karta","Copy":"Nusxalash","Copied":"Nusxalandi","Prefer not to pay? Invite 3 friends and Pro is free for a month.":"To'lashni xohlamaysizmi? 3 do'stingizni taklif qiling, Pro bir oy bepul bo'ladi.","Every build comes from the same release, published automatically.":"Har bir versiya bir xil reliz'dan, avtomatik e'lon qilinadi.","Or install the CLI:":"Yoki CLI'ni o'rnating:","Recommended":"Tavsiya etiladi","Report abuse":"Shikoyat qilish"};window.ALTB_KEEP=["ALTB","Windows","macOS","Linux","GET","POST","/api/session","/webhooks/stripe","/assets/app.css","https://sunny-fox-42.altb.dev","altb relay","altb http 3000","tunnel ready →","Pro","Team","78 MB · .exe","82 MB · .dmg","80 MB · .AppImage","🌐 UZ","🌐 EN"];window.ALTB_PATTERNS=[["^Download for (.+)$","$1 uchun yuklab olish"],["^(\\d+) active tunnels?$","$1 ta faol tunnel"]];</script>
+<script>
+/* ALTB i18n engine — DOM'dagi barcha matnni (va placeholder/title/aria-label) tarjima qiladi.
+   Inglizcha matn manba hisoblanadi; tilni almashtirganda asl matn aynan tiklanadi.
+   Dinamik qo'shilgan/o'zgargan matnlar MutationObserver orqali ham tarjima qilinadi. */
+(function () {
+  "use strict";
+  var KEY = "altb_lang";
+  var DICT = window.ALTB_DICT || {};
+  var KEEP = new Set(window.ALTB_KEEP || []);
+  var PATTERNS = (window.ALTB_PATTERNS || []).map(function (p) { return [new RegExp(p[0]), p[1]]; });
+  var SKIP = { SCRIPT: 1, STYLE: 1, CODE: 1, PRE: 1, TEXTAREA: 1, NOSCRIPT: 1, SVG: 1 };
+  var ATTRS = ["placeholder", "title", "aria-label", "alt"];
+  var lang = "en";
+  var textState = new WeakMap(), attrState = new WeakMap();
+  var missing = new Set();
+
+  var REV = Object.create(null);                       // o'zbekcha -> inglizcha (kod tarjima qilingan matnni saqlab, qayta qo'ysa)
+  Object.keys(DICT).forEach(function (en) { var uz = DICT[en]; if (!(uz in REV)) REV[uz] = en; });
+
+  function norm(s) { return s.replace(/\s+/g, " ").trim(); }
+  function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+
+  function lookup(en) {
+    var k = norm(en);
+    if (!k) return null;
+    if (has(DICT, k)) return DICT[k];
+    for (var i = 0; i < PATTERNS.length; i++) {
+      var m = k.match(PATTERNS[i][0]);
+      if (m) return k.replace(PATTERNS[i][0], PATTERNS[i][1]);
+    }
+    return null;
+  }
+
+  function translateKeepingSpace(en) {                  // chekkadagi bo'shliqlarni saqlaydi
+    var uz = lookup(en);
+    if (uz == null) return null;
+    return en.match(/^\s*/)[0] + uz + en.match(/\s*$/)[0];
+  }
+
+  function original(cur) {                              // joriy qiymat allaqachon tarjima bo'lsa, inglizchasini topamiz
+    var back = REV[norm(cur)];
+    return back ? cur.match(/^\s*/)[0] + back + cur.match(/\s*$/)[0] : cur;
+  }
+
+  // Tarjima qilinmagan matnlar hisoboti (audit uchun). Trafik ma'lumotiga o'xshash qatorlar
+  // (metod, davomiylik, yo'l, URL, header nomi, MIME turi, bosh harflar) interfeys matni emas.
+  function dataLike(k) {
+    return /^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)$/.test(k) || /^\d+\s?ms$/.test(k) ||
+           /^[A-Z]{2}$/.test(k) || /^[a-z0-9.\-_\/:+;=*,()%?&#@]+$/.test(k);
+  }
+  function note(en) {
+    var k = norm(en);
+    if (lang === "uz" && /[A-Za-z]{2}/.test(k) && !KEEP.has(k) && !dataLike(k)) missing.add(k);
+  }
+
+  function skipped(el) { return !el || (el.closest && el.closest("[data-no-i18n]")); }
+
+  function applyText(node) {
+    var parent = node.parentNode;
+    if (!parent || (parent.nodeType === 1 && (SKIP[parent.tagName.toUpperCase()] || skipped(parent)))) return;
+    var cur = node.nodeValue, st = textState.get(node);
+    if (!st || (cur !== st.en && cur !== st.applied)) { st = { en: original(cur), applied: cur }; textState.set(node, st); }
+    var target = st.en;
+    if (lang === "uz") { var t = translateKeepingSpace(st.en); if (t != null) target = t; else note(st.en); }
+    if (cur !== target) node.nodeValue = target;
+    st.applied = target;
+  }
+
+  function applyAttrs(el) {
+    if (skipped(el)) return;
+    var map = attrState.get(el);
+    for (var i = 0; i < ATTRS.length; i++) {
+      var a = ATTRS[i];
+      if (!el.hasAttribute(a)) continue;
+      var cur = el.getAttribute(a), st = map && map[a];
+      if (!st || (cur !== st.en && cur !== st.applied)) {
+        map = map || {}; st = map[a] = { en: original(cur), applied: cur }; attrState.set(el, map);
+      }
+      var target = st.en;
+      if (lang === "uz") { var t = translateKeepingSpace(st.en); if (t != null) target = t; else note(st.en); }
+      if (cur !== target) el.setAttribute(a, target);
+      st.applied = target;
+    }
+  }
+
+  function walk(root) {
+    if (root.nodeType === 3) { applyText(root); return; }
+    if (root.nodeType === 1) { if (SKIP[root.tagName.toUpperCase()]) return; applyAttrs(root); }
+    if (root.nodeType !== 1 && root.nodeType !== 9 && root.nodeType !== 11) return;
+    var tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+      acceptNode: function (n) { return n.nodeType === 1 && SKIP[n.tagName.toUpperCase()] ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT; }
+    });
+    var n;
+    while ((n = tw.nextNode())) { if (n.nodeType === 3) applyText(n); else applyAttrs(n); }
+  }
+
+  function paintToggles() {
+    document.querySelectorAll("[data-lang-toggle]").forEach(function (b) {
+      b.textContent = lang === "uz" ? "\uD83C\uDF10 EN" : "\uD83C\uDF10 UZ";
+      b.setAttribute("aria-label", lang === "uz" ? "Switch to English" : "O'zbek tiliga o'tish");
+    });
+    document.querySelectorAll("[data-lang-select]").forEach(function (s) { s.value = lang; });
+  }
+
+  function setLang(next) {
+    lang = next === "uz" ? "uz" : "en";
+    try { localStorage.setItem(KEY, lang); } catch (e) {}
+    document.documentElement.setAttribute("lang", lang);
+    walk(document.documentElement);
+    paintToggles();
+    document.dispatchEvent(new CustomEvent("altb-lang", { detail: lang }));
+  }
+
+  function initialLang() {
+    var saved = null;
+    try { saved = localStorage.getItem(KEY); } catch (e) {}
+    if (saved === "uz" || saved === "en") return saved;
+    return (navigator.language || "").toLowerCase().indexOf("uz") === 0 ? "uz" : "en";
+  }
+
+  var observer = new MutationObserver(function (muts) {
+    if (lang !== "uz") return;                          // inglizcha foydalanuvchi uchun hech qanday yuk yo'q
+    muts.forEach(function (m) {
+      if (m.type === "characterData") applyText(m.target);
+      else if (m.type === "attributes") applyAttrs(m.target);
+      else m.addedNodes.forEach(walk);
+    });
+  });
+
+  function start() {
+    observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+    document.addEventListener("click", function (e) {
+      var t = e.target.closest && e.target.closest("[data-lang-toggle]");
+      if (t) setLang(lang === "uz" ? "en" : "uz");
+    });
+    document.addEventListener("change", function (e) {
+      if (e.target.matches && e.target.matches("[data-lang-select]")) setLang(e.target.value);
+    });
+    var first = initialLang();
+    if (first === "uz") setLang("uz"); else { document.documentElement.setAttribute("lang", "en"); paintToggles(); }
+  }
+
+  window.ALTB_I18N = {
+    setLang: setLang,
+    get lang() { return lang; },
+    t: function (en) { var s = String(en); if (lang !== "uz") return s; var t = translateKeepingSpace(s); return t == null ? s : t; },
+    untranslated: function () { return Array.from(missing); }
+  };
+
+  var nativeAlert = window.alert;
+  window.alert = function (m) { return nativeAlert.call(window, window.ALTB_I18N.t(m)); };
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+})();
+</script>
+<!-- ALTB-I18N-END -->
+</body>
+</html>

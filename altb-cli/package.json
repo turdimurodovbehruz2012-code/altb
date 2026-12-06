@@ -1,0 +1,12 @@
+{
+  "name": "altb-cli",
+  "version": "1.0.0",
+  "description": "ALTB — expose a local port to the internet, from your terminal",
+  "bin": {
+    "altb": "./bin/altb.js"
+  },
+  "engines": {
+    "node": ">=16"
+  },
+  "license": "MIT"
+}

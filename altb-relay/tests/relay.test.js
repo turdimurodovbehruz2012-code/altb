@@ -1,0 +1,102 @@
+// node altb-relay/tests/relay.test.js — relay'ni soxta backend va soxta ilova bilan sinaydi
+const http = require("http");
+const assert = require("assert");
+const WebSocket = require("ws");
+const { createRelay } = require("../server");
+
+const listen = (srv) => new Promise((r) => srv.listen(0, "127.0.0.1", () => r(srv.address().port)));
+let passed = 0;
+const ok = (cond, label) => { assert.ok(cond, label); passed++; console.log("  ok  " + label); };
+
+const released = [];
+let blocklist = [];
+const backend = http.createServer((req, res) => {
+  let body = "";
+  req.on("data", (c) => (body += c));
+  req.on("end", () => {
+    const send = (s, d) => { res.writeHead(s, { "Content-Type": "application/json" }); res.end(JSON.stringify(d)); };
+    if (req.headers["x-relay-key"] !== "k") return send(403, { error: "Forbidden" });
+    if (req.url === "/api/tunnel/blocklist/") return send(200, { names: blocklist });
+    if (req.url === "/api/tunnel/release/") { released.push(JSON.parse(body)); return send(200, { ok: true }); }
+    const d = JSON.parse(body);
+    if (d.token !== "good") return send(401, { error: "Please sign in", code: "invalid_token" });
+    if (d.name === "ali") return send(409, { error: "taken", code: "taken", suggestions: ["ali-2", "ali-uz"] });
+    return send(200, { ok: true, name: d.name || "sunny-fox-11", kind: "altb", plan: "free", email: "u@x.uz", trial_ends_at: "2026-12-12T00:00:00Z" });
+  });
+});
+
+function connect(port, register, { echo = true } = {}) {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/connect`);
+    ws.on("open", () => ws.send(JSON.stringify({ type: "register", ...register })));
+    ws.on("message", (raw) => {
+      const msg = JSON.parse(raw);
+      if (msg.type === "registered" || msg.type === "register-error") resolve({ ws, msg });
+      if (msg.type === "http-request" && echo) {
+        ws.send(JSON.stringify({ type: "http-response", requestId: msg.requestId, status: 200,
+          headers: { "content-type": "text/plain", "transfer-encoding": "chunked" },
+          body: Buffer.from(`hello ${msg.path} ${msg.headers["x-forwarded-proto"]}`).toString("base64") }));
+      }
+    });
+    ws.on("error", reject);
+  });
+}
+
+function get(port, host, path = "/") {
+  return new Promise((resolve, reject) => {
+    http.get({ host: "127.0.0.1", port, path, headers: { Host: host } }, (res) => {
+      let b = ""; res.on("data", (c) => (b += c)); res.on("end", () => resolve({ status: res.statusCode, headers: res.headers, body: b }));
+    }).on("error", reject);
+  });
+}
+
+(async () => {
+  const bport = await listen(backend);
+  const relay = createRelay({ backendApi: `http://127.0.0.1:${bport}/api`, relayKey: "k", publicDomain: "altb.dev", maxRequestsPerMinute: 5, blocklistIntervalMs: 999999 });
+  const port = await listen(relay.server);
+
+  let r = await connect(port, { subdomain: "behruz" });
+  ok(r.msg.type === "register-error" && r.msg.code === "invalid_token", "tokensiz ulanish rad etiladi (login majburiy)");
+  r.ws.close();
+
+  r = await connect(port, { token: "good", subdomain: "ali" });
+  ok(r.msg.code === "taken" && r.msg.suggestions.join() === "ali-2,ali-uz", "band nom -> takliflar ilovaga yetib boradi");
+  r.ws.close();
+
+  const a = await connect(port, { token: "good", subdomain: "behruz" });
+  ok(a.msg.type === "registered" && a.msg.subdomain === "behruz" && a.msg.trialEndsAt, "ruxsat berilgan nom bog'lanadi, sinov muddati qaytadi");
+
+  const dup = await connect(port, { token: "good", subdomain: "behruz" });
+  ok(dup.msg.code === "in_use", "bir nom ikki oynada ochilmaydi");
+  dup.ws.close();
+
+  const res = await get(port, "behruz.altb.dev:443", "/api/x?y=1");
+  ok(res.status === 200 && res.body === "hello /api/x?y=1 https", "so'rov ilovaga yetadi va javob qaytadi");
+  ok(res.headers["x-altb-report-abuse"], "javobda shikoyat havolasi bor");
+  ok(!res.headers["transfer-encoding"] && res.headers["content-length"] === String(res.body.length), "hop-by-hop sarlavhalar tozalanadi, content-length to'g'ri");
+
+  ok((await get(port, "nobody.altb.dev")).status === 404, "noma'lum nom -> 404");
+  ok((await get(port, "a.b.altb.dev")).status === 404, "ichki subdomen (a.b.altb.dev) -> 404");
+
+  for (let i = 0; i < 4; i++) await get(port, "behruz.altb.dev");
+  const limited = await get(port, "behruz.altb.dev");
+  ok(limited.status === 429, "daqiqalik so'rov limiti -> 429");
+
+  blocklist = ["behruz"];
+  const closed = new Promise((resolve) => a.ws.on("close", (code) => resolve(code)));
+  await relay.refreshBlocklist();
+  ok((await closed) === 4003, "admin to'xtatgan nom darhol uziladi");
+  ok((await get(port, "behruz.altb.dev")).status === 451, "to'xtatilgan nom -> 451");
+  await new Promise((r) => setTimeout(r, 100));
+  ok(released.some((x) => x.name === "behruz" && x.requests === 5), "uzilganda backend'ga release + so'rovlar soni yuboriladi");
+
+  const misconf = createRelay({ backendApi: "", relayKey: "", allowAnon: false, blocklistIntervalMs: 999999 });
+  const mport = await listen(misconf.server);
+  r = await connect(mport, { token: "good", subdomain: "x1" });
+  ok(r.msg.code === "relay_misconfigured", "backend sozlanmagan relay hech kimni kiritmaydi (fail-closed)");
+  r.ws.close();
+
+  relay.close(); misconf.close(); backend.close();
+  console.log(`\n${passed} ta tekshiruv o'tdi`);
+  process.exit(0);
+})().catch((e) => { console.error(e); process.exit(1); });

@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Create your ALTB account</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#141A22; --card:#1B232D; --raised:#222C38; --line:#2E3B4A;
+    --ink:#E8EDF2; --muted:#94A3B2; --dim:#61707F;
+    --amber:#F5A524; --amber-ink:#1A1206; --live:#34D399; --bad:#FCA5A5;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  [hidden] { display:none !important; }
+  body { background:var(--bg); color:var(--ink); font-family:"Space Grotesk",system-ui,sans-serif; min-height:100vh; }
+  header { padding:22px 32px; }
+  .wordmark { color:var(--ink); text-decoration:none; font-weight:700; font-size:18px; letter-spacing:-.03em; }
+  main { display:grid; place-items:center; padding:24px 20px 80px; }
+  .card { width:100%; max-width:400px; }
+  h1 { font-size:28px; font-weight:700; letter-spacing:-.02em; margin-bottom:8px; }
+  .lede { color:var(--muted); font-size:14.5px; line-height:1.55; margin-bottom:22px; }
+  .invited { display:inline-flex; align-items:center; gap:8px; font-size:13px; color:var(--live);
+    background:rgba(52,211,153,.1); border:1px solid rgba(52,211,153,.25); border-radius:999px; padding:6px 12px; margin-bottom:18px; }
+  .dot { width:6px; height:6px; border-radius:50%; background:var(--live); }
+  .err { background:rgba(239,68,68,.12); color:var(--bad); border:1px solid rgba(239,68,68,.3);
+    border-radius:9px; padding:10px 12px; font-size:13px; margin-bottom:14px; line-height:1.45; }
+  .note { background:var(--card); color:var(--muted); border:1px solid var(--line);
+    border-radius:9px; padding:10px 12px; font-size:13px; margin-bottom:14px; line-height:1.45; }
+  label { display:block; font-size:12.5px; color:var(--muted); margin-bottom:6px; }
+  input { width:100%; background:var(--card); border:1px solid var(--line); border-radius:10px;
+    padding:12px 14px; margin-bottom:12px; font-family:inherit; font-size:15px; color:var(--ink); }
+  input:focus { outline:none; border-color:var(--amber); }
+  input.code { text-align:center; font-family:"JetBrains Mono",monospace; font-size:22px; letter-spacing:8px; }
+  input.mono { font-family:"JetBrains Mono",monospace; font-size:12.5px; color:var(--muted); }
+  .btn { display:block; width:100%; text-align:center; text-decoration:none; background:var(--amber); color:var(--amber-ink);
+    border:none; border-radius:10px; padding:13px; font-family:inherit; font-size:15px; font-weight:700; cursor:pointer; }
+  .btn:hover { background:#FFB733; } .btn:disabled { opacity:.6; cursor:progress; }
+  .btn.ghost { background:var(--raised); color:var(--ink); border:1px solid var(--line); width:auto; padding:0 16px; font-size:13.5px; }
+  .link { display:block; margin:14px auto 0; background:none; border:none; color:var(--dim); font-family:inherit; font-size:13px; cursor:pointer; }
+  .link:hover { color:var(--ink); }
+  .row { display:flex; gap:8px; } .row input { margin-bottom:0; }
+  .hint { color:var(--dim); font-size:12.5px; line-height:1.55; margin-top:12px; }
+  .sent strong { color:var(--ink); font-weight:600; }
+
+  .wordmark { display: inline-block; padding: 10px 0; }
+  header { display: flex; justify-content: space-between; align-items: center; }
+  .langbtn { background: var(--raised); color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-height: 40px; font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  @media (max-width: 600px) { input { font-size: 16px !important; } }
+</style>
+</head>
+<body>
+<header><a class="wordmark" href="index.html">ALTB</a><button class="langbtn" data-lang-toggle data-no-i18n>🌐 UZ</button></header>
+<main>
+  <div class="card">
+    <h1 id="title">Create your account</h1>
+    <p class="lede" id="lede">Sign up with your email, then use the same address to sign in to the ALTB desktop app.</p>
+
+    <div class="invited" id="invited" hidden><span class="dot"></span>A friend invited you</div>
+    <div class="err" id="err" hidden></div>
+    <div class="note" id="slowNote" hidden>The server is waking up. The first request can take up to a minute.</div>
+
+    <section id="stepEmail">
+      <label for="email">Email</label>
+      <input type="email" id="email" placeholder="you@example.com" autocomplete="email">
+      <button class="btn" id="sendBtn" data-en="Send me a code">Send me a code</button>
+    </section>
+
+    <section id="stepCode" hidden>
+      <p class="lede sent" style="margin-bottom:14px;">We sent a 6-digit code to <strong id="sentTo"></strong>. Check spam too.</p>
+      <div class="note" id="demoNote" hidden></div>
+      <input class="code" id="code" maxlength="6" inputmode="numeric" placeholder="000000" autocomplete="one-time-code">
+      <button class="btn" id="verifyBtn" data-en="Verify">Verify</button>
+      <button class="link" id="backBtn">Use a different email</button>
+    </section>
+
+    <section id="stepDone" hidden>
+      <label for="inviteLink">Your invite link. Three friends who sign up = one free month of Pro</label>
+      <div class="row">
+        <input class="mono" id="inviteLink" readonly>
+        <button class="btn ghost" id="copyBtn">Copy</button>
+      </div>
+      <a class="btn" id="downloadBtn" href="index.html#download" style="margin-top:18px;">Download ALTB</a>
+      <p class="hint">Already installed? Open the app and sign in with this email.</p>
+    </section>
+  </div>
+</main>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+
+  // Backend manzili bitta joydan boshqariladi (repo'dagi site-config.json).
+  // Tunnel URL o'zgarsa, faqat shu fayl yangilanadi — saytni qayta deploy qilish shart emas.
+  const LOCAL = location.protocol === "file:" || location.hostname === "localhost" || location.hostname === "127.0.0.1";
+  const CONFIG_URL = "https://raw.githubusercontent.com/turdimurodovbehruz2012-code/altb/main/site-config.json";
+  let API_BASE = LOCAL
+    ? "http://localhost:8000/api/auth"
+    : "https://geology-charm-samuel-poison.trycloudflare.com/api/auth";
+  let configReady = null;
+  function loadConfig() {
+    if (configReady) return configReady;
+    configReady = (async () => {
+      if (LOCAL) return;
+      try {
+        const r = await fetch(CONFIG_URL + "?t=" + Date.now(), { cache: "no-store" });
+        if (!r.ok) return;
+        const j = await r.json();
+        if (j && typeof j.api_base === "string" && /^https:\/\//.test(j.api_base)) {
+          API_BASE = j.api_base.replace(/\/+$/, "") + "/auth";
+        }
+      } catch (e) { /* fallback ishlatiladi */ }
+    })();
+    return configReady;
+  }
+
+  const refRaw = new URLSearchParams(location.search).get("ref") || "";
+  const REF = /^[A-Za-z0-9]{4,12}$/.test(refRaw) ? refRaw.toUpperCase() : "";
+  if (REF) $("invited").hidden = false;
+
+  const err = $("err"), slowNote = $("slowNote");
+  const showErr = (m) => { err.textContent = m; err.hidden = false; };
+  const clearErr = () => { err.hidden = true; };
+  const step = (name) => ["stepEmail", "stepCode", "stepDone"].forEach((s) => { $(s).hidden = s !== name; });
+
+  function busy(btn, on, label) {
+    btn.disabled = on;
+    btn.textContent = on ? label : btn.dataset.en;      // dataset.en: doim inglizcha asl matn (tarjima qilingan matn saqlanib qolmasin)
+  }
+
+  async function post(path, body) {
+    const ctrl = new AbortController();
+    const abort = setTimeout(() => ctrl.abort(), 75000);
+    const slow = setTimeout(() => { slowNote.hidden = false; }, 4000);
+    try {
+      const res = await fetch(API_BASE + path, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body), signal: ctrl.signal,
+      });
+      let data = null;
+      try { data = await res.json(); } catch (e) {}
+      if (!res.ok) {
+        throw new Error((data && data.error) ||
+          (res.status >= 500 ? "The server is starting up. Try again in a minute." : "Something went wrong. Try again."));
+      }
+      return data;
+    } catch (e) {
+      if (e.name === "AbortError") throw new Error("The server took too long to respond. Try again in a moment.");
+      if (e instanceof TypeError) throw new Error("Couldn't reach the server. Check your connection and try again.");
+      throw e;
+    } finally { clearTimeout(abort); clearTimeout(slow); slowNote.hidden = true; }
+  }
+
+  let email = "";
+
+  async function send() {
+    clearErr();
+    $("demoNote").hidden = true;
+    const v = $("email").value.trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) { showErr("Enter a valid email address."); return; }
+    busy($("sendBtn"), true, "Sending...");
+    try {
+      await loadConfig();
+      const data = await post("/send-code/", { email: v });
+      email = v; $("sentTo").textContent = v;
+      if (data && data.dev_code) {
+        $("demoNote").textContent = "Demo rejimi (email hali sozlanmagan). Kod: " + data.dev_code;
+        $("demoNote").hidden = false;
+        $("code").value = data.dev_code;
+      }
+      step("stepCode"); $("code").focus();
+    } catch (e) { showErr(e.message); }
+    finally { busy($("sendBtn"), false); }
+  }
+
+  async function verify() {
+    clearErr();
+    const code = $("code").value.trim();
+    if (!/^\d{6}$/.test(code)) { showErr("Enter the 6-digit code from your email."); return; }
+    busy($("verifyBtn"), true, "Verifying...");
+    try {
+      await loadConfig();
+      const data = await post("/verify-code/", { email, code, referral_code: REF });
+      $("title").textContent = "You're in";
+      $("lede").textContent = "Your account is ready.";
+      $("inviteLink").value = location.origin + location.pathname + "?ref=" + encodeURIComponent(data.referral_code || "");
+      step("stepDone");
+    } catch (e) { showErr(e.message); }
+    finally { busy($("verifyBtn"), false); }
+  }
+
+  $("sendBtn").addEventListener("click", send);
+  $("verifyBtn").addEventListener("click", verify);
+  $("backBtn").addEventListener("click", () => { clearErr(); step("stepEmail"); });
+  $("email").addEventListener("keydown", (e) => { if (e.key === "Enter") send(); });
+  $("code").addEventListener("keydown", (e) => { if (e.key === "Enter") verify(); });
+  $("copyBtn").addEventListener("click", () => {
+    const i = $("inviteLink"); i.select();
+    if (navigator.clipboard) navigator.clipboard.writeText(i.value).catch(() => {});
+    $("copyBtn").textContent = "Copied"; setTimeout(() => { $("copyBtn").textContent = "Copy"; }, 1400);
+  });
+})();
+</script>
+<!-- ALTB-I18N-START -->
+<script>window.ALTB_DICT={"Create your ALTB account":"ALTB hisobini yarating","Create your account":"Hisob yarating","Sign up with your email, then use the same address to sign in to the ALTB desktop app.":"Email'ingiz bilan ro'yxatdan o'ting, keyin ALTB desktop ilovasiga ham shu manzil bilan kiring.","A friend invited you":"Sizni do'stingiz taklif qildi","The server is waking up. The first request can take up to a minute.":"Server uyg'onmoqda. Birinchi so'rov bir daqiqagacha cho'zilishi mumkin.","Send me a code":"Kod yuboring","We sent a 6-digit code to":"6 xonali kod yuborildi:",". Check spam too.":". Spam papkasini ham tekshiring.","Verify":"Tasdiqlash","Use a different email":"Boshqa email ishlatish","Your invite link. Three friends who sign up = one free month of Pro":"Sizning taklif havolangiz. Uch do'stingiz ro'yxatdan o'tsa, Pro bir oy bepul","Copy":"Nusxalash","Copied":"Nusxalandi","Download ALTB":"ALTB'ni yuklab olish","Already installed? Open the app and sign in with this email.":"O'rnatib bo'lganmisiz? Ilovani oching va shu email bilan kiring.","Sending...":"Yuborilmoqda...","Verifying...":"Tekshirilmoqda...","Enter a valid email address.":"To'g'ri email manzilini kiriting.","Enter the 6-digit code from your email.":"Email'ingizga kelgan 6 xonali kodni kiriting.","The server is starting up. Try again in a minute.":"Server ishga tushmoqda. Bir daqiqadan keyin qayta urinib ko'ring.","Something went wrong. Try again.":"Nimadir xato ketdi. Qayta urinib ko'ring.","The server took too long to respond. Try again in a moment.":"Server juda uzoq javob bermadi. Birozdan keyin qayta urinib ko'ring.","Couldn't reach the server. Check your connection and try again.":"Serverga ulanib bo'lmadi. Internetni tekshirib, qayta urinib ko'ring.","You're in":"Kirdingiz","Your account is ready.":"Hisobingiz tayyor.","Please wait a minute before requesting another code.":"Yangi kod so'rashdan oldin bir daqiqa kuting.","Too many requests for this email today. Try again tomorrow.":"Bu email uchun bugun juda ko'p so'rov yuborildi. Ertaga qayta urinib ko'ring.","Too many requests from this network. Please try again later.":"Bu tarmoqdan juda ko'p so'rov keldi. Keyinroq qayta urinib ko'ring.","Code expired or not found. Request a new one.":"Kod eskirgan yoki topilmadi. Yangisini so'rang.","Incorrect code.":"Kod noto'g'ri."};window.ALTB_KEEP=["ALTB","Email","you@example.com","🌐 UZ","🌐 EN"];window.ALTB_PATTERNS=[];</script>
+<script>
+/* ALTB i18n engine — DOM'dagi barcha matnni (va placeholder/title/aria-label) tarjima qiladi.
+   Inglizcha matn manba hisoblanadi; tilni almashtirganda asl matn aynan tiklanadi.
+   Dinamik qo'shilgan/o'zgargan matnlar MutationObserver orqali ham tarjima qilinadi. */
+(function () {
+  "use strict";
+  var KEY = "altb_lang";
+  var DICT = window.ALTB_DICT || {};
+  var KEEP = new Set(window.ALTB_KEEP || []);
+  var PATTERNS = (window.ALTB_PATTERNS || []).map(function (p) { return [new RegExp(p[0]), p[1]]; });
+  var SKIP = { SCRIPT: 1, STYLE: 1, CODE: 1, PRE: 1, TEXTAREA: 1, NOSCRIPT: 1, SVG: 1 };
+  var ATTRS = ["placeholder", "title", "aria-label", "alt"];
+  var lang = "en";
+  var textState = new WeakMap(), attrState = new WeakMap();
+  var missing = new Set();
+
+  var REV = Object.create(null);                       // o'zbekcha -> inglizcha (kod tarjima qilingan matnni saqlab, qayta qo'ysa)
+  Object.keys(DICT).forEach(function (en) { var uz = DICT[en]; if (!(uz in REV)) REV[uz] = en; });
+
+  function norm(s) { return s.replace(/\s+/g, " ").trim(); }
+  function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+
+  function lookup(en) {
+    var k = norm(en);
+    if (!k) return null;
+    if (has(DICT, k)) return DICT[k];
+    for (var i = 0; i < PATTERNS.length; i++) {
+      var m = k.match(PATTERNS[i][0]);
+      if (m) return k.replace(PATTERNS[i][0], PATTERNS[i][1]);
+    }
+    return null;
+  }
+
+  function translateKeepingSpace(en) {                  // chekkadagi bo'shliqlarni saqlaydi
+    var uz = lookup(en);
+    if (uz == null) return null;
+    return en.match(/^\s*/)[0] + uz + en.match(/\s*$/)[0];
+  }
+
+  function original(cur) {                              // joriy qiymat allaqachon tarjima bo'lsa, inglizchasini topamiz
+    var back = REV[norm(cur)];
+    return back ? cur.match(/^\s*/)[0] + back + cur.match(/\s*$/)[0] : cur;
+  }
+
+  // Tarjima qilinmagan matnlar hisoboti (audit uchun). Trafik ma'lumotiga o'xshash qatorlar
+  // (metod, davomiylik, yo'l, URL, header nomi, MIME turi, bosh harflar) interfeys matni emas.
+  function dataLike(k) {
+    return /^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)$/.test(k) || /^\d+\s?ms$/.test(k) ||
+           /^[A-Z]{2}$/.test(k) || /^[a-z0-9.\-_\/:+;=*,()%?&#@]+$/.test(k);
+  }
+  function note(en) {
+    var k = norm(en);
+    if (lang === "uz" && /[A-Za-z]{2}/.test(k) && !KEEP.has(k) && !dataLike(k)) missing.add(k);
+  }
+
+  function skipped(el) { return !el || (el.closest && el.closest("[data-no-i18n]")); }
+
+  function applyText(node) {
+    var parent = node.parentNode;
+    if (!parent || (parent.nodeType === 1 && (SKIP[parent.tagName.toUpperCase()] || skipped(parent)))) return;
+    var cur = node.nodeValue, st = textState.get(node);
+    if (!st || (cur !== st.en && cur !== st.applied)) { st = { en: original(cur), applied: cur }; textState.set(node, st); }
+    var target = st.en;
+    if (lang === "uz") { var t = translateKeepingSpace(st.en); if (t != null) target = t; else note(st.en); }
+    if (cur !== target) node.nodeValue = target;
+    st.applied = target;
+  }
+
+  function applyAttrs(el) {
+    if (skipped(el)) return;
+    var map = attrState.get(el);
+    for (var i = 0; i < ATTRS.length; i++) {
+      var a = ATTRS[i];
+      if (!el.hasAttribute(a)) continue;
+      var cur = el.getAttribute(a), st = map && map[a];
+      if (!st || (cur !== st.en && cur !== st.applied)) {
+        map = map || {}; st = map[a] = { en: original(cur), applied: cur }; attrState.set(el, map);
+      }
+      var target = st.en;
+      if (lang === "uz") { var t = translateKeepingSpace(st.en); if (t != null) target = t; else note(st.en); }
+      if (cur !== target) el.setAttribute(a, target);
+      st.applied = target;
+    }
+  }
+
+  function walk(root) {
+    if (root.nodeType === 3) { applyText(root); return; }
+    if (root.nodeType === 1) { if (SKIP[root.tagName.toUpperCase()]) return; applyAttrs(root); }
+    if (root.nodeType !== 1 && root.nodeType !== 9 && root.nodeType !== 11) return;
+    var tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+      acceptNode: function (n) { return n.nodeType === 1 && SKIP[n.tagName.toUpperCase()] ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT; }
+    });
+    var n;
+    while ((n = tw.nextNode())) { if (n.nodeType === 3) applyText(n); else applyAttrs(n); }
+  }
+
+  function paintToggles() {
+    document.querySelectorAll("[data-lang-toggle]").forEach(function (b) {
+      b.textContent = lang === "uz" ? "\uD83C\uDF10 EN" : "\uD83C\uDF10 UZ";
+      b.setAttribute("aria-label", lang === "uz" ? "Switch to English" : "O'zbek tiliga o'tish");
+    });
+    document.querySelectorAll("[data-lang-select]").forEach(function (s) { s.value = lang; });
+  }
+
+  function setLang(next) {
+    lang = next === "uz" ? "uz" : "en";
+    try { localStorage.setItem(KEY, lang); } catch (e) {}
+    document.documentElement.setAttribute("lang", lang);
+    walk(document.documentElement);
+    paintToggles();
+    document.dispatchEvent(new CustomEvent("altb-lang", { detail: lang }));
+  }
+
+  function initialLang() {
+    var saved = null;
+    try { saved = localStorage.getItem(KEY); } catch (e) {}
+    if (saved === "uz" || saved === "en") return saved;
+    return (navigator.language || "").toLowerCase().indexOf("uz") === 0 ? "uz" : "en";
+  }
+
+  var observer = new MutationObserver(function (muts) {
+    if (lang !== "uz") return;                          // inglizcha foydalanuvchi uchun hech qanday yuk yo'q
+    muts.forEach(function (m) {
+      if (m.type === "characterData") applyText(m.target);
+      else if (m.type === "attributes") applyAttrs(m.target);
+      else m.addedNodes.forEach(walk);
+    });
+  });
+
+  function start() {
+    observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+    document.addEventListener("click", function (e) {
+      var t = e.target.closest && e.target.closest("[data-lang-toggle]");
+      if (t) setLang(lang === "uz" ? "en" : "uz");
+    });
+    document.addEventListener("change", function (e) {
+      if (e.target.matches && e.target.matches("[data-lang-select]")) setLang(e.target.value);
+    });
+    var first = initialLang();
+    if (first === "uz") setLang("uz"); else { document.documentElement.setAttribute("lang", "en"); paintToggles(); }
+  }
+
+  window.ALTB_I18N = {
+    setLang: setLang,
+    get lang() { return lang; },
+    t: function (en) { var s = String(en); if (lang !== "uz") return s; var t = translateKeepingSpace(s); return t == null ? s : t; },
+    untranslated: function () { return Array.from(missing); }
+  };
+
+  var nativeAlert = window.alert;
+  window.alert = function (m) { return nativeAlert.call(window, window.ALTB_I18N.t(m)); };
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+})();
+</script>
+<!-- ALTB-I18N-END -->
+</body>
+</html>

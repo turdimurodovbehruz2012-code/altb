@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Privacy Policy — ALTB</title>
+<style>
+  :root {
+    --bg: #060606;
+    --bg-card: #0f0f0f;
+    --border: rgba(255,255,255,0.08);
+    --text: #f5f5f5;
+    --text-dim: #8c8c8c;
+    --text-faint: #5a5a5a;
+    --accent: #22c55e;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, "Segoe UI", "Inter", Roboto, sans-serif;
+    line-height: 1.7;
+  }
+  nav {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 22px 48px; border-bottom: 1px solid var(--border);
+  }
+  .logo { font-size: 20px; font-weight: 800; letter-spacing: -0.03em; text-decoration: none; color: var(--text); }
+  nav a.back { color: var(--text-dim); text-decoration: none; font-size: 14px; font-weight: 500; }
+  nav a.back:hover { color: var(--text); }
+
+  main { max-width: 720px; margin: 0 auto; padding: 60px 24px 100px; }
+  h1 { font-size: 32px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 8px; }
+  .updated { color: var(--text-faint); font-size: 13px; margin-bottom: 40px; }
+  h2 { font-size: 19px; font-weight: 700; margin: 36px 0 12px; letter-spacing: -0.01em; }
+  p, li { color: var(--text-dim); font-size: 15px; }
+  ul { margin: 10px 0 10px 22px; }
+  li { margin-bottom: 6px; }
+  a { color: var(--accent); }
+
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); color: var(--text-dim); }
+  th { color: var(--text); font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.03em; }
+
+  .note {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px 16px; font-size: 13.5px; color: var(--text-faint); margin-top: 40px;
+  }
+
+  .logo { display: inline-block; padding: 8px 0; }
+  nav a.back { display: inline-block; padding: 10px 0; }
+  @media (max-width: 600px) { nav { padding: 12px 20px; } main { padding: 40px 20px 72px; } }
+</style>
+</head>
+<body>
+
+<nav>
+  <a href="../index.html" class="logo">ALTB</a>
+  <a href="../index.html" class="back">← Back to site</a>
+</nav>
+
+<main>
+  <h1>Privacy Policy</h1>
+  <p class="updated">Last updated: August 2026</p>
+
+  <p>This page explains what data ALTB collects, why, and how it's handled. We try to keep this to what's actually needed to make the product work.</p>
+
+  <h2>What we collect</h2>
+  <table>
+    <tr><th>Data</th><th>Why</th></tr>
+    <tr><td>Email address</td><td>To verify your identity and send a one-time sign-in code</td></tr>
+    <tr><td>License key + device identifier</td><td>To enforce plan limits (e.g. Free vs Pro) and prevent one license being shared across many devices</td></tr>
+    <tr><td>Tunnel traffic (method, path, status, timing)</td><td>Shown to you in the Requests view so you can debug your own traffic — this stays on your machine unless you explicitly export it</td></tr>
+    <tr><td>IP address (with sign-in code requests)</td><td>Recorded to limit abuse, for example someone requesting thousands of codes</td></tr>
+    <tr><td>Invite codes and who used them</td><td>To count invites and grant the free month of Pro</td></tr>
+    <tr><td>Basic app version info</td><td>Used only to check for and deliver software updates</td></tr>
+  </table>
+
+  <h2>What we don't do</h2>
+  <ul>
+    <li>We don't sell your data to anyone.</li>
+    <li>We don't inspect or log the content of what you tunnel beyond what's needed to display it back to you in the app.</li>
+    <li>We don't run ads or share your email with advertisers.</li>
+  </ul>
+
+  <h2>Where data lives</h2>
+  <p>Request history captured by the desktop app is stored locally on your machine and in memory while a tunnel is running — it isn't sent to our servers unless you choose to export it yourself. Account data (email, license status) is stored on our backend to make sign-in and licensing work.</p>
+
+  <h2>Third parties involved</h2>
+  <p>ALTB uses Cloudflare's tunnel infrastructure to create public URLs. Traffic to your tunnel passes through Cloudflare's network as part of how any tunneling service works — see <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare's privacy policy</a> for how they handle that traffic.</p>
+
+  <h2>Your choices</h2>
+  <ul>
+    <li>You can stop using ALTB and uninstall it at any time.</li>
+    <li>You can ask us to delete your account data by reaching out via the contact details on the main site.</li>
+    <li>Password-protecting a tunnel (Pro) keeps its contents from being viewed by people you haven't shared credentials with.</li>
+  </ul>
+
+  <h2>Changes to this policy</h2>
+  <p>If this policy changes in a meaningful way, we'll update the date at the top of this page.</p>
+
+  <div class="note">
+    This is a plain-language privacy summary for an early-stage product, not a substitute for formal legal review. As ALTB adds real payment processing and grows its user base, this policy should be reviewed against applicable data protection law (including any requirements specific to Uzbekistan and to any country your users are in).
+  </div>
+</main>
+
+</body>
+</html>

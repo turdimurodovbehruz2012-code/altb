@@ -1,0 +1,330 @@
+"""
+ALTB admin API: litsenziyalarni qo'lda boshqarish (hozirgi to'lov oqimi: karta o'tkazmasi).
+
+Hamma endpoint X-Admin-Key talab qiladi. Kalit sozlanmagan bo'lsa HECH KIM kira olmaydi (fail-closed).
+So'rovlar ataylab oddiy (all / filter / order_by / count / bitta get), javob Python'da yig'iladi:
+admin hajmida (yuzlab, minglab qator) yetarli. Katta hajmga o'tilsa, agregatsiyani bazaga ko'chirish kerak.
+"""
+import hmac
+import json
+import os
+import re
+from datetime import timedelta, timezone as dt_timezone
+
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.core.mail import send_mail
+from django.http import HttpResponse, JsonResponse
+from django.utils import timezone
+from django.views.decorators.csrf import csrf_exempt
+
+from .models import License, ReferredUser
+
+MAX_DAYS = 366
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+PANEL_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "admin_panel", "index.html")
+
+
+# ----------------------------------------------------------------- helpers
+def _denied(request):
+    expected = getattr(settings, "ADMIN_API_KEY", None)
+    if not expected:
+        return JsonResponse({"error": "Server misconfigured: ADMIN_API_KEY not set."}, status=500)
+    given = request.headers.get("X-Admin-Key", "")
+    if not hmac.compare_digest(given.encode("utf-8"), expected.encode("utf-8")):
+        return JsonResponse({"error": "Forbidden — invalid or missing admin key."}, status=403)
+    return None
+
+
+def admin_endpoint(*methods):
+    def deco(fn):
+        @csrf_exempt                       # kalit sarlavhada, cookie emas, shuning uchun CSRF kerak emas
+        def wrapper(request, *a, **k):
+            denied = _denied(request)
+            if denied:
+                return denied
+            if request.method not in methods:
+                return JsonResponse({"error": "Method not allowed"}, status=405)
+            return fn(request, *a, **k)
+        wrapper.__name__ = fn.__name__
+        return wrapper
+    return deco
+
+
+def _body(request):
+    try:
+        data = json.loads(request.body or b"{}")
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _days(value, default=30):
+    """Butun son (yoki raqamlardan iborat matn) 1..366. 1.5, True, 'x' rad etiladi."""
+    if value is None:
+        value = default
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    if isinstance(value, str) and value.strip().isdigit():
+        value = int(value.strip())
+    if not isinstance(value, int):
+        return None
+    return value if 1 <= value <= MAX_DAYS else None
+
+
+def _all_users():
+    return list(get_user_model().objects.all().order_by("-date_joined")[:5000])
+
+
+def _utc_date(dt):
+    return dt.astimezone(dt_timezone.utc).date() if dt.tzinfo else dt.date()
+
+
+def _iso(dt):
+    return dt.isoformat() if dt else None
+
+
+def _lic(l, now):
+    if not l.is_active:
+        state = "revoked"
+    elif l.expires_at <= now:
+        state = "expired"
+    else:
+        state = "active"
+    return {
+        "key": l.key, "email": l.email, "plan": l.plan, "state": state,
+        "created_at": _iso(getattr(l, "created_at", None)), "expires_at": _iso(l.expires_at),
+        "days_left": int((l.expires_at - now).total_seconds() // 86400) if state == "active" else 0,
+        "device_bound": bool(l.activated_device_id), "payment_note": l.payment_note or "",
+    }
+
+
+def _source(l):
+    note = (l.payment_note or "").lower()
+    if note.startswith("free trial"):
+        return "free_trial"
+    if note.startswith("referral reward"):
+        return "referral_reward"
+    return "paid_or_other"
+
+
+def _best_by_email(now):
+    rank = {"team": 2, "pro": 1}
+    best = {}
+    for l in License.objects.filter(is_active=True):
+        if l.expires_at <= now:
+            continue
+        cur = best.get(l.email.lower())
+        if cur is None or (rank.get(l.plan, 0), l.expires_at) > (rank.get(cur.plan, 0), cur.expires_at):
+            best[l.email.lower()] = l
+    return best
+
+
+def _find(key):
+    try:
+        return License.objects.get(key=(key or "").strip().upper())
+    except License.DoesNotExist:
+        return None
+
+
+# ----------------------------------------------------------------- read endpoints
+@admin_endpoint("GET")
+def overview(request):
+    now = timezone.now()
+    User = get_user_model()
+    users = _all_users()
+
+    today = _utc_date(now)
+    days = [today - timedelta(days=i) for i in range(13, -1, -1)]
+    per_day = {d: 0 for d in days}
+    for u in users:
+        d = _utc_date(u.date_joined)
+        if d in per_day:
+            per_day[d] += 1
+
+    plans, sources, expiring = {"pro": 0, "team": 0}, {"paid_or_other": 0, "free_trial": 0, "referral_reward": 0}, []
+    for l in License.objects.filter(is_active=True):
+        if l.expires_at <= now:
+            continue
+        plans[l.plan] = plans.get(l.plan, 0) + 1
+        sources[_source(l)] += 1
+        if l.expires_at <= now + timedelta(days=7):
+            expiring.append(l)
+    expiring.sort(key=lambda l: l.expires_at)
+
+    return JsonResponse({
+        "users_total": User.objects.count(),
+        "users_last_7d": sum(per_day[d] for d in days[-7:]),
+        "signups_14d": [{"date": d.isoformat(), "count": per_day[d]} for d in days],
+        "licenses_active": plans, "licenses_by_source": sources,
+        "expiring_7d": [_lic(l, now) for l in expiring[:20]],
+        "referrals_total": ReferredUser.objects.count(),
+    })
+
+
+@admin_endpoint("GET")
+def users_list(request):
+    now = timezone.now()
+    q = (request.GET.get("q") or "").strip().lower()
+    best = _best_by_email(now)
+    rows = []
+    for u in _all_users():
+        email = (u.email or "")
+        if q and q not in email.lower():
+            continue
+        l = best.get(email.lower())
+        rows.append({"email": email, "joined": _iso(u.date_joined),
+                     "plan": l.plan if l else "free", "expires_at": _iso(l.expires_at) if l else None})
+    return JsonResponse({"users": rows[:100], "total_matching": len(rows), "truncated": len(rows) > 100})
+
+
+@admin_endpoint("GET")
+def licenses_list(request):
+    now = timezone.now()
+    q = (request.GET.get("q") or "").strip().lower()
+    status = (request.GET.get("status") or "all").lower()
+    everything = [_lic(l, now) for l in License.objects.all().order_by("-created_at")[:2000]]
+    counts = {"active": 0, "expired": 0, "revoked": 0}
+    for r in everything:
+        counts[r["state"]] += 1
+    rows = [r for r in everything
+            if (status == "all" or r["state"] == status)
+            and (not q or q in r["email"].lower() or q in r["key"].lower())]
+    return JsonResponse({"licenses": rows[:200], "total_matching": len(rows), "truncated": len(rows) > 200, "counts": counts})
+
+
+# ----------------------------------------------------------------- write endpoints
+def _grant_email(lic, now):
+    plan = lic.plan.capitalize()
+    until = _utc_date(lic.expires_at).isoformat()
+    return (f"Your ALTB {plan} plan is active until {until}.\n\n"
+            f"To use it: install ALTB and sign in with this email ({lic.email}). {plan} turns on automatically.\n"
+            f"If you prefer a key, it is: {lic.key}\n\n"
+            f"ALTB {plan} tarifingiz {until} gacha faol. ALTB'ga shu email ({lic.email}) bilan kiring, tarif o'zi yoqiladi.\n"
+            f"Kalit bilan kirmoqchi bo'lsangiz: {lic.key}\n\n— ALTB")
+
+
+@admin_endpoint("POST")
+def grant(request):
+    data = _body(request)
+    if data is None:
+        return JsonResponse({"error": "Invalid request"}, status=400)
+    email = (data.get("email") or "").strip().lower()
+    plan = data.get("plan", "pro")
+    days = _days(data.get("days"))
+    if not EMAIL_RE.match(email):
+        return JsonResponse({"error": "Enter a valid email address."}, status=400)
+    if plan not in ("pro", "team"):
+        return JsonResponse({"error": "Plan must be pro or team."}, status=400)
+    if days is None:
+        return JsonResponse({"error": f"Days must be a whole number from 1 to {MAX_DAYS}."}, status=400)
+
+    note = str(data.get("payment_note") or "")[:255]
+    lic = License.create_license(email=email, plan=plan, days=days, payment_note=note)
+    now = timezone.now()
+    result = {"license": _lic(lic, now), "email_sent": False, "email_error": None}
+
+    if data.get("notify"):
+        try:
+            send_mail(f"Your ALTB {plan.capitalize()} plan is active", _grant_email(lic, now),
+                      settings.DEFAULT_FROM_EMAIL, [email], fail_silently=False)
+            result["email_sent"] = True
+        except Exception as e:                                    # litsenziya baribir yaratilgan
+            result["email_error"] = str(e)[:200]
+    return JsonResponse(result)
+
+
+@admin_endpoint("POST")
+def extend(request):
+    data = _body(request)
+    if data is None:
+        return JsonResponse({"error": "Invalid request"}, status=400)
+    days = _days(data.get("days"))
+    if days is None:
+        return JsonResponse({"error": f"Days must be a whole number from 1 to {MAX_DAYS}."}, status=400)
+    lic = _find(data.get("key"))
+    if lic is None:
+        return JsonResponse({"error": "License key not found."}, status=404)
+    if not lic.is_active:
+        return JsonResponse({"error": "This license is revoked. Restore it first."}, status=409)
+    now = timezone.now()
+    lic.expires_at = max(lic.expires_at, now) + timedelta(days=days)      # muddati o'tgan bo'lsa, bugundan boshlanadi
+    lic.save(update_fields=["expires_at"])
+    return JsonResponse({"license": _lic(lic, now)})
+
+
+def _set_active(request, active):
+    data = _body(request)
+    if data is None:
+        return JsonResponse({"error": "Invalid request"}, status=400)
+    lic = _find(data.get("key"))
+    if lic is None:
+        return JsonResponse({"error": "License key not found."}, status=404)
+    if lic.is_active != active:
+        lic.is_active = active
+        lic.save(update_fields=["is_active"])
+    return JsonResponse({"license": _lic(lic, timezone.now())})
+
+
+@admin_endpoint("POST")
+def revoke(request):
+    return _set_active(request, False)
+
+
+@admin_endpoint("POST")
+def restore(request):
+    return _set_active(request, True)
+
+
+@admin_endpoint("POST")
+def reminders(request):
+    """
+    Muddati aynan N kundan keyin (UTC sana bo'yicha) tugaydigan faol litsenziyalar egalariga eslatma.
+    Kuniga BIR marta ishga tushiring (masalan cron-job.org), aks holda xat takrorlanadi.
+    {"dry_run": true} faqat ro'yxatni qaytaradi, hech narsa yubormaydi.
+    """
+    data = _body(request)
+    if data is None:
+        return JsonResponse({"error": "Invalid request"}, status=400)
+    days = _days(data.get("days"), default=3)
+    if days is None:
+        return JsonResponse({"error": f"Days must be a whole number from 1 to {MAX_DAYS}."}, status=400)
+    now = timezone.now()
+    target = _utc_date(now + timedelta(days=days))
+    best = {}
+    for l in License.objects.filter(is_active=True):
+        if l.expires_at > now and _utc_date(l.expires_at) == target:
+            cur = best.get(l.email.lower())
+            if cur is None or (l.plan == "team", l.expires_at) > (cur.plan == "team", cur.expires_at):
+                best[l.email.lower()] = l
+
+    dry = bool(data.get("dry_run"))
+    sent, failed = [], []
+    if not dry:
+        for email, l in best.items():
+            plan, until = l.plan.capitalize(), target.isoformat()
+            body = (f"Your ALTB {plan} plan expires on {until}.\nTo keep it, reply to this email and we will renew it.\n\n"
+                    f"ALTB {plan} tarifingiz {until} kuni tugaydi. Davom ettirish uchun shu xatga javob yozing.\n\n— ALTB")
+            try:
+                send_mail(f"Your ALTB {plan} plan expires in {days} days", body, settings.DEFAULT_FROM_EMAIL, [email], fail_silently=False)
+                sent.append(email)
+            except Exception as e:
+                failed.append({"email": email, "error": str(e)[:120]})
+    return JsonResponse({"dry_run": dry, "matching": len(best), "recipients": sorted(best), "sent": len(sent), "failed": failed})
+
+
+# ----------------------------------------------------------------- the panel itself (same origin -> no CORS to configure)
+@csrf_exempt
+def panel(request):
+    try:
+        with open(PANEL_PATH, "rb") as f:
+            html = f.read()
+    except OSError:
+        return JsonResponse({"error": "Admin panel file is missing."}, status=404)
+    resp = HttpResponse(html, content_type="text/html; charset=utf-8")
+    resp["Cache-Control"] = "no-store"
+    resp["X-Robots-Tag"] = "noindex"
+    resp["Referrer-Policy"] = "no-referrer"
+    return resp

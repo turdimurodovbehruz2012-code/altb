@@ -1,0 +1,42 @@
+{
+ "dict": {
+  "Create your ALTB account": "ALTB hisobini yarating",
+  "Create your account": "Hisob yarating",
+  "Sign up with your email, then use the same address to sign in to the ALTB desktop app.": "Email'ingiz bilan ro'yxatdan o'ting, keyin ALTB desktop ilovasiga ham shu manzil bilan kiring.",
+  "A friend invited you": "Sizni do'stingiz taklif qildi",
+  "The server is waking up. The first request can take up to a minute.": "Server uyg'onmoqda. Birinchi so'rov bir daqiqagacha cho'zilishi mumkin.",
+  "Send me a code": "Kod yuboring",
+  "We sent a 6-digit code to": "6 xonali kod yuborildi:",
+  ". Check spam too.": ". Spam papkasini ham tekshiring.",
+  "Verify": "Tasdiqlash",
+  "Use a different email": "Boshqa email ishlatish",
+  "Your invite link. Three friends who sign up = one free month of Pro": "Sizning taklif havolangiz. Uch do'stingiz ro'yxatdan o'tsa, Pro bir oy bepul",
+  "Copy": "Nusxalash",
+  "Copied": "Nusxalandi",
+  "Download ALTB": "ALTB'ni yuklab olish",
+  "Already installed? Open the app and sign in with this email.": "O'rnatib bo'lganmisiz? Ilovani oching va shu email bilan kiring.",
+  "Sending...": "Yuborilmoqda...",
+  "Verifying...": "Tekshirilmoqda...",
+  "Enter a valid email address.": "To'g'ri email manzilini kiriting.",
+  "Enter the 6-digit code from your email.": "Email'ingizga kelgan 6 xonali kodni kiriting.",
+  "The server is starting up. Try again in a minute.": "Server ishga tushmoqda. Bir daqiqadan keyin qayta urinib ko'ring.",
+  "Something went wrong. Try again.": "Nimadir xato ketdi. Qayta urinib ko'ring.",
+  "The server took too long to respond. Try again in a moment.": "Server juda uzoq javob bermadi. Birozdan keyin qayta urinib ko'ring.",
+  "Couldn't reach the server. Check your connection and try again.": "Serverga ulanib bo'lmadi. Internetni tekshirib, qayta urinib ko'ring.",
+  "You're in": "Kirdingiz",
+  "Your account is ready.": "Hisobingiz tayyor.",
+  "Please wait a minute before requesting another code.": "Yangi kod so'rashdan oldin bir daqiqa kuting.",
+  "Too many requests for this email today. Try again tomorrow.": "Bu email uchun bugun juda ko'p so'rov yuborildi. Ertaga qayta urinib ko'ring.",
+  "Too many requests from this network. Please try again later.": "Bu tarmoqdan juda ko'p so'rov keldi. Keyinroq qayta urinib ko'ring.",
+  "Code expired or not found. Request a new one.": "Kod eskirgan yoki topilmadi. Yangisini so'rang.",
+  "Incorrect code.": "Kod noto'g'ri."
+ },
+ "keep": [
+  "ALTB",
+  "Email",
+  "you@example.com",
+  "🌐 UZ",
+  "🌐 EN"
+ ],
+ "patterns": []
+}

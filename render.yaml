@@ -1,0 +1,61 @@
+# Render Blueprint — Dashboard: New -> Blueprint -> repozitoriyni tanlang.
+# DIQQAT: bazani (Postgres) bu yerda YARATMAYMIZ — Render'ning bepul bazasi
+# 30 kundan keyin muddati tugaydi va o'chadi. DATABASE_URL ni o'zingiz berasiz.
+services:
+  - type: web
+    name: altb-backend
+    runtime: python
+    rootDir: backend-auth
+    plan: free
+    buildCommand: bash build.sh
+    startCommand: gunicorn jprqbackend.wsgi:application --bind 0.0.0.0:$PORT
+    healthCheckPath: /api/health/
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.3
+      - key: DEBUG
+        value: "false"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ADMIN_API_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: EMAIL_HOST_USER
+        sync: false
+      - key: EMAIL_HOST_PASSWORD
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      # Relay shu kalit bilan /api/tunnel/* ga kiradi. Render yaratadi, relay xizmati pastda shuni oladi.
+      - key: RELAY_API_KEY
+        generateValue: true
+      - key: ALTB_PUBLIC_DOMAIN
+        value: altb.dev
+      - key: CORS_ORIGINS
+        value: https://jprq-frontend.vercel.app,https://altb-project.vercel.app,https://turdimurodovbehruz2012-code.github.io
+      - key: ALTB_DEMO_CODE
+        value: "true"
+
+  # *.altb.dev relay. DIQQAT: bepul tarif 15 daqiqa trafiksiz uxlaydi — tunnellar uziladi.
+  # Haqiqiy foydalanish uchun Starter (doim yoqiq) tavsiya etiladi, plan'ni shu yerda almashtiring.
+  - type: web
+    name: altb-relay
+    runtime: node
+    rootDir: altb-relay
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /_health
+    envVars:
+      - key: PUBLIC_DOMAIN
+        value: altb.dev
+      - key: BACKEND_API
+        sync: false          # masalan https://altb-backend.onrender.com/api
+      - key: ABUSE_URL
+        value: https://jprq-frontend.vercel.app/abuse.html
+      - key: RELAY_API_KEY
+        fromService:
+          type: web
+          name: altb-backend
+          envVarKey: RELAY_API_KEY

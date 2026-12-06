@@ -1,0 +1,1606 @@
+/**
+ * jprq — Electron main process
+ * ---------------------------------------------------------------
+ * Bu fayl haqiqiy ishlaydi: cloudflared'ni topadi (yoki avtomatik
+ * yuklab oladi), berilgan portga tunnel ochadi, va haqiqiy public
+ * URL'ni renderer'ga qaytaradi.
+ */
+
+const { app, BrowserWindow, ipcMain, shell, dialog, Tray, Menu, nativeImage, globalShortcut } = require("electron");
+const { spawn } = require("child_process");
+const path = require("path");
+const fs = require("fs");
+const https = require("https");
+const http = require("http");
+const net = require("net");
+const httpProxy = require("http-proxy");
+const Store = require("electron-store");
+const { autoUpdater } = require("electron-updater");
+
+const store = new Store();
+
+// -----------------------------------------------------------------
+// XATO JURNALI (crash reporting) — mahalliy fayl, foydalanuvchi maxfiyligi
+// buzilmasin deb, hech narsa avtomatik tashqariga yuborilmaydi. Muammo
+// bo'lganda foydalanuvchi shu faylni sizga yuborishi mumkin.
+// -----------------------------------------------------------------
+function getLogFilePath() {
+  const logsDir = path.join(app.getPath("userData"), "logs");
+  fs.mkdirSync(logsDir, { recursive: true });
+  return path.join(logsDir, "error.log");
+}
+
+function logError(source, err) {
+  try {
+    const line = `[${new Date().toISOString()}] [${source}] ${err && err.stack ? err.stack : err}\n`;
+    fs.appendFileSync(getLogFilePath(), line, "utf-8");
+  } catch (e) {
+    // Jurnalning o'zi ishlamasa ham, ilova umuman ishlamay qolmasligi kerak
+    console.error("Failed to write error log:", e);
+  }
+}
+
+process.on("uncaughtException", (err) => {
+  logError("main-uncaughtException", err);
+});
+
+process.on("unhandledRejection", (reason) => {
+  logError("main-unhandledRejection", reason);
+});
+const runningTunnels = new Map(); // tunnelId -> { proc, port, url, proxyServer, protection, requests }
+
+let mainWindow;
+
+// -----------------------------------------------------------------
+// LITSENZIYA — Free / Pro / Team
+// -----------------------------------------------------------------
+// Backend URL'ni o'zgartiring: hozircha mahalliy server (localhost:8000).
+// Backend'ni Render/Railway'ga chiqarganingizda shu manzilni yangilang.
+// Backend manzili. Ilova ishga tushganda repo'dagi site-config.json dan yangilanadi —
+// tunnel URL o'zgarsa ilovani qayta build qilish shart emas.
+// Ishlab chiqishda muhit o'zgaruvchisi bilan almashtirish mumkin:
+//   ALTB_API_BASE=http://localhost:8000/api
+const DEFAULT_API_BASE = "https://geology-charm-samuel-poison.trycloudflare.com/api";
+const REMOTE_CONFIG_URL = "https://raw.githubusercontent.com/turdimurodovbehruz2012-code/altb/main/site-config.json";
+let remoteApiBase = null;
+function apiBase() {
+  return (process.env.ALTB_API_BASE || remoteApiBase || store.get("apiBaseCache", "") || DEFAULT_API_BASE).replace(/\/+$/, "");
+}
+async function loadRemoteConfig() {
+  try {
+    const res = await fetch(REMOTE_CONFIG_URL + "?t=" + Date.now(), {
+      cache: "no-store",
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) return;
+    const j = await res.json();
+    if (j && typeof j.api_base === "string" && /^https:\/\//.test(j.api_base)) {
+      remoteApiBase = j.api_base.replace(/\/+$/, "");
+      store.set("apiBaseCache", remoteApiBase);
+    }
+  } catch (e) { /* offline: cache yoki default ishlatiladi */ }
+}
+
+const PLAN_LIMITS = { free: 1, pro: 4, team: 9999 };
+
+function freeLicense() {
+  return { plan: "free", tunnelLimit: PLAN_LIMITS.free, key: null, expiresAt: null };
+}
+
+// Muddati o'tgan litsenziya Free hisoblanadi. Avval muddat umuman tekshirilmas edi:
+// 30 kunlik obuna abadiy Pro bo'lib qolardi. Saqlangan yozuv o'chirilmaydi.
+function getLicenseState() {
+  const lic = store.get("license") || freeLicense();
+  if (lic.plan !== "free" && lic.expiresAt && Date.parse(lic.expiresAt) <= Date.now()) {
+    return { ...freeLicense(), key: lic.key || null, expiresAt: lic.expiresAt, expired: true };
+  }
+  return lic;
+}
+
+function getDeviceId() {
+  let id = store.get("deviceId");
+  if (!id) { id = require("crypto").randomUUID(); store.set("deviceId", id); }
+  return id;
+}
+
+function httpPostJson(urlStr, bodyObj, timeoutMs = 75000) {
+  return new Promise((resolve, reject) => {
+    const url = new URL(urlStr);
+    const isHttps = url.protocol === "https:";
+    const lib = isHttps ? https : http;
+    const data = JSON.stringify(bodyObj);
+
+    const req = lib.request(
+      {
+        hostname: url.hostname,
+        port: url.port || (isHttps ? 443 : 80),
+        path: url.pathname,
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(data) },
+      },
+      (res) => {
+        let raw = "";
+        res.on("data", (chunk) => (raw += chunk));
+        res.on("end", () => {
+          try {
+            resolve({ status: res.statusCode, body: JSON.parse(raw) });
+          } catch (e) {
+            // Render bepul tarifida uxlab turgan server uyg'onayotganda HTML 5xx sahifa qaytaradi
+            reject(new Error(res.statusCode >= 500
+              ? `The server is starting up or unavailable (HTTP ${res.statusCode}). Try again in a minute.`
+              : "Invalid server response"));
+          }
+        });
+      }
+    );
+    // Server uyg'onayotganda ulanish jim turadi — cheksiz kutib qolmaslik uchun
+    req.setTimeout(timeoutMs, () => {
+      req.destroy(new Error("The server took too long to respond. It may be waking up — try again in a moment."));
+    });
+    req.on("error", reject);
+    req.write(data);
+    req.end();
+  });
+}
+
+ipcMain.handle("get-license-status", () => getLicenseState());
+
+ipcMain.handle("activate-license", async (event, { key }) => {
+  const deviceId = getDeviceId();
+
+  try {
+    const { status, body } = await httpPostJson(`${apiBase()}/license/activate/`, {
+      key,
+      device_id: deviceId,
+    });
+
+    if (status !== 200) {
+      return { ok: false, error: body.error || "Couldn't activate the license." };
+    }
+
+    const licenseState = {
+      source: "key",
+      plan: body.plan,
+      tunnelLimit: body.tunnel_limit,
+      key,
+      expiresAt: body.expires_at,
+    };
+    store.set("license", licenseState);
+    return { ok: true, license: licenseState };
+  } catch (err) {
+    return { ok: false, error: "Couldn't reach the server: " + err.message };
+  }
+});
+
+// -----------------------------------------------------------------
+// GOOGLE ORQALI KIRISH — PKCE bilan, tizim brauzeri orqali (ilova ichida emas)
+// -----------------------------------------------------------------
+// Google Cloud Console'da "OAuth client ID" -> "Desktop app" turini
+// yaratib, shu yerga qo'ying: https://console.cloud.google.com/apis/credentials
+const GOOGLE_CLIENT_ID = "YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com";
+// Google'ning "Desktop app" turida bu maxfiy hisoblanmaydi, lekin Google ba'zan baribir
+// talab qiladi ("client_secret is missing" xatosi). Shunda shu yerga yozing.
+const GOOGLE_CLIENT_SECRET = "";
+
+function base64url(buf) {
+  return buf.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+ipcMain.handle("google-login", async () => {
+  if (GOOGLE_CLIENT_ID.startsWith("YOUR_")) {
+    throw new Error("Google sign-in isn't configured yet. Add GOOGLE_CLIENT_ID in main.js (see README).");
+  }
+
+  const crypto = require("crypto");
+  const verifier = base64url(crypto.randomBytes(32));
+  const challenge = base64url(crypto.createHash("sha256").update(verifier).digest());
+
+  // Mahalliy, vaqtinchalik server — Google shu yerga qaytaradi
+  const server = http.createServer();
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const port = server.address().port;
+  const redirectUri = `http://127.0.0.1:${port}/callback`;
+
+  const authUrl =
+    "https://accounts.google.com/o/oauth2/v2/auth?" +
+    new URLSearchParams({
+      client_id: GOOGLE_CLIENT_ID,
+      redirect_uri: redirectUri,
+      response_type: "code",
+      scope: "openid email profile",
+      code_challenge: challenge,
+      code_challenge_method: "S256",
+      prompt: "select_account",
+    }).toString();
+
+  shell.openExternal(authUrl);
+
+  const code = await new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      server.close();
+      reject(new Error("Timed out waiting for Google sign-in."));
+    }, 120000);
+
+    server.on("request", (req, res) => {
+      const url = new URL(req.url, redirectUri);
+      if (url.pathname !== "/callback") { res.writeHead(404); res.end(); return; }
+
+      const authCode = url.searchParams.get("code");
+      const error = url.searchParams.get("error");
+
+      res.writeHead(200, { "Content-Type": "text/html" });
+      res.end(`<html><body style="font-family:sans-serif;background:#141A22;color:#E8EDF2;display:grid;place-items:center;height:100vh;margin:0;"><div style="text-align:center;"><h2>${error ? "Sign-in cancelled" : "Signed in"}</h2><p style="color:#94A3B2;">You can close this tab and return to ALTB.</p></div></body></html>`);
+
+      clearTimeout(timeout);
+      server.close();
+      if (error || !authCode) reject(new Error(error || "No code returned."));
+      else resolve(authCode);
+    });
+  });
+
+  // Kodni token'ga almashtiramiz — PKCE verifier bilan tasdiqlanadi
+  const tokenParams = {
+    client_id: GOOGLE_CLIENT_ID,
+    code,
+    code_verifier: verifier,
+    grant_type: "authorization_code",
+    redirect_uri: redirectUri,
+  };
+  if (GOOGLE_CLIENT_SECRET) tokenParams.client_secret = GOOGLE_CLIENT_SECRET;
+  const tokenBody = new URLSearchParams(tokenParams).toString();
+
+  const tokenRes = await new Promise((resolve, reject) => {
+    const req = https.request(
+      { hostname: "oauth2.googleapis.com", path: "/token", method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded", "Content-Length": Buffer.byteLength(tokenBody) } },
+      (res) => {
+        let data = "";
+        res.on("data", (c) => (data += c));
+        res.on("end", () => { try { resolve(JSON.parse(data)); } catch (e) { reject(e); } });
+      }
+    );
+    req.on("error", reject);
+    req.write(tokenBody);
+    req.end();
+  });
+
+  if (!tokenRes.access_token) throw new Error("Google didn't return an access token.");
+
+  // Backend Google bilan MUSTAQIL tekshiradi
+  const { status, body } = await httpPostJson(`${apiBase()}/auth/google/`, {
+    access_token: tokenRes.access_token,
+    referral_code: store.get("pendingReferralCode", ""),
+  });
+  if (status !== 200) throw new Error(body.error || "Sign-in failed.");
+
+  store.set("accountEmail", body.email);
+  store.set("accountToken", body.token || "");
+  store.set("accountName", body.name || "");
+  store.set("accountPicture", body.picture || "");
+  return body;
+});
+
+// -----------------------------------------------------------------
+// LITSENZIYA HISOBGA BOG'LANGAN — kalit ko'chirib qo'yish shart emas
+// -----------------------------------------------------------------
+const LICENSE_RANK = { free: 0, pro: 1, team: 2 };
+
+// Lokal (kalit bilan) va hisobdagi litsenziyadan yaxshisini tanlaydi
+function pickBetterLicense(local, remote) {
+  const localValid = local && local.plan !== "free" && local.expiresAt && Date.parse(local.expiresAt) > Date.now();
+  if (!localValid) return remote;
+  const a = LICENSE_RANK[remote.plan] || 0, b = LICENSE_RANK[local.plan] || 0;
+  if (a !== b) return a > b ? remote : local;
+  return Date.parse(remote.expiresAt) >= Date.parse(local.expiresAt) ? remote : local;
+}
+
+function signOutLocal() {
+  store.delete("accountToken");
+  store.delete("accountEmail");
+  store.delete("accountName");
+  store.delete("accountPicture");
+  // Umumiy kompyuterda chiqib ketgan odamning Pro'si qolib ketmasin (kalitli litsenziya qoladi)
+  const lic = store.get("license");
+  if (lic && lic.source === "account") store.set("license", freeLicense());
+}
+
+async function syncLicenseFromAccount() {
+  const token = store.get("accountToken");
+  if (!token) return { synced: false, reason: "no-token" };
+
+  let res;
+  try {
+    res = await httpPostJson(`${apiBase()}/license/mine/`, { token });
+  } catch (err) {
+    return { synced: false, offline: true, error: err.message };   // offline: mavjud litsenziya qoladi
+  }
+
+  if (res.status === 401) {                                         // sessiya muddati tugagan / soxta
+    signOutLocal();
+    return { synced: false, reauth: true };
+  }
+  if (res.status !== 200) return { synced: false, error: (res.body && res.body.error) || "Server error" };
+
+  if (res.body.token) store.set("accountToken", res.body.token);    // sessiya yangilanadi
+
+  const before = getLicenseState();
+  const remote = res.body.license;
+  const local = store.get("license");
+
+  if (remote) {
+    const incoming = { source: "account", plan: remote.plan, tunnelLimit: remote.tunnel_limit, key: remote.key, expiresAt: remote.expires_at };
+    store.set("license", pickBetterLicense(local, incoming));
+  } else if (local && local.source === "account") {
+    store.set("license", freeLicense());                            // admin bekor qilgan / muddati tugagan
+  }
+
+  const after = getLicenseState();
+  return { synced: true, plan: after.plan, changed: before.plan !== after.plan || before.key !== after.key };
+}
+
+ipcMain.handle("sync-license", () => syncLicenseFromAccount());
+
+// -----------------------------------------------------------------
+// SOZLAMALAR — haqiqatan ishlaydigan ikkita tugma
+// -----------------------------------------------------------------
+function getPrefs() {
+  return {
+    autoUpdate: store.get("autoUpdate", true) !== false,
+    launchAtLogin: !!store.get("launchAtLogin", false),
+    loginSupported: process.platform !== "linux",      // Electron Linux'da buni qo'llamaydi
+  };
+}
+
+function setPref(key, value) {
+  if (key === "autoUpdate") { store.set("autoUpdate", !!value); return true; }
+  if (key === "launchAtLogin") {
+    store.set("launchAtLogin", !!value);
+    // dev rejimida (npm start) electron.exe ni ishga tushirish ro'yxatiga qo'shmaymiz
+    if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: !!value });
+    return true;
+  }
+  return false;                                         // noma'lum kalit: hech narsa saqlanmaydi
+}
+
+ipcMain.handle("get-prefs", () => getPrefs());
+ipcMain.handle("set-pref", (event, { key, value }) => setPref(key, value));
+
+ipcMain.handle("get-account", () => ({
+  email: store.get("accountEmail", null),
+  name: store.get("accountName", ""),
+  picture: store.get("accountPicture", ""),
+}));
+
+ipcMain.handle("sign-out", () => {
+  signOutLocal();
+  return true;
+});
+
+// EMAIL + KOD orqali kirish — Google'siz muqobil yo'l
+ipcMain.handle("send-login-code", async (event, { email }) => {
+  try {
+    const { status, body } = await httpPostJson(`${apiBase()}/auth/send-code/`, { email });
+    if (status !== 200) return { ok: false, error: body.error || "Couldn't send code." };
+    return { ok: true, devCode: body.dev_code || null };
+  } catch (err) {
+    return { ok: false, error: "Couldn't reach the server: " + err.message };
+  }
+});
+
+ipcMain.handle("verify-login-code", async (event, { email, code }) => {
+  try {
+    const { status, body } = await httpPostJson(`${apiBase()}/auth/verify-code/`, {
+      email, code, referral_code: store.get("pendingReferralCode", ""),
+    });
+    if (status !== 200) return { ok: false, error: body.error || "Incorrect code." };
+    store.set("accountEmail", body.email || email);
+    store.set("accountToken", body.token || "");
+    return { ok: true, ...body };
+  } catch (err) {
+    return { ok: false, error: "Couldn't reach the server: " + err.message };
+  }
+});
+
+ipcMain.handle("deactivate-license", async () => {
+  const lic = store.get("license");
+  // Kalitni serverda ham bo'shatamiz, aks holda uni boshqa qurilmada faollashtirib bo'lmaydi.
+  // Tarmoq bo'lmasa lokal o'chirish baribir bajariladi (server tomoni bog'langan holda qoladi).
+  if (lic && lic.key && lic.source !== "account") {
+    try { await httpPostJson(`${apiBase()}/license/deactivate/`, { key: lic.key, device_id: getDeviceId() }, 15000); }
+    catch (e) { /* offline */ }
+  }
+  store.set("license", freeLicense());
+  return true;
+});
+
+// -----------------------------------------------------------------
+// TAKLIF QILISH TIZIMI (Referral) — ilova ichida ko'rsatish
+// -----------------------------------------------------------------
+ipcMain.handle("get-referral-email", () => store.get("referralEmail", null));
+
+ipcMain.handle("get-referral-status", async (event, { email }) => {
+  const targetEmail = email || store.get("referralEmail");
+  if (!targetEmail) return { error: "No email set yet." };
+
+  try {
+    const { status, body } = await httpPostJson(`${apiBase()}/referral/status/`, {
+      email: targetEmail,
+    });
+    if (status !== 200) return { error: body.error || "Couldn't load referral status." };
+
+    store.set("referralEmail", targetEmail); // keyingi safar qayta so'ramaslik uchun eslab qolamiz
+    return { ok: true, ...body, email: targetEmail };
+  } catch (err) {
+    return { error: "Couldn't reach the server: " + err.message };
+  }
+});
+
+// -----------------------------------------------------------------
+// TAKLIF QILISH TIZIMI (Referral) — ilova ichida ko'rsatish
+// -----------------------------------------------------------------
+ipcMain.handle("get-referral-email", () => store.get("referralEmail", null));
+
+ipcMain.handle("get-referral-status", async (event, { email }) => {
+  const targetEmail = email || store.get("referralEmail");
+  if (!targetEmail) return { error: "No email set yet." };
+
+  try {
+    const { status, body } = await httpPostJson(`${apiBase()}/referral/status/`, {
+      email: targetEmail,
+    });
+    if (status !== 200) return { error: body.error || "Couldn't load referral status." };
+
+    store.set("referralEmail", targetEmail); // keyingi safar qayta so'ramaslik uchun eslab qolamiz
+    return { ok: true, ...body, email: targetEmail };
+  } catch (err) {
+    return { error: "Couldn't reach the server: " + err.message };
+  }
+});
+
+// -----------------------------------------------------------------
+// ALTB RELAY — markazlashtirilgan *.altb.dev subdomen tizimi
+// -----------------------------------------------------------------
+// Bu ngrok/jprq.io qanday ishlaganining aynan o'zi: bitta domen
+// (masalan altb.dev), bitta markaziy server orqali. Domen sotib
+// olinib, relay-server joylashtirilgach, shu manzilni yangilang:
+const RELAY_URL = store.get("relayUrl", "ws://localhost:4000/connect");
+const RELAY_PUBLIC_DOMAIN = store.get("relayDomain", "altb.dev");
+
+let WebSocket;
+try {
+  WebSocket = require("ws");
+} catch (e) {
+  WebSocket = null; // 'ws' hali o'rnatilmagan bo'lsa, relay xususiyati sokin o'chirilgan bo'ladi
+}
+
+ipcMain.handle("get-relay-config", () => ({
+  relayUrl: store.get("relayUrl", RELAY_URL),
+  relayDomain: store.get("relayDomain", RELAY_PUBLIC_DOMAIN),
+}));
+
+ipcMain.handle("set-relay-config", (event, { relayUrl, relayDomain }) => {
+  if (relayUrl) store.set("relayUrl", relayUrl);
+  if (relayDomain) store.set("relayDomain", relayDomain);
+  return true;
+});
+
+function startRelayTunnel(proxyPort, tunnelId, requestedSubdomain, customDomain) {
+  return new Promise((resolve, reject) => {
+    if (!WebSocket) {
+      reject(new Error("Relay support isn't installed. Run: npm install ws"));
+      return;
+    }
+
+    // ALTB manzil faqat tizimga kirgan foydalanuvchiga beriladi (relay backend'dan tekshiradi)
+    const token = store.get("accountToken", "");
+    if (!token) {
+      reject(relayError({ code: "invalid_token", error: "Sign in to ALTB to get a free ALTB address." }));
+      return;
+    }
+
+    const url = store.get("relayUrl", RELAY_URL);
+    const domain = store.get("relayDomain", RELAY_PUBLIC_DOMAIN);
+    const ws = new WebSocket(url);
+    let settled = false;
+    const fail = (err) => { if (settled) return; settled = true; clearTimeout(timeout); try { ws.close(); } catch (e) {} reject(err); };
+
+    // Ulanish 15 s ichida ochilmasa — relay ishlamayapti. Backend uyg'onishi uchun esa 80 s kutamiz.
+    let timeout = setTimeout(() => {
+      ws.terminate();
+      fail(new Error("Couldn't reach the ALTB relay server. Is it deployed and running?"));
+    }, 15000);
+
+    ws.on("open", () => {
+      ws.send(JSON.stringify({ type: "register", token, subdomain: requestedSubdomain || "", customDomain: customDomain || "" }));
+    });
+
+    ws.on("message", (raw) => {
+      let msg;
+      try { msg = JSON.parse(raw.toString()); } catch (e) { return; }
+
+      if (msg.type === "registering") {
+        clearTimeout(timeout);
+        timeout = setTimeout(() => { ws.terminate(); fail(new Error("ALTB server is taking too long to respond. Try again in a minute.")); }, 80000);
+        return;
+      }
+
+      if (msg.type === "register-error") {
+        fail(relayError(msg));
+        return;
+      }
+
+      if (msg.type === "suspended") {
+        if (mainWindow) mainWindow.webContents.send("relay-suspended", { tunnelId, message: msg.error });
+        return;
+      }
+
+      if (msg.type === "registered") {
+        settled = true;
+        clearTimeout(timeout);
+        const publicUrl = msg.isCustomDomain
+          ? `https://${msg.subdomain}`
+          : `https://${msg.subdomain}.${domain}`;
+        runningTunnels.set(tunnelId, { proc: { kill: () => ws.close() }, port: null, url: publicUrl, proxyServer: null, relayWs: ws });
+        resolve({ tunnelId, url: publicUrl, plan: msg.plan || "free", trialEndsAt: msg.trialEndsAt || null });
+        return;
+      }
+
+      if (msg.type === "http-request") {
+        // Relay'dan kelgan so'rovni mahalliy proxy'ga (127.0.0.1:proxyPort) yo'naltiramiz
+        const bodyBuffer = Buffer.from(msg.body || "", "base64");
+        const reqOptions = {
+          hostname: "127.0.0.1",
+          port: proxyPort,
+          path: msg.path,
+          method: msg.method,
+          headers: msg.headers,
+        };
+        const localReq = http.request(reqOptions, (localRes) => {
+          const chunks = [];
+          localRes.on("data", (c) => chunks.push(c));
+          localRes.on("end", () => {
+            ws.send(JSON.stringify({
+              type: "http-response",
+              requestId: msg.requestId,
+              status: localRes.statusCode,
+              headers: localRes.headers,
+              body: Buffer.concat(chunks).toString("base64"),
+            }));
+          });
+        });
+        localReq.on("error", () => {
+          ws.send(JSON.stringify({
+            type: "http-response",
+            requestId: msg.requestId,
+            status: 502,
+            headers: { "content-type": "text/plain" },
+            body: Buffer.from("Local server unreachable").toString("base64"),
+          }));
+        });
+        localReq.write(bodyBuffer);
+        localReq.end();
+      }
+    });
+
+    ws.on("error", (err) => fail(err));
+
+    ws.on("close", () => {
+      if (!settled) { fail(new Error("The ALTB relay closed the connection.")); return; }
+      if (!runningTunnels.has(tunnelId)) return;
+      if (mainWindow) mainWindow.webContents.send("tunnel-closed", { tunnelId });
+      runningTunnels.delete(tunnelId);
+      refreshTrayMenu();
+    });
+  });
+}
+
+// IPC xatoda faqat matn o'tadi, shuning uchun kod va takliflarni matn ichiga JSON qilib joylaymiz.
+// Renderer "ALTB_RELAY_ERROR::" belgisidan keyingi JSON'ni o'qiydi (parseRelayError).
+function relayError(msg) {
+  const payload = {
+    code: msg.code || "relay_error",
+    error: msg.error || "The ALTB relay refused this tunnel.",
+    suggestions: Array.isArray(msg.suggestions) ? msg.suggestions.slice(0, 6) : [],
+    trialEndsAt: msg.trialEndsAt || null,
+  };
+  return new Error("ALTB_RELAY_ERROR::" + JSON.stringify(payload));
+}
+
+
+
+// -----------------------------------------------------------------
+// MAHALLIY PROXY — cloudflared bilan foydalanuvchi serveri orasida turadi
+// -----------------------------------------------------------------
+// Vazifasi ikkita:
+//   1. Har bir so'rovni ko'radi va renderer'ga yuboradi (Requests bo'limi uchun)
+//   2. "Host" sarlavhasini 127.0.0.1:PORT ga almashtiradi — shu tufayli
+//      Django (yoki boshqa framework) ALLOWED_HOSTS'ni o'zgartirish
+//      SHART emas, chunki server tashqi (masalan trycloudflare.com)
+//      emas, 127.0.0.1'dan so'rov kelayotgandek ko'radi.
+function createLocalProxy(targetPort, tunnelId, protection) {
+  return new Promise((resolve, reject) => {
+    const proxy = httpProxy.createProxyServer({
+      target: `http://127.0.0.1:${targetPort}`,
+      changeOrigin: true,
+      ws: true, // WebSocket so'rovlari uchun hali ham http-proxy ishlatiladi
+    });
+
+    proxy.on("error", (err, req, res) => {
+      if (res && res.writeHead) {
+        res.writeHead(502, { "Content-Type": "text/plain" });
+        res.end("jprq: couldn't reach local server on port " + targetPort);
+      }
+    });
+
+    // So'rovlar tarixi — Requests bo'limi, CSV eksport, va PRO Webhook Replay uchun
+    // (oxirgi 200 tasi to'liq tana/sarlavhalar bilan saqlanadi)
+    const requestLog = [];
+    let requestCounter = 0;
+
+    const MAX_CAPTURED_BODY = 2 * 1024 * 1024; // 2MB — bundan katta tana saqlanmaydi (faqat proxylanadi)
+
+    const server = http.createServer((req, res) => {
+      // PRO XUSUSIYAT: parol bilan himoyalangan tunnel (HTTP Basic Auth)
+      if (protection && protection.username) {
+        const authHeader = req.headers["authorization"];
+        const expected = "Basic " + Buffer.from(`${protection.username}:${protection.password}`).toString("base64");
+        if (authHeader !== expected) {
+          res.writeHead(401, {
+            "WWW-Authenticate": 'Basic realm="jprq tunnel"',
+            "Content-Type": "text/plain",
+          });
+          res.end("Authentication required.");
+          return;
+        }
+      }
+
+      const start = Date.now();
+      const method = req.method;
+      const urlPath = req.url;
+      const requestHeaders = { ...req.headers };
+
+      // So'rov tanasini buferga o'qiymiz (replay uchun kerak), keyin qo'lda forward qilamiz
+      const chunks = [];
+      let bodySize = 0;
+      let bodyTruncated = false;
+
+      req.on("data", (chunk) => {
+        bodySize += chunk.length;
+        if (bodySize <= MAX_CAPTURED_BODY) chunks.push(chunk);
+        else bodyTruncated = true;
+      });
+
+      req.on("end", () => {
+        const bodyBuffer = Buffer.concat(chunks);
+
+        const forwardReq = http.request(
+          { hostname: "127.0.0.1", port: targetPort, path: urlPath, method, headers: requestHeaders },
+          (targetRes) => {
+            res.writeHead(targetRes.statusCode, targetRes.headers);
+
+            const resChunks = [];
+            let resSize = 0;
+            targetRes.on("data", (c) => {
+              resSize += c.length;
+              if (resSize <= MAX_CAPTURED_BODY) resChunks.push(c);
+            });
+            targetRes.pipe(res);
+
+            targetRes.on("end", () => {
+              const duration = Date.now() - start;
+              const requestId = `${tunnelId}-${++requestCounter}`;
+              const entry = {
+                requestId, tunnelId, method, path: urlPath,
+                status: targetRes.statusCode, duration, timestamp: Date.now(),
+                requestHeaders, requestBody: bodyBuffer.toString("base64"), bodyTruncated,
+                responseHeaders: targetRes.headers,
+                responseBody: Buffer.concat(resChunks).toString("base64"),
+              };
+              requestLog.push(entry);
+              if (requestLog.length > 200) requestLog.shift();
+
+              if (mainWindow) {
+                // Renderer'ga faqat yengil (tana'siz) versiyasini yuboramiz — UI tez ishlashi uchun
+                const { requestBody, responseBody, requestHeaders: rh, responseHeaders: rsh, ...light } = entry;
+                mainWindow.webContents.send("tunnel-request", light);
+              }
+            });
+          }
+        );
+
+        forwardReq.on("error", () => {
+          if (!res.headersSent) {
+            res.writeHead(502, { "Content-Type": "text/plain" });
+            res.end("jprq: couldn't reach local server on port " + targetPort);
+          }
+        });
+
+        forwardReq.write(bodyBuffer);
+        forwardReq.end();
+      });
+    });
+
+    server.on("upgrade", (req, socket, head) => {
+      proxy.ws(req, socket, head);
+    });
+
+    server.listen(0, "127.0.0.1", () => {
+      const proxyPort = server.address().port;
+      resolve({ server, proxy, proxyPort, requestLog });
+    });
+
+    server.on("error", reject);
+  });
+}
+
+let tray = null;
+let isQuitting = false;
+
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1040,
+    height: 680,
+    minWidth: 760,
+    minHeight: 500,
+    backgroundColor: "#060606",
+    autoHideMenuBar: true,
+    titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
+    webPreferences: {
+      preload: path.join(__dirname, "preload.js"),
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+
+  mainWindow.loadFile(path.join(__dirname, "renderer", "index.html"));
+
+  // Renderer (UI) jarayoni butunlay qulab tushsa (masalan xotira yetishmasa),
+  // buni jurnalga yozamiz — aks holda oyna shunchaki oq/bo'sh bo'lib qoladi
+  // va foydalanuvchi nima bo'lganini bilmaydi.
+  mainWindow.webContents.on("render-process-gone", (event, details) => {
+    logError("renderer-process-gone", `reason=${details.reason}, exitCode=${details.exitCode}`);
+  });
+
+  mainWindow.webContents.on("unresponsive", () => {
+    logError("renderer-unresponsive", "Window became unresponsive");
+  });
+
+  // Oyna yopilganda (X bosilganda) dastur butunlay o'chmaydi — tunnellar
+  // fonda ishlashda davom etadi, faqat oyna yashiriladi. Tray'dan "Quit"
+  // bosilgandagina haqiqatan chiqiladi.
+  mainWindow.on("close", (event) => {
+    if (!isQuitting) {
+      event.preventDefault();
+      mainWindow.hide();
+    }
+  });
+}
+
+function buildTrayMenu() {
+  const tunnelItems = Array.from(runningTunnels.entries()).map(([id, t]) => ({
+    label: `${t.name || "Tunnel"} — ${t.url}`,
+    click: () => shell.openExternal(t.url),
+  }));
+
+  const template = [
+    { label: "Open ALTB", click: () => { mainWindow.show(); } },
+    { type: "separator" },
+    ...(tunnelItems.length > 0
+      ? tunnelItems
+      : [{ label: "No active tunnels", enabled: false }]),
+    { type: "separator" },
+    {
+      label: "Quit ALTB",
+      click: () => {
+        isQuitting = true;
+        app.quit();
+      },
+    },
+  ];
+  return Menu.buildFromTemplate(template);
+}
+
+function refreshTrayMenu() {
+  if (tray) tray.setContextMenu(buildTrayMenu());
+}
+
+function createTray() {
+  const iconPath = path.join(__dirname, "build", "icon.png");
+  let icon;
+  try {
+    icon = nativeImage.createFromPath(iconPath).resize({ width: 16, height: 16 });
+  } catch (e) {
+    icon = nativeImage.createEmpty();
+  }
+
+  tray = new Tray(icon);
+  tray.setToolTip("ALTB");
+  tray.setContextMenu(buildTrayMenu());
+
+  tray.on("click", () => {
+    mainWindow.isVisible() ? mainWindow.hide() : mainWindow.show();
+  });
+}
+
+app.whenReady().then(async () => {
+  // Backend manzilini bulutdagi config'dan yangilaymiz (offline bo'lsa cache ishlatiladi).
+  await loadRemoteConfig();
+  // Mac'da ham menyu panelini (File/Edit/View/Window/Help) butunlay yo'q qilamiz —
+  // Windows'da autoHideMenuBar allaqachon yetarli, lekin Mac har doim
+  // yuqori panelda menyuni ko'rsatadi, shuning uchun bo'sh menyu o'rnatamiz.
+  if (process.platform === "darwin") {
+    Menu.setApplicationMenu(Menu.buildFromTemplate([{ label: "ALTB", submenu: [{ role: "quit" }] }]));
+  } else {
+    Menu.setApplicationMenu(null);
+  }
+
+  createWindow();
+  createTray();
+  app.on("activate", () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    else mainWindow.show();
+  });
+
+  // GLOBAL TEZKOR TUGMA: Ctrl+Shift+T (Mac'da Cmd+Shift+T) — ilova qayerda
+  // bo'lishidan qat'i nazar, darhol "New tunnel" oynasini ochadi.
+  const shortcut = process.platform === "darwin" ? "Command+Shift+T" : "Control+Shift+T";
+  globalShortcut.register(shortcut, () => {
+    mainWindow.show();
+    mainWindow.focus();
+    mainWindow.webContents.send("open-new-tunnel-shortcut");
+  });
+
+  // AVTOMATIK YANGILANISH — GitHub Releases orqali
+  // Ilova ishga tushganda avtomatik tekshiradi, yangi versiya bo'lsa
+  // fonda yuklab oladi, tayyor bo'lgach foydalanuvchiga xabar beradi.
+  setupAutoUpdater();
+});
+
+app.on("will-quit", () => {
+  globalShortcut.unregisterAll();
+});
+
+app.on("before-quit", () => {
+  isQuitting = true;
+  // Dastur haqiqatan yopilganda barcha ochiq tunnellarni va proxy'larni to'xtatamiz
+  for (const [, tunnel] of runningTunnels) {
+    try { tunnel.proc.kill(); } catch (e) {}
+    try { if (tunnel.proxyServer) tunnel.proxyServer.close(); } catch (e) {}
+  }
+});
+
+app.on("window-all-closed", () => {
+  // macOS'da tray orqali ishlab turishi mumkin — hech narsa qilmaymiz.
+  // Windows/Linux'da ham tray bor bo'lgani uchun bu holat kamdan-kam yuz beradi
+  // (chunki oyna "close" hodisasida yashiriladi, "closed" bo'lmaydi).
+  if (process.platform !== "darwin" && isQuitting) {
+    app.quit();
+  }
+});
+
+// -----------------------------------------------------------------
+// AVTOMATIK YANGILANISH — electron-updater orqali, GitHub Releases'dan
+// -----------------------------------------------------------------
+function setupAutoUpdater() {
+  // Development rejimida (npm start orqali, build qilinmagan holatda)
+  // electron-updater doim xato beradi — chunki tekshirish uchun haqiqiy
+  // "o'rnatilgan versiya" kerak. Shuning uchun faqat build qilingan
+  // (.exe/.dmg) versiyada ishlaydi.
+  if (!app.isPackaged) return;
+
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+
+  autoUpdater.on("update-available", (info) => {
+    if (mainWindow) mainWindow.webContents.send("update-status", { status: "downloading", version: info.version });
+  });
+
+  autoUpdater.on("update-downloaded", (info) => {
+    if (mainWindow) mainWindow.webContents.send("update-status", { status: "ready", version: info.version });
+  });
+
+  autoUpdater.on("error", (err) => {
+    console.error("Auto-update error:", err.message);
+  });
+
+  // Ishga tushganda darhol, keyin har 4 soatda bir marta tekshiradi
+  // "Auto-check for updates" tugmasi endi haqiqatan ishlaydi
+  const maybeCheck = () => {
+    if (store.get("autoUpdate", true) !== false) autoUpdater.checkForUpdates().catch(() => {});
+  };
+  maybeCheck();
+  setInterval(maybeCheck, 4 * 60 * 60 * 1000);
+}
+
+ipcMain.handle("install-update-now", () => {
+  autoUpdater.quitAndInstall();
+});
+
+// -----------------------------------------------------------------
+// XATO JURNALINI KO'RSATISH / RENDERER'DAN XATOLARNI QABUL QILISH
+// -----------------------------------------------------------------
+ipcMain.handle("log-renderer-error", (event, { message, stack }) => {
+  logError("renderer-js-error", stack || message);
+});
+
+ipcMain.handle("open-log-folder", () => {
+  const logsDir = path.join(app.getPath("userData"), "logs");
+  fs.mkdirSync(logsDir, { recursive: true });
+  shell.openPath(logsDir);
+});
+
+ipcMain.handle("get-log-file-size", () => {
+  try {
+    const stats = fs.statSync(getLogFilePath());
+    return { exists: true, sizeKb: Math.round(stats.size / 1024) };
+  } catch (e) {
+    return { exists: false, sizeKb: 0 };
+  }
+});
+
+
+// -----------------------------------------------------------------
+// cloudflared BINARY'sini topish / avtomatik yuklab olish
+// -----------------------------------------------------------------
+
+function getCloudflaredPath() {
+  const binName = process.platform === "win32" ? "cloudflared.exe" : "cloudflared";
+  // Avval ilova papkasidagi resources/bin ichidan qidiramiz (build qilinganda shu yerga qo'yiladi)
+  const bundled = path.join(process.resourcesPath || __dirname, "bin", binName);
+  if (fs.existsSync(bundled)) return bundled;
+
+  // Keyin foydalanuvchi papkasidan (avtomatik yuklab olingan bo'lsa)
+  const userPath = path.join(app.getPath("userData"), "bin", binName);
+  if (fs.existsSync(userPath)) return userPath;
+
+  return null; // topilmadi — yuklab olish kerak
+}
+
+function downloadCloudflared() {
+  return new Promise((resolve, reject) => {
+    const platform = process.platform;
+    const arch = process.arch === "arm64" ? "arm64" : "amd64";
+
+    let assetName;
+    if (platform === "win32") assetName = `cloudflared-windows-${arch}.exe`;
+    else if (platform === "darwin") assetName = `cloudflared-darwin-${arch}.tgz`;
+    else assetName = `cloudflared-linux-${arch}`;
+
+    const url = `https://github.com/cloudflare/cloudflared/releases/latest/download/${assetName}`;
+    const destDir = path.join(app.getPath("userData"), "bin");
+    fs.mkdirSync(destDir, { recursive: true });
+
+    const binName = platform === "win32" ? "cloudflared.exe" : "cloudflared";
+    const dest = path.join(destDir, binName);
+    const file = fs.createWriteStream(dest);
+
+    function get(url) {
+      https.get(url, (res) => {
+        // GitHub redirects to the actual asset URL
+        if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+          return get(res.headers.location);
+        }
+        if (res.statusCode !== 200) {
+          reject(new Error(`Download failed: ${res.statusCode}`));
+          return;
+        }
+        res.pipe(file);
+        file.on("finish", () => {
+          file.close();
+          if (platform !== "win32") fs.chmodSync(dest, 0o755);
+          resolve(dest);
+        });
+      }).on("error", reject);
+    }
+    get(url);
+  });
+}
+
+async function ensureCloudflared() {
+  let binPath = getCloudflaredPath();
+  if (binPath) return binPath;
+  binPath = await downloadCloudflared();
+  return binPath;
+}
+
+// -----------------------------------------------------------------
+// IPC: tizim ruxsatini tekshirish (birinchi tunnel yaratishdan oldin)
+// -----------------------------------------------------------------
+
+ipcMain.handle("request-system-access", async () => {
+  try {
+    const binPath = await ensureCloudflared();
+    // cloudflared borligini va ishga tushirish mumkinligini tekshiramiz
+    return new Promise((resolve) => {
+      const test = spawn(binPath, ["--version"]);
+      test.on("error", () => resolve(false));
+      test.on("exit", (code) => {
+        store.set("systemAccessGranted", code === 0);
+        resolve(code === 0);
+      });
+    });
+  } catch (err) {
+    return false;
+  }
+});
+
+ipcMain.handle("get-system-access-status", () => {
+  return store.get("systemAccessGranted", false);
+});
+
+// -----------------------------------------------------------------
+// IPC: tunnel yaratish — HAQIQIY cloudflared jarayonini ishga tushiradi
+// -----------------------------------------------------------------
+
+// -----------------------------------------------------------------
+// LOYIHA NOMINI AVTOMATIK ANIQLASH
+// -----------------------------------------------------------------
+// Mahalliy serverning bosh sahifasidan <title> tegini o'qib, tunnel'ga
+// "localhost:8000" o'rniga chiroyliroq nom beramiz (masalan "My Django App").
+function detectProjectName(port) {
+  return new Promise((resolve) => {
+    const req = http.get({ hostname: "127.0.0.1", port, path: "/", timeout: 2000 }, (res) => {
+      let data = "";
+      let size = 0;
+      res.on("data", (chunk) => {
+        size += chunk.length;
+        if (size < 20000) data += chunk.toString(); // faqat boshlang'ich qismini o'qiymiz
+        if (size > 20000) res.destroy();
+      });
+      res.on("end", () => {
+        const match = data.match(/<title[^>]*>([^<]+)<\/title>/i);
+        resolve(match ? match[1].trim().slice(0, 60) : null);
+      });
+      res.on("error", () => resolve(null));
+    });
+    req.on("error", () => resolve(null));
+    req.on("timeout", () => { req.destroy(); resolve(null); });
+  });
+}
+
+// -----------------------------------------------------------------
+// RECENT TUNNELS — oxirgi ishlatilgan sozlamalarni saqlab, bir bosishda
+// qayta ishga tushirish imkonini beradi
+// -----------------------------------------------------------------
+function saveToRecentTunnels(config) {
+  const recents = store.get("recentTunnels", []);
+  // Bir xil port+domain kombinatsiyasi bo'lsa, eskisini olib tashlab, tepaga qo'yamiz
+  const filtered = recents.filter((r) => !(r.port === config.port && r.domain === config.domain));
+  filtered.unshift({ ...config, lastUsed: Date.now() });
+  store.set("recentTunnels", filtered.slice(0, 6)); // faqat oxirgi 6 tasi
+}
+
+ipcMain.handle("get-recent-tunnels", () => store.get("recentTunnels", []));
+
+ipcMain.handle("clear-recent-tunnels", () => { store.set("recentTunnels", []); return true; });
+
+ipcMain.handle("start-tunnel", async (event, { port, domain, protection, useRelay, relaySubdomain, ownDomain }) => {
+  // PRO XUSUSIYAT: bir vaqtda nechta tunnel ochish mumkinligi litsenziyaga bog'liq
+  const license = getLicenseState();
+  const limit = license.tunnelLimit || PLAN_LIMITS.free;
+  if (runningTunnels.size >= limit) {
+    throw new Error(
+      `Tunnel limit reached (${limit} for ${license.plan} plan). ` +
+      `Upgrade to Pro in Settings to run more tunnels at once.`
+    );
+  }
+
+  // Parol himoyasi Free tarifda mavjud emas
+  const effectiveProtection = license.plan === "free" ? null : protection;
+  const tunnelId = `${port}-${Date.now()}`;
+  const detectedName = await detectProjectName(port); // orqa fonda sahifa nomini o'qishga urinamiz
+
+  saveToRecentTunnels({ port, domain: domain || "", useRelay: !!useRelay, name: detectedName });
+
+  // YO'L 1: ALTB Relay — markazlashtirilgan *.altb.dev subdomen (domen sozlangach ishlaydi)
+  if (useRelay) {
+    const { server: proxyServer, proxyPort, requestLog } = await createLocalProxy(port, tunnelId, effectiveProtection);
+    try {
+      const result = await startRelayTunnel(proxyPort, tunnelId, relaySubdomain, ownDomain);
+      const stored = runningTunnels.get(tunnelId);
+      if (stored) {
+        stored.requestLog = requestLog;
+        stored.protection = effectiveProtection;
+        stored.proxyServer = proxyServer;
+        stored.port = port;
+        stored.name = detectedName;
+      }
+      refreshTrayMenu();
+      return { ...result, port, protected: !!effectiveProtection, name: detectedName };
+    } catch (err) {
+      proxyServer.close();
+      throw err;
+    }
+  }
+
+  // YO'L 2 va 3: to'g'ridan-to'g'ri cloudflared (Quick Tunnel yoki o'z domeni)
+  const binPath = await ensureCloudflared();
+  if (!binPath) throw new Error("cloudflared not found and could not be downloaded.");
+
+  const { server: proxyServer, proxyPort, requestLog } = await createLocalProxy(port, tunnelId, effectiveProtection);
+
+  try {
+    let result;
+    if (domain && domain.trim() !== "") {
+      result = await startNamedTunnel(binPath, port, proxyPort, domain.trim(), tunnelId, proxyServer);
+    } else {
+      result = await startQuickTunnel(binPath, port, proxyPort, tunnelId, proxyServer);
+    }
+    const stored = runningTunnels.get(tunnelId);
+    if (stored) {
+      stored.requestLog = requestLog;
+      stored.protection = effectiveProtection;
+      stored.name = detectedName;
+    }
+    refreshTrayMenu();
+    return { ...result, protected: !!effectiveProtection, name: detectedName };
+  } catch (err) {
+    proxyServer.close();
+    throw err;
+  }
+});
+
+// -----------------------------------------------------------------
+// URL TAYYORLIGINI TEKSHIRISH — DNS tarqalishini kutish
+// -----------------------------------------------------------------
+// cloudflared URL'ni chop etgach, uning butun internetda "tanilishi"
+// (DNS propagation) uchun odatda 1-5 soniya kerak bo'ladi. Agar link
+// darhol ochilsa, ba'zan NXDOMAIN xatosi chiqadi. Shuning uchun URL'ni
+// renderer'ga qaytarishdan oldin, o'zimiz bir necha marta "so'rab
+// ko'ramiz" — javob kelguncha yoki max urinish tugaguncha kutamiz.
+function waitUntilTunnelReady(url, maxAttempts = 14, delayMs = 1500) {
+  return new Promise((resolve) => {
+    let attempt = 0;
+
+    function tryOnce() {
+      attempt++;
+      const req = https.get(url, { timeout: 4000 }, (res) => {
+        res.destroy();
+        resolve(true); // har qanday javob (hatto 404/502) — domen tirik degani
+      });
+      req.on("error", () => {
+        if (attempt >= maxAttempts) {
+          resolve(false); // uzoq kutdik, lekin baribir tayyor emas — shunda ham davom etamiz
+        } else {
+          setTimeout(tryOnce, delayMs);
+        }
+      });
+      req.on("timeout", () => {
+        req.destroy();
+        if (attempt >= maxAttempts) resolve(false);
+        else setTimeout(tryOnce, delayMs);
+      });
+    }
+
+    tryOnce();
+  });
+}
+
+function startQuickTunnel(binPath, port, proxyPort, tunnelId, proxyServer) {
+  return new Promise((resolve, reject) => {
+    // cloudflared endi to'g'ridan-to'g'ri foydalanuvchi portiga emas,
+    // MAHALLIY PROXY'ga ulanadi — shu orqali so'rovlarni ko'ramiz va
+    // Host sarlavhasini to'g'rilaymiz.
+    const args = ["tunnel", "--url", `http://127.0.0.1:${proxyPort}`];
+    const proc = spawn(binPath, args);
+
+    let resolved = false;
+    const timeout = setTimeout(() => {
+      if (!resolved) {
+        proc.kill();
+        proxyServer.close();
+        reject(new Error("Timed out waiting for tunnel URL."));
+      }
+    }, 30000);
+
+    function handleOutput(data) {
+      const text = data.toString();
+      const match = text.match(/https:\/\/[a-zA-Z0-9-]+\.trycloudflare\.com/);
+      if (match && !resolved) {
+        resolved = true;
+        clearTimeout(timeout);
+
+        const finalize = () => {
+          runningTunnels.set(tunnelId, { proc, port, url: match[0], proxyServer, proxyPort });
+          proc.on("exit", () => {
+            proxyServer.close();
+            runningTunnels.delete(tunnelId);
+            if (mainWindow) mainWindow.webContents.send("tunnel-closed", { tunnelId });
+            refreshTrayMenu();
+          });
+          resolve({ tunnelId, url: match[0], port });
+        };
+
+        // URL chiqdi, lekin ko'rsatishdan oldin DNS tayyorligini tekshiramiz
+        if (mainWindow) mainWindow.webContents.send("tunnel-verifying", { tunnelId });
+        waitUntilTunnelReady(match[0]).then(finalize);
+      }
+    }
+
+    proc.stdout.on("data", handleOutput);
+    proc.stderr.on("data", handleOutput);
+
+    proc.on("error", (err) => {
+      clearTimeout(timeout);
+      proxyServer.close();
+      reject(err);
+    });
+  });
+}
+
+// -----------------------------------------------------------------
+// NAMED TUNNEL — foydalanuvchining o'z domeni (masalan behruzdd.jprq.dev)
+// -----------------------------------------------------------------
+// Talablar:
+//   1. Foydalanuvchi haqiqiy domenga ega bo'lishi kerak
+//   2. Shu domen Cloudflare hisobiga qo'shilgan bo'lishi kerak (nameserver'lar o'zgartirilgan)
+//   3. Birinchi marta "cloudflared tunnel login" orqali brauzerda ruxsat berish kerak
+// Bu funksiya shu 3 qadamni avtomatlashtiradi.
+
+function getCloudflaredConfigDir() {
+  const dir = path.join(app.getPath("userData"), "cloudflared-config");
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+function isCloudflareLoggedIn() {
+  const certPath = path.join(getCloudflaredConfigDir(), "cert.pem");
+  return fs.existsSync(certPath);
+}
+
+ipcMain.handle("check-cloudflare-login", () => isCloudflareLoggedIn());
+
+ipcMain.handle("cloudflare-login", async () => {
+  const binPath = await ensureCloudflared();
+  const configDir = getCloudflaredConfigDir();
+
+  return new Promise((resolve, reject) => {
+    // Bu brauzerda Cloudflare login sahifasini ochadi. Foydalanuvchi
+    // hisobiga kirib, qaysi domenga ruxsat berishini tanlaydi.
+    const proc = spawn(binPath, ["tunnel", "--config", path.join(configDir, "config.yml"), "login"], {
+      env: { ...process.env, TUNNEL_ORIGIN_CERT: path.join(configDir, "cert.pem") },
+    });
+
+    let output = "";
+    proc.stdout.on("data", (d) => { output += d.toString(); });
+    proc.stderr.on("data", (d) => { output += d.toString(); });
+
+    proc.on("exit", (code) => {
+      if (isCloudflareLoggedIn()) resolve(true);
+      else reject(new Error("Login wasn't completed. " + output.slice(-300)));
+    });
+    proc.on("error", reject);
+  });
+});
+
+function startNamedTunnel(binPath, port, proxyPort, hostname, tunnelId, proxyServer) {
+  const configDir = getCloudflaredConfigDir();
+  const certPath = path.join(configDir, "cert.pem");
+
+  if (!fs.existsSync(certPath)) {
+    return Promise.reject(new Error(
+      "Not connected to Cloudflare yet. Run the one-time domain setup first (Settings → Custom domain)."
+    ));
+  }
+
+  const tunnelName = `jprq-${hostname.replace(/\./g, "-")}`;
+  const env = { ...process.env, TUNNEL_ORIGIN_CERT: certPath };
+
+  function run(args) {
+    return new Promise((resolve, reject) => {
+      const proc = spawn(binPath, args, { env });
+      let output = "";
+      proc.stdout.on("data", (d) => { output += d.toString(); });
+      proc.stderr.on("data", (d) => { output += d.toString(); });
+      proc.on("exit", (code) => resolve({ code, output }));
+      proc.on("error", reject);
+    });
+  }
+
+  return (async () => {
+    await run(["tunnel", "create", tunnelName]);
+
+    const routeResult = await run(["tunnel", "route", "dns", tunnelName, hostname]);
+    if (routeResult.code !== 0 && !routeResult.output.includes("already configured")) {
+      throw new Error("DNS routing failed: " + routeResult.output.slice(-300));
+    }
+
+    return new Promise((resolve, reject) => {
+      // cloudflared endi proxy portiga ulanadi, foydalanuvchi portiga emas
+      const proc = spawn(binPath, [
+        "tunnel", "--url", `http://127.0.0.1:${proxyPort}`, "run", tunnelName,
+      ], { env });
+
+      let settled = false;
+      const timeout = setTimeout(async () => {
+        if (!settled) {
+          settled = true;
+          const url = `https://${hostname}`;
+
+          // Custom domain uchun ham DNS/tunnel tayyorligini tekshiramiz
+          if (mainWindow) mainWindow.webContents.send("tunnel-verifying", { tunnelId });
+          await waitUntilTunnelReady(url, 10, 2000); // named tunnel'da DNS biroz sekinroq tarqalishi mumkin
+
+          runningTunnels.set(tunnelId, { proc, port, url, proxyServer, proxyPort });
+          proc.on("exit", () => {
+            proxyServer.close();
+            runningTunnels.delete(tunnelId);
+            if (mainWindow) mainWindow.webContents.send("tunnel-closed", { tunnelId });
+            refreshTrayMenu();
+          });
+          resolve({ tunnelId, url, port });
+        }
+      }, 4000);
+
+      proc.on("error", (err) => {
+        clearTimeout(timeout);
+        proxyServer.close();
+        reject(err);
+      });
+    });
+  })();
+}
+
+ipcMain.handle("stop-tunnel", async (event, { tunnelId }) => {
+  const tunnel = runningTunnels.get(tunnelId);
+  if (!tunnel) return { stopped: false };
+  tunnel.proc.kill();
+  if (tunnel.proxyServer) tunnel.proxyServer.close();
+  runningTunnels.delete(tunnelId);
+  refreshTrayMenu();
+  return { stopped: true };
+});
+
+ipcMain.handle("list-tunnels", () => {
+  return Array.from(runningTunnels.entries()).map(([id, t]) => ({
+    tunnelId: id,
+    port: t.port,
+    url: t.url,
+    protected: !!t.protection,
+  }));
+});
+
+// -----------------------------------------------------------------
+// PRO XUSUSIYAT: so'rovlar tarixini CSV sifatida eksport qilish
+// -----------------------------------------------------------------
+ipcMain.handle("export-requests", async () => {
+  const license = getLicenseState();
+  if (license.plan === "free") {
+    throw new Error("Exporting request history is a Pro feature. Upgrade in Settings.");
+  }
+
+  const allRequests = [];
+  for (const [, tunnel] of runningTunnels) {
+    if (tunnel.requestLog) allRequests.push(...tunnel.requestLog);
+  }
+  allRequests.sort((a, b) => a.timestamp - b.timestamp);
+
+  if (allRequests.length === 0) {
+    throw new Error("No requests to export yet.");
+  }
+
+  const { filePath, canceled } = await dialog.showSaveDialog(mainWindow, {
+    title: "Export request history",
+    defaultPath: `jprq-requests-${Date.now()}.csv`,
+    filters: [{ name: "CSV", extensions: ["csv"] }],
+  });
+
+  if (canceled || !filePath) return { exported: false };
+
+  const header = "timestamp,tunnelId,method,path,status,duration_ms\n";
+  const rows = allRequests
+    .map((r) => [new Date(r.timestamp).toISOString(), r.tunnelId, r.method, JSON.stringify(r.path), r.status, r.duration].join(","))
+    .join("\n");
+
+  fs.writeFileSync(filePath, header + rows, "utf-8");
+  return { exported: true, filePath, count: allRequests.length };
+});
+
+// -----------------------------------------------------------------
+// PRO XUSUSIYAT: bitta so'rovning to'liq tafsilotini olish (headers/body)
+// -----------------------------------------------------------------
+function findRequestEntry(requestId) {
+  for (const [tunnelId, tunnel] of runningTunnels) {
+    if (!tunnel.requestLog) continue;
+    const entry = tunnel.requestLog.find((r) => r.requestId === requestId);
+    if (entry) return { tunnel, entry };
+  }
+  return null;
+}
+
+ipcMain.handle("get-request-detail", (event, { requestId }) => {
+  const found = findRequestEntry(requestId);
+  if (!found) return null;
+  const { entry } = found;
+
+  return {
+    ...entry,
+    requestBody: safeDecodeBody(entry.requestBody, entry.requestHeaders),
+    responseBody: safeDecodeBody(entry.responseBody, entry.responseHeaders),
+  };
+});
+
+function safeDecodeBody(base64Body, headers) {
+  if (!base64Body) return "";
+  try {
+    const buf = Buffer.from(base64Body, "base64");
+    if (buf.length > 200 * 1024) return "(too large to preview — use Export to save the full file)";
+    return buf.toString("utf-8");
+  } catch (e) {
+    return "(binary data)";
+  }
+}
+
+// -----------------------------------------------------------------
+// PRO XUSUSIYAT: WEBHOOK REPLAY — so'rovni xuddi shundayligicha qayta yuborish
+// -----------------------------------------------------------------
+ipcMain.handle("replay-request", async (event, { requestId }) => {
+  const license = getLicenseState();
+  if (license.plan === "free") {
+    throw new Error("Replaying requests is a Pro feature. Upgrade in Settings.");
+  }
+
+  const found = findRequestEntry(requestId);
+  if (!found) throw new Error("Original request not found (it may have been trimmed from history).");
+  const { tunnel, entry } = found;
+
+  if (!tunnel.proxyPort) throw new Error("This tunnel type doesn't support replay.");
+
+  const bodyBuffer = Buffer.from(entry.requestBody || "", "base64");
+
+  return new Promise((resolve, reject) => {
+    const replayReq = http.request(
+      {
+        hostname: "127.0.0.1",
+        port: tunnel.proxyPort, // aynan shu tunnel'ning mahalliy proxy portiga qayta yuboriladi
+        path: entry.path,
+        method: entry.method,
+        headers: entry.requestHeaders,
+      },
+      (res) => {
+        const chunks = [];
+        res.on("data", (c) => chunks.push(c));
+        res.on("end", () => {
+          resolve({
+            status: res.statusCode,
+            headers: res.headers,
+            bodyText: Buffer.concat(chunks).toString("utf-8").slice(0, 5000),
+          });
+        });
+      }
+    );
+    replayReq.on("error", (err) => reject(new Error("Replay failed: " + err.message)));
+    replayReq.write(bodyBuffer);
+    replayReq.end();
+  });
+});
+
+// -----------------------------------------------------------------
+// PRO XUSUSIYAT: Webhook Replay — so'rov tafsilotlarini ko'rish va qayta yuborish
+// -----------------------------------------------------------------
+function findRequestEntry(requestId) {
+  for (const [, tunnel] of runningTunnels) {
+    if (!tunnel.requestLog) continue;
+    const entry = tunnel.requestLog.find((r) => r.requestId === requestId);
+    if (entry) return { entry, tunnel };
+  }
+  return null;
+}
+
+ipcMain.handle("get-request-detail", (event, { requestId }) => {
+  const found = findRequestEntry(requestId);
+  if (!found) throw new Error("Request not found (it may have been trimmed from history).");
+
+  const { entry } = found;
+  return {
+    requestId: entry.requestId,
+    method: entry.method,
+    path: entry.path,
+    status: entry.status,
+    duration: entry.duration,
+    timestamp: entry.timestamp,
+    requestHeaders: entry.requestHeaders,
+    requestBody: Buffer.from(entry.requestBody || "", "base64").toString("utf-8"),
+    responseHeaders: entry.responseHeaders,
+    responseBody: Buffer.from(entry.responseBody || "", "base64").toString("utf-8"),
+  };
+});
+
+ipcMain.handle("replay-request", async (event, { requestId }) => {
+  const license = getLicenseState();
+  if (license.plan === "free") {
+    throw new Error("Replaying requests is a Pro feature. Upgrade in Settings.");
+  }
+
+  const found = findRequestEntry(requestId);
+  if (!found) throw new Error("Request not found (it may have been trimmed from history).");
+
+  const { entry, tunnel } = found;
+  if (!tunnel.proxyPort) throw new Error("This tunnel's local proxy is no longer available.");
+
+  const bodyBuffer = Buffer.from(entry.requestBody || "", "base64");
+
+  return new Promise((resolve, reject) => {
+    const req = http.request(
+      {
+        hostname: "127.0.0.1",
+        port: tunnel.proxyPort,
+        path: entry.path,
+        method: entry.method,
+        headers: entry.requestHeaders,
+      },
+      (res) => {
+        const chunks = [];
+        res.on("data", (c) => chunks.push(c));
+        res.on("end", () => {
+          resolve({
+            status: res.statusCode,
+            body: Buffer.concat(chunks).toString("utf-8"),
+          });
+        });
+      }
+    );
+    req.on("error", (err) => reject(new Error("Replay failed: " + err.message)));
+    req.write(bodyBuffer);
+    req.end();
+  });
+});
+
+ipcMain.handle("open-external", (event, url) => {
+  shell.openExternal(url);
+});
+
+ipcMain.handle("get-app-version", () => app.getVersion());
+
+ipcMain.handle("get-onboarding-seen", () => store.get("onboardingSeen", false));
+ipcMain.handle("mark-onboarding-seen", () => { store.set("onboardingSeen", true); return true; });
+
+// -----------------------------------------------------------------
+// PORTNI AVTOMATIK ANIQLASH — foydalanuvchi port raqamini bilishi shart emas
+// -----------------------------------------------------------------
+// Eng ko'p ishlatiladigan dasturlash freymvorklari standart ishlatadigan
+// portlarni tekshiramiz (Django, React, Vite, Next.js, Node/Express, va h.k.)
+const COMMON_DEV_PORTS = [
+  { port: 3000, label: "React / Next.js / Node" },
+  { port: 3001, label: "React (alt)" },
+  { port: 4200, label: "Angular" },
+  { port: 5000, label: "Flask" },
+  { port: 5173, label: "Vite" },
+  { port: 5174, label: "Vite (alt)" },
+  { port: 8000, label: "Django" },
+  { port: 8001, label: "Django (alt)" },
+  { port: 8080, label: "Java / generic" },
+  { port: 8888, label: "Jupyter / generic" },
+  { port: 4000, label: "Phoenix / generic" },
+  { port: 9000, label: "PHP / generic" },
+];
+
+function checkPortOpen(port, timeoutMs = 200) {
+  return new Promise((resolve) => {
+    const socket = new net.Socket();
+    let done = false;
+
+    const finish = (isOpen) => {
+      if (done) return;
+      done = true;
+      socket.destroy();
+      resolve(isOpen);
+    };
+
+    socket.setTimeout(timeoutMs);
+    socket.once("connect", () => finish(true));
+    socket.once("timeout", () => finish(false));
+    socket.once("error", () => finish(false));
+    socket.connect(port, "127.0.0.1");
+  });
+}
+
+ipcMain.handle("scan-local-ports", async () => {
+  const results = await Promise.all(
+    COMMON_DEV_PORTS.map(async ({ port, label }) => ({
+      port, label, open: await checkPortOpen(port),
+    }))
+  );
+  return results.filter((r) => r.open);
+});
+

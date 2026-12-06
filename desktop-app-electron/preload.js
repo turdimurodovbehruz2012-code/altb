@@ -1,0 +1,84 @@
+/**
+ * jprq — Preload script
+ * ---------------------------------------------------
+ * Renderer (index.html) contextIsolation yoqilgan bo'lgani uchun
+ * Node.js'ga to'g'ridan-to'g'ri kira olmaydi — shu fayl orqali
+ * faqat kerakli funksiyalarni xavfsiz "ochib" beramiz.
+ */
+
+const { contextBridge, ipcRenderer } = require("electron");
+
+contextBridge.exposeInMainWorld("electronAPI", {
+  requestSystemAccess: () => ipcRenderer.invoke("request-system-access"),
+  getSystemAccessStatus: () => ipcRenderer.invoke("get-system-access-status"),
+
+  startTunnel: (port, domain, protection, useRelay, relaySubdomain, ownDomain) =>
+    ipcRenderer.invoke("start-tunnel", { port, domain, protection, useRelay, relaySubdomain, ownDomain }),
+  stopTunnel: (tunnelId) => ipcRenderer.invoke("stop-tunnel", { tunnelId }),
+  listTunnels: () => ipcRenderer.invoke("list-tunnels"),
+
+  checkCloudflareLogin: () => ipcRenderer.invoke("check-cloudflare-login"),
+  cloudflareLogin: () => ipcRenderer.invoke("cloudflare-login"),
+
+  onTunnelClosed: (callback) => {
+    ipcRenderer.on("tunnel-closed", (event, data) => callback(data));
+  },
+  onTunnelVerifying: (callback) => {
+    ipcRenderer.on("tunnel-verifying", (event, data) => callback(data));
+  },
+  onTunnelRequest: (callback) => {
+    ipcRenderer.on("tunnel-request", (event, data) => callback(data));
+  },
+
+  openExternal: (url) => ipcRenderer.invoke("open-external", url),
+  getAppVersion: () => ipcRenderer.invoke("get-app-version"),
+  scanLocalPorts: () => ipcRenderer.invoke("scan-local-ports"),
+  getOnboardingSeen: () => ipcRenderer.invoke("get-onboarding-seen"),
+  markOnboardingSeen: () => ipcRenderer.invoke("mark-onboarding-seen"),
+
+  installUpdateNow: () => ipcRenderer.invoke("install-update-now"),
+  onUpdateStatus: (callback) => {
+    ipcRenderer.on("update-status", (event, data) => callback(data));
+  },
+
+  logRendererError: (message, stack) => ipcRenderer.invoke("log-renderer-error", { message, stack }),
+  openLogFolder: () => ipcRenderer.invoke("open-log-folder"),
+  getLogFileSize: () => ipcRenderer.invoke("get-log-file-size"),
+
+  getRecentTunnels: () => ipcRenderer.invoke("get-recent-tunnels"),
+  clearRecentTunnels: () => ipcRenderer.invoke("clear-recent-tunnels"),
+  onOpenNewTunnelShortcut: (callback) => {
+    ipcRenderer.on("open-new-tunnel-shortcut", () => callback());
+  },
+
+  // Litsenziya
+  getLicenseStatus: () => ipcRenderer.invoke("get-license-status"),
+  activateLicense: (key) => ipcRenderer.invoke("activate-license", { key }),
+  deactivateLicense: () => ipcRenderer.invoke("deactivate-license"),
+
+  googleLogin: () => ipcRenderer.invoke("google-login"),
+  getAccount: () => ipcRenderer.invoke("get-account"),
+  syncLicense: () => ipcRenderer.invoke("sync-license"),
+  getPrefs: () => ipcRenderer.invoke("get-prefs"),
+  setPref: (key, value) => ipcRenderer.invoke("set-pref", { key, value }),
+  signOut: () => ipcRenderer.invoke("sign-out"),
+  sendLoginCode: (email) => ipcRenderer.invoke("send-login-code", { email }),
+  verifyLoginCode: (email, code) => ipcRenderer.invoke("verify-login-code", { email, code }),
+
+  getReferralEmail: () => ipcRenderer.invoke("get-referral-email"),
+  getReferralStatus: (email) => ipcRenderer.invoke("get-referral-status", { email }),
+
+  // Pro xususiyatlar
+  exportRequests: () => ipcRenderer.invoke("export-requests"),
+  getRequestDetail: (requestId) => ipcRenderer.invoke("get-request-detail", { requestId }),
+  replayRequest: (requestId) => ipcRenderer.invoke("replay-request", { requestId }),
+  getRequestDetail: (requestId) => ipcRenderer.invoke("get-request-detail", { requestId }),
+  replayRequest: (requestId) => ipcRenderer.invoke("replay-request", { requestId }),
+
+  // ALTB Relay (*.altb.dev)
+  getRelayConfig: () => ipcRenderer.invoke("get-relay-config"),
+  setRelayConfig: (relayUrl, relayDomain) => ipcRenderer.invoke("set-relay-config", { relayUrl, relayDomain }),
+  onRelaySuspended: (callback) => {
+    ipcRenderer.on("relay-suspended", (event, data) => callback(data));
+  },
+});

@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>ALTB Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#141A22; --card:#1B232D; --raised:#222C38; --line:#2E3B4A; --ink:#E8EDF2; --muted:#94A3B2; --dim:#61707F;
+          --amber:#F5A524; --amber-ink:#1A1206; --live:#34D399; --bad:#F87171; --blue:#7DA7D9; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+  body { background: var(--bg); color: var(--ink); font-family: "Space Grotesk", system-ui, sans-serif; min-height: 100vh; }
+  button, input, select { font-family: inherit; }
+  .mono { font-family: "JetBrains Mono", monospace; font-size: 12.5px; }
+
+  /* gate */
+  .gate { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+  .gate-box { width: 100%; max-width: 360px; }
+  .gate-box h1 { font-size: 24px; letter-spacing: -.02em; margin-bottom: 6px; }
+  .gate-box p { color: var(--muted); font-size: 14px; line-height: 1.55; margin-bottom: 20px; }
+
+  /* shell */
+  .shell { display: grid; grid-template-columns: 210px 1fr; min-height: 100vh; }
+  aside { border-right: 1px solid var(--line); padding: 22px 14px; display: flex; flex-direction: column; gap: 4px; position: sticky; top: 0; height: 100vh; }
+  .brand { font-weight: 700; font-size: 18px; letter-spacing: -.03em; padding: 0 10px 18px; }
+  .brand small { display: block; font-size: 11.5px; color: var(--amber); font-weight: 500; letter-spacing: 0; }
+  .nav { display: block; width: 100%; text-align: left; background: none; border: none; color: var(--muted); font-size: 14px; padding: 10px 12px; border-radius: 9px; cursor: pointer; }
+  .nav:hover { color: var(--ink); background: var(--raised); }
+  .nav[aria-current="page"] { color: var(--ink); background: var(--raised); }
+  .spacer { flex: 1; }
+  main { padding: 28px 32px 80px; min-width: 0; }
+  .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
+  h2 { font-size: 24px; letter-spacing: -.02em; }
+  .sub { color: var(--muted); font-size: 13.5px; margin-top: 4px; }
+
+  /* controls */
+  input, select { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; font-size: 14px; width: 100%; }
+  input:focus, select:focus { outline: none; border-color: var(--amber); }
+  label { display: block; font-size: 12.5px; color: var(--muted); margin: 0 0 6px; }
+  .field { margin-bottom: 14px; }
+  .btn { background: var(--amber); color: var(--amber-ink); border: none; border-radius: 9px; padding: 10px 16px; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+  .btn:hover { background: #FFB733; } .btn:disabled { opacity: .6; cursor: progress; }
+  .btn.ghost { background: var(--raised); color: var(--ink); border: 1px solid var(--line); font-weight: 500; }
+  .btn.ghost:hover { border-color: var(--dim); }
+  .btn.danger { background: transparent; color: var(--bad); border: 1px solid rgba(248,113,113,.4); font-weight: 500; }
+  .btn.sm { padding: 6px 10px; font-size: 12.5px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .toolbar { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+  .toolbar input { max-width: 320px; } .toolbar select { max-width: 200px; }
+
+  /* cards + stats */
+  .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; margin-bottom: 14px; }
+  .stat .n { font-size: 28px; font-weight: 700; letter-spacing: -.02em; margin-top: 6px; }
+  .stat .l { color: var(--muted); font-size: 13px; }
+  .card h3 { font-size: 15px; margin-bottom: 12px; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  /* tables */
+  .tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+  table { width: 100%; border-collapse: collapse; min-width: 720px; }
+  .nowrap { white-space: nowrap; }
+  th, td { text-align: left; padding: 11px 12px; font-size: 13.5px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { color: var(--muted); font-weight: 500; font-size: 12.5px; }
+  tr:last-child td { border-bottom: none; }
+  td.note { color: var(--muted); max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  td.actions { white-space: nowrap; }
+  td.actions .btn { margin-right: 4px; }
+  .empty { padding: 36px 20px; text-align: center; color: var(--muted); font-size: 14px; }
+
+  .chip { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 500; border: 1px solid var(--line); color: var(--muted); }
+  .chip.active, .chip.pro { color: var(--live); border-color: rgba(52,211,153,.35); background: rgba(52,211,153,.08); }
+  .chip.team { color: var(--blue); border-color: rgba(125,167,217,.4); background: rgba(125,167,217,.08); }
+  .chip.expired { color: var(--amber); border-color: rgba(245,165,36,.4); background: rgba(245,165,36,.08); }
+  .chip.revoked { color: var(--bad); border-color: rgba(248,113,113,.4); background: rgba(248,113,113,.08); }
+
+  .chart { width: 100%; height: 150px; display: block; }
+  .chart .bar { fill: var(--amber); } .chart .bar.zero { fill: var(--line); }
+  .chart text { fill: var(--muted); font-size: 11px; font-family: "JetBrains Mono", monospace; }
+
+  /* modal + toast */
+  .overlay { position: fixed; inset: 0; background: rgba(8,12,17,.75); display: grid; place-items: center; padding: 20px; z-index: 50; }
+  .modal { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px; width: 100%; max-width: 440px; max-height: calc(100vh - 40px); overflow-y: auto; }
+  .modal h3 { font-size: 18px; margin-bottom: 14px; }
+  .err { background: rgba(239,68,68,.12); color: #FCA5A5; border: 1px solid rgba(239,68,68,.3); border-radius: 9px; padding: 10px 12px; font-size: 13px; margin-bottom: 14px; }
+  .keybox { display: flex; gap: 8px; align-items: center; background: var(--bg); border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; margin: 10px 0; }
+  .keybox .mono { flex: 1; word-break: break-all; }
+  .check { display: flex; gap: 8px; align-items: center; font-size: 13.5px; color: var(--muted); margin-bottom: 16px; cursor: pointer; }
+  .check input { width: auto; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--raised); border: 1px solid var(--live); border-radius: 999px; padding: 10px 18px; font-size: 13.5px; z-index: 60; }
+  .toast.bad { border-color: var(--bad); }
+
+  @media (max-width: 880px) {
+    .shell { grid-template-columns: 1fr; }
+    aside { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; border-right: none; border-bottom: 1px solid var(--line); padding: 12px 14px; }
+    .brand { padding: 0 12px 0 0; } .brand small { display: none; } .nav { width: auto; } .spacer { display: none; }
+    main { padding: 20px 16px 60px; } .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+</style>
+</head>
+<body>
+
+<section class="gate" id="gate" hidden>
+  <form class="gate-box" id="gateForm">
+    <h1>ALTB Admin</h1>
+    <p id="gateMsg">Enter your admin key. It is kept only in this browser tab and is cleared when you close it.</p>
+    <div class="err" id="gateErr" hidden></div>
+    <div class="field"><label for="keyInput">Admin key</label><input id="keyInput" type="password" autocomplete="off" spellcheck="false"></div>
+    <button class="btn" id="gateBtn" style="width:100%;">Open</button>
+  </form>
+</section>
+
+<div class="shell" id="shell" hidden>
+  <aside>
+    <div class="brand">ALTB<small>Admin</small></div>
+    <button class="nav" data-route="overview">Overview</button>
+    <button class="nav" data-route="licenses">Licenses</button>
+    <button class="nav" data-route="users">Users</button>
+    <button class="nav" data-route="tunnels">ALTB addresses</button>
+    <button class="nav" data-route="abuse">Abuse reports</button>
+    <div class="spacer"></div>
+    <button class="nav" id="signOut">Sign out</button>
+  </aside>
+  <main id="view"></main>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  const BASE = location.pathname.replace(/\/+$/, "");                  // masalan /api/admin
+  const SS = "altb_admin_key";
+  let KEY = "";
+  const $ = (s) => document.querySelector(s);
+
+  // ---- xavfsiz DOM yasash: HECH QACHON innerHTML emas (email/izoh foydalanuvchidan keladi)
+  function h(tag, attrs, ...kids) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (k === "class") e.className = v;
+      else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+      else if (v !== false && v != null) e.setAttribute(k, v === true ? "" : v);
+    }
+    for (const kid of kids.flat()) e.append(kid instanceof Node ? kid : document.createTextNode(kid == null ? "" : String(kid)));
+    return e;
+  }
+  function svg(tag, attrs, text) {
+    const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v);
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  const fmtDate = (iso) => iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "-";
+
+  // ---- nusxalash (ruxsat berilmasa ham qotib qolmaydi)
+  function legacyCopy(t) { const a = h("textarea", { readonly: true, style: "position:fixed;opacity:0" }); a.value = t; document.body.append(a); a.select(); let ok = false; try { ok = document.execCommand("copy"); } catch (e) {} a.remove(); return ok; }
+  function copy(t) { try { if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t).then(() => true, () => legacyCopy(t)); } catch (e) {} return Promise.resolve(legacyCopy(t)); }
+
+  // ---- API
+  class ApiError extends Error { constructor(m, status) { super(m); this.status = status; } }
+  async function api(path, opts) {
+    opts = opts || {};
+    let res;
+    try {
+      res = await fetch(BASE + path + (opts.params ? "?" + new URLSearchParams(opts.params) : ""), {
+        method: opts.method || "GET",
+        headers: Object.assign({ "X-Admin-Key": KEY }, opts.body ? { "Content-Type": "application/json" } : {}),
+        body: opts.body ? JSON.stringify(opts.body) : undefined,
+      });
+    } catch (e) { throw new ApiError("Couldn't reach the server. Check your connection and try again.", 0); }
+    let data = null; try { data = await res.json(); } catch (e) {}
+    if (res.status === 403) { signOut("The admin key was rejected."); throw new ApiError("Forbidden", 403); }
+    if (!res.ok) throw new ApiError((data && data.error) || "Server error (" + res.status + ").", res.status);
+    return data;
+  }
+
+  // ---- toast + modal
+  let toastT;
+  function toast(msg, bad) {
+    document.querySelectorAll(".toast").forEach((t) => t.remove());
+    const t = h("div", { class: "toast" + (bad ? " bad" : ""), role: "status" }, msg); document.body.append(t);
+    clearTimeout(toastT); toastT = setTimeout(() => t.remove(), 3500);
+  }
+  function closeModal() { document.querySelectorAll(".overlay").forEach((o) => o.remove()); }
+  function openModal(title, ...content) {
+    closeModal();
+    const m = h("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": title }, h("h3", null, title), ...content);
+    const o = h("div", { class: "overlay", onclick: (e) => { if (e.target === o) closeModal(); } }, m); document.body.append(o);
+    const f = m.querySelector("input, select, button"); if (f) f.focus();
+    return m;
+  }
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal(); });
+
+  // ---- gate
+  function showGate(msg, isErr) {
+    $("#shell").hidden = true; $("#gate").hidden = false;
+    const err = $("#gateErr"); err.hidden = !msg; err.textContent = msg || "";
+    $("#gateBtn").disabled = false; $("#keyInput").value = ""; $("#keyInput").focus();
+  }
+  function signOut(msg) { sessionStorage.removeItem(SS); KEY = ""; closeModal(); showGate(msg); }
+  async function enter(key) {
+    KEY = key;
+    try { await api("/overview/"); }
+    catch (e) {
+      if (e.status === 403) return;                                  // api() allaqachon gate'ni ko'rsatdi
+      KEY = ""; showGate(e.status === 500 ? "The server has no ADMIN_API_KEY set. Add it to the server environment first." : e.message); return;
+    }
+    sessionStorage.setItem(SS, key);
+    $("#gate").hidden = true; $("#shell").hidden = false; render();
+  }
+  $("#gateForm").addEventListener("submit", (e) => {
+    e.preventDefault(); const k = $("#keyInput").value.trim(); if (!k) return;
+    $("#gateBtn").disabled = true; enter(k);
+  });
+  $("#signOut").addEventListener("click", () => signOut(""));
+  document.querySelectorAll("[data-route]").forEach((b) => b.addEventListener("click", () => { location.hash = b.dataset.route; }));
+  window.addEventListener("hashchange", () => { if (KEY) render(); });
+
+  // ---- shared pieces
+  const chip = (cls, text) => h("span", { class: "chip " + cls }, text);
+  const loading = () => h("div", { class: "empty" }, "Loading…");
+  function head(title, sub, ...actions) { return h("div", { class: "head" }, h("div", null, h("h2", null, title), h("div", { class: "sub" }, sub)), h("div", { class: "row" }, ...actions)); }
+  function stateChip(l) { return chip(l.state, l.state); }
+  function expiryText(l) { return l.state === "active" ? fmtDate(l.expires_at) + " (" + l.days_left + "d left)" : fmtDate(l.expires_at); }
+
+  async function doExtend(key, days) {
+    try { await api("/licenses/extend/", { method: "POST", body: { key, days } }); toast("Extended by " + days + " days"); render(); }
+    catch (e) { toast(e.message, true); }
+  }
+  async function doActive(key, restore) {
+    if (!restore && !confirm("Revoke this license? The user loses Pro the next time the app syncs.")) return;
+    try { await api("/licenses/" + (restore ? "restore" : "revoke") + "/", { method: "POST", body: { key } }); toast(restore ? "License restored" : "License revoked"); render(); }
+    catch (e) { toast(e.message, true); }
+  }
+
+  function openExtend(l) {
+    const days = h("input", { id: "extDays", type: "number", min: "1", max: "366", value: "30" });
+    const err = h("div", { class: "err", hidden: true });
+    const go = h("button", { class: "btn", onclick: async () => {
+      go.disabled = true; err.hidden = true;
+      try { await api("/licenses/extend/", { method: "POST", body: { key: l.key, days: Number(days.value) } }); closeModal(); toast("Extended by " + days.value + " days"); render(); }
+      catch (e) { err.textContent = e.message; err.hidden = false; go.disabled = false; }
+    } }, "Extend");
+    openModal("Extend license", h("p", { class: "sub", style: "margin:-6px 0 14px" }, l.email + " · " + expiryText(l)),
+      err, h("div", { class: "field" }, h("label", { for: "extDays" }, "Days to add (from the current expiry, or from today if it already expired)"), days),
+      h("div", { class: "row" }, go, h("button", { class: "btn ghost", onclick: closeModal }, "Cancel")));
+  }
+
+  function openGrant(prefill) {
+    const email = h("input", { id: "gEmail", type: "email", value: prefill || "", autocomplete: "off", placeholder: "user@example.com" });
+    const plan = h("select", { id: "gPlan" }, h("option", { value: "pro" }, "Pro"), h("option", { value: "team" }, "Team"));
+    const days = h("input", { id: "gDays", type: "number", min: "1", max: "366", value: "30" });
+    const note = h("input", { id: "gNote", type: "text", maxlength: "255", placeholder: "e.g. Humo ***1234, 5 USD" });
+    const notify = h("input", { id: "gNotify", type: "checkbox", checked: true });
+    const err = h("div", { class: "err", hidden: true });
+    const body = h("div", null, err,
+      h("div", { class: "field" }, h("label", { for: "gEmail" }, "Email (the one they sign in to ALTB with)"), email),
+      h("div", { class: "row", style: "gap:12px" },
+        h("div", { class: "field", style: "flex:1" }, h("label", { for: "gPlan" }, "Plan"), plan),
+        h("div", { class: "field", style: "flex:1" }, h("label", { for: "gDays" }, "Days"), days)),
+      h("div", { class: "field" }, h("label", { for: "gNote" }, "Payment note (only you see this)"), note),
+      h("label", { class: "check", for: "gNotify" }, notify, "Email them that the plan is active"),
+      h("button", { class: "btn ghost sm", id: "gTrial", type: "button", style: "margin-bottom:16px", onclick: () => { plan.value = "pro"; days.value = "30"; note.value = "Free trial — no payment received"; } }, "Fill in: free 1-month trial"));
+    const go = h("button", { class: "btn", onclick: async () => {
+      go.disabled = true; err.hidden = true;
+      try {
+        const r = await api("/licenses/grant/", { method: "POST", body: { email: email.value.trim(), plan: plan.value, days: Number(days.value), payment_note: note.value.trim(), notify: notify.checked } });
+        showGranted(r); render();
+      } catch (e) { err.textContent = e.message; err.hidden = false; go.disabled = false; }
+    } }, "Grant");
+    const m = openModal("Grant a license", body, h("div", { class: "row" }, go, h("button", { class: "btn ghost", onclick: closeModal }, "Cancel")));
+    return m;
+  }
+  function showGranted(r) {
+    const l = r.license;
+    const mail = r.email_sent ? "An email was sent." : (r.email_error ? "The email could not be sent: " + r.email_error : "No email was sent.");
+    const cp = h("button", { class: "btn ghost sm", onclick: async () => { await copy(l.key); cp.textContent = "Copied"; setTimeout(() => { cp.textContent = "Copy"; }, 1400); } }, "Copy");
+    openModal("License granted",
+      h("p", { id: "grantedText" }, l.plan.toUpperCase() + " for " + l.email + " until " + fmtDate(l.expires_at) + " (" + l.days_left + " days)."),
+      h("div", { class: "keybox" }, h("span", { class: "mono", id: "grantedKey" }, l.key), cp),
+      h("p", { class: "sub", style: "margin-bottom:16px" }, "They get it automatically when they sign in with this email. " + mail),
+      h("button", { class: "btn", onclick: closeModal }, "Done"));
+  }
+
+  // ---- views
+  async function viewOverview(root) {
+    root.replaceChildren(head("Overview", "Everything here is live from your backend."), loading());
+    const d = await api("/overview/");
+    const stat = (l, n) => h("div", { class: "card stat", style: "margin:0" }, h("div", { class: "l" }, l), h("div", { class: "n", "data-stat": l }, n));
+    const src = d.licenses_by_source;
+    const bars = d.signups_14d, W = 640, H = 150, pad = 22, max = Math.max(1, ...bars.map((b) => b.count)), bw = (W - pad * 2) / bars.length;
+    const chart = svg("svg", { viewBox: "0 0 " + W + " " + H, class: "chart", role: "img", "aria-label": "New users per day, last 14 days" });
+    bars.forEach((b, i) => {
+      const bh = Math.round((H - pad * 2) * b.count / max), x = pad + i * bw + 4, y = H - pad - bh;
+      chart.append(svg("rect", { x, y, width: bw - 8, height: Math.max(bh, b.count ? 2 : 1), rx: 3, class: b.count ? "bar" : "bar zero" }));
+      if (b.count) chart.append(svg("text", { x: x + (bw - 8) / 2, y: y - 5, "text-anchor": "middle" }, String(b.count)));
+      chart.append(svg("text", { x: x + (bw - 8) / 2, y: H - 6, "text-anchor": "middle" }, b.date.slice(8)));
+    });
+
+    const expiring = d.expiring_7d.length
+      ? h("div", { class: "tablewrap" }, h("table", null,
+          h("thead", null, h("tr", null, ["Email", "Plan", "Expires", ""].map((c) => h("th", null, c)))),
+          h("tbody", null, d.expiring_7d.map((l) => h("tr", null, h("td", null, l.email), h("td", null, chip(l.plan, l.plan)), h("td", { class: "nowrap" }, expiryText(l)),
+            h("td", { class: "actions" }, h("button", { class: "btn sm", onclick: () => doExtend(l.key, 30) }, "+30 days")))))))
+      : h("div", { class: "card empty", style: "padding:22px" }, "Nothing expires in the next 7 days.");
+
+    const rDays = h("select", { id: "remDays", style: "width:auto" }, [1, 2, 3, 5, 7].map((n) => h("option", { value: n, selected: n === 3 }, n + (n === 1 ? " day" : " days") + " before expiry")));
+    const rOut = h("p", { class: "sub", id: "remOut", style: "margin-top:12px" }, "Emails everyone whose plan expires exactly that many days from now. Run it once a day.");
+    async function runReminders(dry) {
+      try {
+        const peek = await api("/reminders/", { method: "POST", body: { days: Number(rDays.value), dry_run: true } });
+        if (dry) { rOut.textContent = peek.matching ? peek.matching + " would be emailed: " + peek.recipients.join(", ") : "Nobody expires then, nothing to send."; return; }
+        if (!peek.matching) { rOut.textContent = "Nobody expires then, nothing to send."; return; }
+        if (!confirm("Email " + peek.matching + " people?")) return;
+        const r = await api("/reminders/", { method: "POST", body: { days: Number(rDays.value) } });
+        rOut.textContent = "Sent " + r.sent + (r.failed.length ? ", failed " + r.failed.length + ": " + r.failed.map((f) => f.email + " (" + f.error + ")").join("; ") : ".");
+      } catch (e) { rOut.textContent = e.message; }
+    }
+
+    root.replaceChildren(
+      head("Overview", "Everything here is live from your backend.", h("button", { class: "btn", onclick: () => openGrant("") }, "Grant license")),
+      h("div", { class: "stats" }, stat("Total users", d.users_total), stat("New in 7 days", d.users_last_7d), stat("Active Pro", d.licenses_active.pro || 0), stat("Active Team", d.licenses_active.team || 0)),
+      h("div", { class: "card" }, h("h3", null, "New users, last 14 days"), chart),
+      h("div", { class: "card" }, h("h3", null, "Active licenses by source"),
+        h("div", { class: "chips" }, chip("", "Paid or other: " + src.paid_or_other), chip("", "Free trial: " + src.free_trial), chip("", "Referral reward: " + src.referral_reward), chip("", "Invites used: " + d.referrals_total))),
+      h("h3", { style: "margin:20px 0 10px;font-size:15px" }, "Expiring in the next 7 days"), expiring,
+      h("div", { class: "card", style: "margin-top:14px" }, h("h3", null, "Renewal reminders"),
+        h("div", { class: "row" }, rDays, h("button", { class: "btn ghost", id: "remPreview", onclick: () => runReminders(true) }, "Preview"), h("button", { class: "btn", id: "remSend", onclick: () => runReminders(false) }, "Send now")), rOut));
+  }
+
+  async function viewLicenses(root) {
+    const q = h("input", { id: "licQ", type: "search", placeholder: "Search email or key", "aria-label": "Search licenses" });
+    const st = h("select", { id: "licStatus", "aria-label": "Filter by state" }, ["all", "active", "expired", "revoked"].map((s) => h("option", { value: s }, s === "all" ? "All states" : s[0].toUpperCase() + s.slice(1))));
+    const box = h("div", null, loading());
+    root.replaceChildren(head("Licenses", "Grant, extend or revoke. Users get changes automatically when they sign in.", h("button", { class: "btn", onclick: () => openGrant("") }, "Grant license")), h("div", { class: "toolbar" }, q, st), box);
+    let t;
+    async function load() {
+      const d = await api("/licenses/", { params: { q: q.value.trim(), status: st.value } });
+      const c = d.counts;
+      const rows = d.licenses.map((l) => h("tr", null,
+        h("td", null, l.email), h("td", { class: "nowrap" }, chip(l.plan, l.plan), " ", stateChip(l)), h("td", { class: "nowrap" }, expiryText(l)),
+        h("td", { class: "note", title: l.payment_note }, l.payment_note || "-"), h("td", null, l.device_bound ? "Bound" : "-"),
+        h("td", { class: "actions" },
+          l.state !== "revoked" ? h("button", { class: "btn ghost sm", onclick: () => openExtend(l) }, "Extend") : null,
+          l.state === "revoked" ? h("button", { class: "btn ghost sm", onclick: () => doActive(l.key, true) }, "Restore") : h("button", { class: "btn danger sm", onclick: () => doActive(l.key, false) }, "Revoke"),
+          h("button", { class: "btn ghost sm", onclick: async (e) => { await copy(l.key); e.target.textContent = "Copied"; setTimeout(() => { e.target.textContent = "Copy"; }, 1400); } }, "Copy"))));
+      box.replaceChildren(
+        h("p", { class: "sub", style: "margin:0 0 10px", id: "licCounts" }, c.active + " active · " + c.expired + " expired · " + c.revoked + " revoked" + (d.truncated ? " · showing the first 200" : "")),
+        rows.length ? h("div", { class: "tablewrap" }, h("table", null,
+          h("thead", null, h("tr", null, ["Email", "Plan / state", "Expires", "Payment note", "Device", ""].map((x) => h("th", null, x)))), h("tbody", null, rows)))
+        : h("div", { class: "card empty" }, "No licenses match. Use “Grant license” to create one."));
+    }
+    const reload = () => load().catch((e) => box.replaceChildren(h("div", { class: "card empty" }, e.message)));
+    q.addEventListener("input", () => { clearTimeout(t); t = setTimeout(reload, 250); }); st.addEventListener("change", reload);
+    await load();
+  }
+
+  async function viewUsers(root) {
+    const q = h("input", { id: "userQ", type: "search", placeholder: "Search email", "aria-label": "Search users" });
+    const box = h("div", null, loading());
+    root.replaceChildren(head("Users", "People who signed in at least once."), h("div", { class: "toolbar" }, q), box);
+    let t;
+    async function load() {
+      const d = await api("/users/", { params: { q: q.value.trim() } });
+      box.replaceChildren(
+        h("p", { class: "sub", style: "margin:0 0 10px", id: "userCount" }, d.total_matching + " user" + (d.total_matching === 1 ? "" : "s") + (d.truncated ? " · showing the first 100" : "")),
+        d.users.length ? h("div", { class: "tablewrap" }, h("table", null,
+          h("thead", null, h("tr", null, ["Email", "Joined", "Plan", "Plan expires", ""].map((x) => h("th", null, x)))),
+          h("tbody", null, d.users.map((u) => h("tr", null, h("td", null, u.email), h("td", null, fmtDate(u.joined)), h("td", null, chip(u.plan, u.plan)), h("td", null, u.expires_at ? fmtDate(u.expires_at) : "-"),
+            h("td", { class: "actions" }, h("button", { class: "btn ghost sm", onclick: () => openGrant(u.email) }, "Grant plan")))))))
+        : h("div", { class: "card empty" }, "No users match."));
+    }
+    const reload = () => load().catch((e) => box.replaceChildren(h("div", { class: "card empty" }, e.message)));
+    q.addEventListener("input", () => { clearTimeout(t); t = setTimeout(reload, 250); });
+    await load();
+  }
+
+  async function tunnelAction(body, done) {
+    try { await api("/tunnels/action/", { method: "POST", body }); toast(done); render(); }
+    catch (e) { toast(e.message, true); }
+  }
+
+  async function viewTunnels(root) {
+    const q = h("input", { id: "tunQ", type: "search", placeholder: "Search name or email", "aria-label": "Search ALTB addresses" });
+    const box = h("div", null, loading());
+    root.replaceChildren(head("ALTB addresses", "Who holds which yourname.altb.dev address, the 7-day free period, and abuse controls."), h("div", { class: "toolbar" }, q), box);
+    let t;
+    async function load() {
+      const d = await api("/tunnels/", { params: { q: q.value.trim() } });
+      const c = d.counts;
+      const stat = (l, n) => h("div", { class: "card stat", style: "margin:0" }, h("div", { class: "l" }, l), h("div", { class: "n" }, n));
+      const rows = d.tunnels.map((s) => {
+        const status = s.is_suspended ? chip("revoked", "suspended") : s.owner_banned ? chip("revoked", "owner banned") : s.is_online ? chip("active", "online") : chip("", "offline");
+        const planCell = s.plan !== "free" ? chip(s.plan, s.plan)
+          : s.trial_expired ? chip("expired", "trial ended") : chip("", "trial until " + fmtDate(s.trial_ends_at));
+        return h("tr", null,
+          h("td", null, h("a", { href: s.url, target: "_blank", rel: "noopener noreferrer", class: "mono", style: "color:var(--ink)" }, s.kind === "altb" ? s.name : s.name + " (own)")),
+          h("td", null, s.owner_email), h("td", { class: "nowrap" }, status), h("td", { class: "nowrap" }, planCell),
+          h("td", { class: "nowrap" }, fmtDate(s.last_seen_at)), h("td", null, String(s.requests_total)),
+          h("td", { class: "nowrap" }, s.open_reports ? chip("revoked", s.open_reports + " open") : "-"),
+          h("td", { class: "actions" },
+            s.is_suspended
+              ? h("button", { class: "btn ghost sm", onclick: () => tunnelAction({ action: "unsuspend", name: s.name }, "Address restored") }, "Restore")
+              : h("button", { class: "btn danger sm", onclick: () => { const r = prompt("Suspend " + s.name + "? Reason (shown in the log):", "Abuse"); if (r !== null) tunnelAction({ action: "suspend", name: s.name, reason: r }, "Address suspended"); } }, "Suspend"),
+            s.owner_banned
+              ? h("button", { class: "btn ghost sm", onclick: () => tunnelAction({ action: "unban", email: s.owner_email }, "Owner unbanned") }, "Unban")
+              : h("button", { class: "btn danger sm", onclick: () => { const r = prompt("Ban " + s.owner_email + " from ALTB addresses? Reason:", ""); if (r !== null) tunnelAction({ action: "ban", email: s.owner_email, reason: r }, "Owner banned"); } }, "Ban owner"),
+            s.plan === "free" ? h("button", { class: "btn ghost sm", onclick: () => tunnelAction({ action: "reset_trial", email: s.owner_email }, "Free 7 days restarted") }, "Restart trial") : null,
+            h("button", { class: "btn ghost sm", onclick: () => { if (confirm("Release " + s.name + "? Anyone can claim it afterwards.")) tunnelAction({ action: "release", name: s.name }, "Name released"); } }, "Release")));
+      });
+      box.replaceChildren(
+        h("div", { class: "stats" }, stat("Addresses", c.total), stat("Online now", c.online), stat("Suspended", c.suspended), stat("Open reports", c.open_reports)),
+        rows.length ? h("div", { class: "tablewrap" }, h("table", null,
+          h("thead", null, h("tr", null, ["Address", "Owner", "Status", "Plan", "Last seen", "Requests", "Reports", ""].map((x) => h("th", null, x)))), h("tbody", null, rows)))
+        : h("div", { class: "card empty" }, "No ALTB addresses yet. They appear here when signed-in users open their first tunnel."));
+    }
+    const reload = () => load().catch((e) => box.replaceChildren(h("div", { class: "card empty" }, e.message)));
+    q.addEventListener("input", () => { clearTimeout(t); t = setTimeout(reload, 250); });
+    await load();
+  }
+
+  async function viewAbuse(root) {
+    const st = h("select", { id: "abuseStatus", "aria-label": "Filter reports" }, ["open", "resolved", "dismissed", "all"].map((s) => h("option", { value: s }, s[0].toUpperCase() + s.slice(1))));
+    const box = h("div", null, loading());
+    root.replaceChildren(head("Abuse reports", "Sent from the public report page. 3 reports from different networks in 24h suspend an address automatically."), h("div", { class: "toolbar" }, st), box);
+    async function setStatus(id, status) {
+      try { await api("/abuse/resolve/", { method: "POST", body: { id, status } }); toast("Report " + status); load(); } catch (e) { toast(e.message, true); }
+    }
+    async function load() {
+      const d = await api("/abuse/", { params: { status: st.value } });
+      const rows = d.reports.map((r) => h("tr", null,
+        h("td", { class: "nowrap" }, fmtDate(r.created_at)),
+        h("td", null, h("div", { class: "mono" }, r.subdomain), h("div", { class: "sub", style: "margin:2px 0 0;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap", title: r.url }, r.url)),
+        h("td", null, chip("expired", r.reason)), h("td", { class: "note", title: r.details, style: "max-width:260px" }, r.details || "-"),
+        h("td", null, r.owner_email || "-", r.is_suspended ? h("div", null, chip("revoked", "suspended")) : null),
+        h("td", { class: "actions" },
+          r.subdomain && !r.is_suspended && r.owner_email ? h("button", { class: "btn danger sm", onclick: () => tunnelAction({ action: "suspend", name: r.subdomain, reason: "Abuse report: " + r.reason }, "Address suspended") }, "Suspend") : null,
+          r.status === "open" ? h("button", { class: "btn ghost sm", onclick: () => setStatus(r.id, "resolved") }, "Resolve") : null,
+          r.status === "open" ? h("button", { class: "btn ghost sm", onclick: () => setStatus(r.id, "dismissed") }, "Dismiss") : h("button", { class: "btn ghost sm", onclick: () => setStatus(r.id, "open") }, "Reopen"))));
+      box.replaceChildren(rows.length ? h("div", { class: "tablewrap" }, h("table", null,
+        h("thead", null, h("tr", null, ["Date", "Address", "Reason", "Details", "Owner", ""].map((x) => h("th", null, x)))), h("tbody", null, rows)))
+        : h("div", { class: "card empty" }, "No reports here."));
+    }
+    st.addEventListener("change", () => load().catch((e) => box.replaceChildren(h("div", { class: "card empty" }, e.message))));
+    await load();
+  }
+
+  const VIEWS = { overview: viewOverview, licenses: viewLicenses, users: viewUsers, tunnels: viewTunnels, abuse: viewAbuse };
+  async function render() {
+    const name = VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : "overview";
+    document.querySelectorAll(".nav[data-route]").forEach((b) => { if (b.dataset.route === name) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+    const root = $("#view");
+    try { await VIEWS[name](root); }
+    catch (e) { if (e.status !== 403) root.replaceChildren(h("div", { class: "card empty" }, e.message)); }
+  }
+
+  // ---- start
+  if (location.protocol === "file:") {
+    showGate("Open this page from your backend, for example http://localhost:8000/api/admin/. Opened as a file it cannot reach the API.");
+    $("#gateBtn").disabled = true;
+  } else {
+    const saved = sessionStorage.getItem(SS);
+    if (saved) enter(saved); else showGate("");
+  }
+})();
+</script>
+</body>
+</html>

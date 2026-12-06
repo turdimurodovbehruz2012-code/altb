@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ALTB — Sign in</title>
+<style>
+  :root {
+    --bg: #060606;
+    --bg-card: #111111;
+    --border: rgba(255,255,255,0.08);
+    --text: #f5f5f5;
+    --text-dim: #8c8c8c;
+    --text-faint: #5a5a5a;
+    --accent: #22c55e;
+    --danger: #ef4444;
+    --danger-dim: rgba(239,68,68,0.14);
+    --white: #ffffff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, "Segoe UI", "Inter", Roboto, sans-serif;
+    height: 100vh; display: flex; align-items: center; justify-content: center;
+  }
+
+  .box {
+    width: 360px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 32px 28px 26px;
+  }
+  .logo { font-size: 20px; font-weight: 800; letter-spacing: -0.03em; text-align: center; margin-bottom: 2px; }
+  .sub { font-size: 12.5px; color: var(--text-faint); text-align: center; margin-bottom: 26px; }
+
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 12.5px; font-weight: 600; color: var(--text-dim); margin-bottom: 6px; }
+  .field input {
+    width: 100%; background: rgba(255,255,255,0.04); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 12px; font-size: 13.5px; color: var(--text); font-family: inherit;
+  }
+  .field input:focus { outline: none; border-color: rgba(34,197,94,0.5); }
+  .field .hint { font-size: 11.5px; color: var(--text-faint); margin-top: 6px; line-height: 1.5; }
+  .field .hint span { color: var(--text-dim); font-weight: 600; }
+
+  .otp-row input { text-align: center; font-size: 18px; font-weight: 700; letter-spacing: 0.3em; padding: 10px 0; }
+
+  .btn {
+    width: 100%; padding: 11px; border-radius: 9px; border: none;
+    background: var(--white); color: #0a0a0a; font-size: 13.5px; font-weight: 700;
+    cursor: pointer; font-family: inherit; margin-top: 6px;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .btn:hover { background: #e7e7e7; }
+  .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+  .btn-text {
+    display: block; text-align: center; margin-top: 16px; font-size: 12px;
+    color: var(--text-faint); background: none; border: none; cursor: pointer; font-family: inherit;
+    width: 100%;
+  }
+  .btn-text:hover { color: var(--text-dim); }
+
+  .error {
+    display: none; background: var(--danger-dim); color: #fca5a5; border: 1px solid rgba(239,68,68,0.3);
+    border-radius: 8px; padding: 9px 12px; font-size: 12px; margin-bottom: 14px;
+  }
+  .error.show { display: block; }
+
+  .step { display: none; }
+  .step.active { display: block; }
+
+  .spinner {
+    width: 13px; height: 13px; border-radius: 50%;
+    border: 2px solid rgba(0,0,0,0.2); border-top-color: #0a0a0a;
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<div class="box">
+  <div class="logo">ALTB</div>
+  <div class="sub">Sign in to create a tunnel</div>
+
+  <div class="error" id="error"></div>
+
+  <!-- Step 1: email -->
+  <div class="step active" id="stepEmail">
+    <div class="field">
+      <label>Email</label>
+      <input type="email" id="emailInput" placeholder="you@gmail.com" autocomplete="email">
+    </div>
+    <button class="btn" id="sendBtn"><span id="sendBtnText">Send verification code</span></button>
+  </div>
+
+  <!-- Step 2: code -->
+  <div class="step" id="stepCode">
+    <div class="field">
+      <label>Verification code</label>
+      <div class="otp-row"><input type="text" id="codeInput" maxlength="6" inputmode="numeric" placeholder="000000"></div>
+      <div class="hint">Code sent to <span id="targetEmail"></span>. Check your inbox (and spam folder).</div>
+    </div>
+    <button class="btn" id="verifyBtn"><span id="verifyBtnText">Verify &amp; continue</span></button>
+    <button class="btn-text" id="resendBtn">Resend code</button>
+    <button class="btn-text" id="backBtn">← Use a different email</button>
+  </div>
+</div>
+
+<script>
+/**
+ * jprq — real email verification login
+ * ----------------------------------------------------------
+ * Bu fayl haqiqiy Django endpointlariga so'rov yuboradi:
+ *   POST /api/auth/send-code/   { email }
+ *   POST /api/auth/verify-code/ { email, code }
+ *
+ * O'zgartirishing kerak bo'lgan yagona narsa — API_BASE, agar
+ * backend boshqa domenda/portda ishlasa (masalan development'da
+ * localhost:8000).
+ */
+const API_BASE = "/api/auth"; // masalan "http://localhost:8000/api/auth" dev uchun
+const TUNNEL_APP_URL = "desktop-app-ui.html"; // tunnel yaratish ekrani
+
+let currentEmail = "";
+
+const errorBox = document.getElementById("error");
+function showError(msg) {
+  errorBox.textContent = msg;
+  errorBox.classList.add("show");
+}
+function clearError() {
+  errorBox.classList.remove("show");
+}
+
+function setLoading(btn, textEl, loading, label) {
+  btn.disabled = loading;
+  textEl.innerHTML = loading ? `<span class="spinner"></span> Sending…` : label;
+}
+
+async function sendCode(email) {
+  clearError();
+  const btn = document.getElementById("sendBtn");
+  const btnText = document.getElementById("sendBtnText");
+  setLoading(btn, btnText, true, "Send verification code");
+
+  try {
+    const res = await fetch(`${API_BASE}/send-code/`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      showError(data.error || "Something went wrong. Try again.");
+      return false;
+    }
+
+    currentEmail = email;
+    document.getElementById("targetEmail").textContent = email;
+    return true;
+  } catch (err) {
+    showError("Couldn't reach the server. Check your connection and try again.");
+    return false;
+  } finally {
+    setLoading(btn, btnText, false, "Send verification code");
+  }
+}
+
+document.getElementById("sendBtn").addEventListener("click", async () => {
+  const email = document.getElementById("emailInput").value.trim();
+  clearError();
+
+  if (!email || !email.includes("@")) {
+    showError("Enter a valid email address.");
+    return;
+  }
+
+  const ok = await sendCode(email);
+  if (ok) {
+    document.getElementById("stepEmail").classList.remove("active");
+    document.getElementById("stepCode").classList.add("active");
+    document.getElementById("codeInput").focus();
+  }
+});
+
+document.getElementById("verifyBtn").addEventListener("click", async () => {
+  const code = document.getElementById("codeInput").value.trim();
+  clearError();
+
+  if (code.length !== 6) {
+    showError("Enter the 6-digit code from your email.");
+    return;
+  }
+
+  const btn = document.getElementById("verifyBtn");
+  const btnText = document.getElementById("verifyBtnText");
+  btn.disabled = true;
+  btnText.innerHTML = `<span class="spinner"></span> Verifying…`;
+
+  // URL'dan taklif kodini o'qiymiz: auth-gate.html?ref=ABC123
+  const urlParams = new URLSearchParams(window.location.search);
+  const referralCode = urlParams.get("ref") || "";
+
+  try {
+    const res = await fetch(`${API_BASE}/verify-code/`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: currentEmail, code, referral_code: referralCode }),
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      showError(data.error || "Incorrect code.");
+      btn.disabled = false;
+      btnText.textContent = "Verify & continue";
+      return;
+    }
+
+    // Tasdiqlandi — o'tishdan oldin, o'zining taklif havolasini ko'rsatamiz
+    showReferralScreen(data.referral_code, data.redirect || TUNNEL_APP_URL);
+  } catch (err) {
+    showError("Couldn't reach the server. Check your connection and try again.");
+    btn.disabled = false;
+    btnText.textContent = "Verify & continue";
+  }
+});
+
+function showReferralScreen(referralCode, nextUrl) {
+  const referralLink = `${window.location.origin}${window.location.pathname}?ref=${referralCode}`;
+
+  document.querySelector(".box").innerHTML = `
+    <div class="logo">✓</div>
+    <div class="sub" style="margin-bottom:22px;">You're verified!</div>
+
+    <div class="field">
+      <label>Your invite link — share it, get free Pro</label>
+      <div style="display:flex; gap:8px;">
+        <input type="text" id="referralLinkInput" readonly value="${referralLink}" style="flex:1; font-size:12px;">
+        <button class="btn" id="copyReferralBtn" style="width:auto; margin:0; padding:0 16px; white-space:nowrap;">Copy</button>
+      </div>
+      <div class="hint">Invite 3 friends who sign up — you get 1 month of Pro, free.</div>
+    </div>
+
+    <button class="btn" id="continueBtn">Continue to app →</button>
+  `;
+
+  document.getElementById("copyReferralBtn").addEventListener("click", () => {
+    const input = document.getElementById("referralLinkInput");
+    input.select();
+    navigator.clipboard.writeText(input.value);
+    const btn = document.getElementById("copyReferralBtn");
+    const original = btn.textContent;
+    btn.textContent = "Copied!";
+    setTimeout(() => { btn.textContent = original; }, 1500);
+  });
+
+  document.getElementById("continueBtn").addEventListener("click", () => {
+    window.location.href = nextUrl;
+  });
+}
+
+document.getElementById("resendBtn").addEventListener("click", () => {
+  sendCode(currentEmail);
+});
+
+document.getElementById("backBtn").addEventListener("click", () => {
+  document.getElementById("stepCode").classList.remove("active");
+  document.getElementById("stepEmail").classList.add("active");
+  clearError();
+});
+
+document.getElementById("emailInput").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") document.getElementById("sendBtn").click();
+});
+document.getElementById("codeInput").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") document.getElementById("verifyBtn").click();
+});
+</script>
+
+</body>
+</html>

@@ -1,0 +1,227 @@
+"""
+ALTB backend sozlamalari.
+
+Lokal ishga tushirish:
+    python manage.py migrate
+    python manage.py runserver
+
+Production (Render): faylning eng oxiridagi ALTB-PRODUCTION-BLOCK ishlaydi va
+qiymatlarni muhit o'zgaruvchilaridan oladi. Hech narsa qo'lda o'zgartirish shart emas.
+"""
+import os
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+# .env faylini (agar bo'lsa) o'qiymiz — lokal qulaylik uchun
+try:
+    from dotenv import load_dotenv
+
+    load_dotenv(BASE_DIR / ".env")
+except Exception:
+    pass
+
+
+# ------------------------------------------------------------------ asosiy
+SECRET_KEY = os.environ.get(
+    "SECRET_KEY", "dev-only-insecure-key-change-me-in-production"
+)
+DEBUG = os.environ.get("DEBUG", "true").lower() == "true"
+
+ALLOWED_HOSTS = [h for h in os.environ.get("ALLOWED_HOSTS", "*").split(",") if h]
+if DEBUG:
+    ALLOWED_HOSTS = ["*"]
+
+
+# ------------------------------------------------------------------ ilovalar
+INSTALLED_APPS = [
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+    "corsheaders",
+    "accounts",
+]
+
+MIDDLEWARE = [
+    "corsheaders.middleware.CorsMiddleware",
+    "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+]
+
+# WhiteNoise faqat mahalliy muhitda ham statik fayllarni bersin
+try:
+    import whitenoise  # noqa: F401
+except ImportError:
+    MIDDLEWARE = [m for m in MIDDLEWARE if "whitenoise" not in m]
+
+ROOT_URLCONF = "jprqbackend.urls"
+
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.debug",
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+            ],
+        },
+    },
+]
+
+WSGI_APPLICATION = "jprqbackend.wsgi.application"
+ASGI_APPLICATION = "jprqbackend.asgi.application"
+
+
+# ------------------------------------------------------------------ baza
+DATABASES = {
+    "default": {
+        "ENGINE": "django.db.backends.sqlite3",
+        "NAME": BASE_DIR / "db.sqlite3",
+    }
+}
+
+
+# ------------------------------------------------------------------ parollar
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
+
+
+# ------------------------------------------------------------------ i18n
+LANGUAGE_CODE = "en-us"
+TIME_ZONE = "UTC"
+USE_I18N = True
+USE_TZ = True
+
+
+# ------------------------------------------------------------------ statik
+STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+
+# ------------------------------------------------------------------ ALTB
+ADMIN_API_KEY = os.environ.get("ADMIN_API_KEY")
+RELAY_API_KEY = os.environ.get("RELAY_API_KEY")
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID")
+ALTB_PUBLIC_DOMAIN = os.environ.get("ALTB_PUBLIC_DOMAIN", "altb.dev")
+
+
+# ------------------------------------------------------------------ email
+# EMAIL_HOST_USER berilmasa — kodlar konsolga chiqadi (lokal qulaylik).
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD")
+DEFAULT_FROM_EMAIL = os.environ.get(
+    "DEFAULT_FROM_EMAIL", EMAIL_HOST_USER or "ALTB <no-reply@altb.dev>"
+)
+if EMAIL_HOST_USER:
+    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+    EMAIL_HOST = os.environ.get("EMAIL_HOST", "smtp.gmail.com")
+    EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+    EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "true").lower() == "true"
+else:
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+
+# Demo rejimi: SMTP sozlanmagan bo'lsa, tasdiqlash kodini API javobida qaytarish.
+# Faqat namoyish uchun! Gmail app password qo'shilgach, ALTB_DEMO_CODE=false qilinadi.
+ALTB_DEMO_CODE = os.environ.get("ALTB_DEMO_CODE", "false").lower() == "true"
+
+
+# ------------------------------------------------------------------ CORS
+CORS_ALLOWED_ORIGINS = [
+    o
+    for o in os.environ.get(
+        "CORS_ORIGINS",
+        "https://jprq-frontend.vercel.app,"
+        "https://altb-project.vercel.app,"
+        "https://turdimurodovbehruz2012-code.github.io,"
+        "https://steady-gnome-747a0f.netlify.app,"
+        "http://localhost:8000,"
+        "http://127.0.0.1:8000",
+    ).split(",")
+    if o
+]
+CORS_ALLOW_ALL_ORIGINS = DEBUG
+
+
+# >>> ALTB-PRODUCTION-BLOCK (Render) >>>
+# Shu blokni jprqbackend/settings.py ning ENG OXIRIGA qo'shing (o'zgartirmasdan).
+# Lokal ishlaganda (RENDER o'zgaruvchisi yo'q) bu blok HECH NARSANI o'zgartirmaydi.
+import os as _os
+
+_ON_RENDER = bool(_os.environ.get("RENDER"))   # Render buni avtomatik o'rnatadi
+
+if _ON_RENDER:
+    DEBUG = False
+    SECRET_KEY = _os.environ["SECRET_KEY"]                 # yo'q bo'lsa — ochiq xato
+    ADMIN_API_KEY = _os.environ.get("ADMIN_API_KEY")
+    GOOGLE_CLIENT_ID = _os.environ.get("GOOGLE_CLIENT_ID")
+    # Relay server (altb-relay) shu kalit bilan /api/tunnel/* ga murojaat qiladi. Ikkala serverda bir xil.
+    RELAY_API_KEY = _os.environ.get("RELAY_API_KEY")
+    ALTB_PUBLIC_DOMAIN = _os.environ.get("ALTB_PUBLIC_DOMAIN", "altb.dev")
+
+    _host = _os.environ.get("RENDER_EXTERNAL_HOSTNAME")
+    ALLOWED_HOSTS = ([_host] if _host else []) + [
+        h for h in _os.environ.get("EXTRA_ALLOWED_HOSTS", "").split(",") if h
+    ]
+    CSRF_TRUSTED_ORIGINS = ["https://" + h for h in ALLOWED_HOSTS]
+
+    import dj_database_url
+    DATABASES = {
+        "default": dj_database_url.parse(
+            _os.environ["DATABASE_URL"],                   # yo'q bo'lsa — ochiq xato
+            conn_max_age=600,
+            ssl_require=_os.environ.get("DB_SSL_REQUIRE", "true").lower() == "true",
+        )
+    }
+
+    # Static fayllar (admin uchun) — WhiteNoise
+    if "whitenoise.middleware.WhiteNoiseMiddleware" not in MIDDLEWARE:
+        MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")
+    STATIC_ROOT = BASE_DIR / "staticfiles"
+    STORAGES = {
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
+    }
+
+    # CORS — veb-sahifa (Vercel) backend'ga murojaat qila olishi uchun
+    if "corsheaders" not in INSTALLED_APPS:
+        INSTALLED_APPS.append("corsheaders")
+    if "corsheaders.middleware.CorsMiddleware" not in MIDDLEWARE:
+        MIDDLEWARE.insert(0, "corsheaders.middleware.CorsMiddleware")
+    CORS_ALLOW_ALL_ORIGINS = False
+    CORS_ALLOWED_ORIGINS = [
+        o for o in _os.environ.get(
+            "CORS_ORIGINS",
+            "https://jprq-frontend.vercel.app,"
+            "https://altb-project.vercel.app,"
+            "https://turdimurodovbehruz2012-code.github.io,"
+            "https://steady-gnome-747a0f.netlify.app",
+        ).split(",") if o
+    ]
+
+    # HTTPS / cookie xavfsizligi (Render proxy orqali keladi)
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_SSL_REDIRECT = _os.environ.get("SECURE_SSL_REDIRECT", "true").lower() == "true"
+    SECURE_REDIRECT_EXEMPT = [r"^api/health/$"]
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    # HSTS ataylab o'chiq (qaytarish qiyin). Hammasi ishlagach yoqing: SECURE_HSTS_SECONDS=31536000
+    SECURE_HSTS_SECONDS = int(_os.environ.get("SECURE_HSTS_SECONDS", "0"))
+# <<< ALTB-PRODUCTION-BLOCK <<<

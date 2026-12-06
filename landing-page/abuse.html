@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Report abuse — ALTB</title>
+<meta name="description" content="Report an ALTB address used for phishing, malware, scams or other illegal content.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#141A22; --card:#1B232D; --line:#2E3B4A; --ink:#E8EDF2; --muted:#94A3B2;
+          --amber:#F5A524; --amber-ink:#1A1206; --live:#34D399; --bad:#FCA5A5; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  [hidden] { display:none !important; }
+  body { background:var(--bg); color:var(--ink); font-family:"Space Grotesk",system-ui,sans-serif; min-height:100vh; }
+  header { padding:22px 32px; }
+  .wordmark { color:var(--ink); text-decoration:none; font-weight:700; font-size:18px; letter-spacing:-.03em; }
+  main { display:flex; justify-content:center; padding:24px 20px 80px; }
+  .card { width:100%; max-width:480px; }
+  h1 { font-size:28px; letter-spacing:-.02em; margin-bottom:8px; text-wrap:balance; }
+  .lede { color:var(--muted); font-size:15px; line-height:1.55; margin-bottom:22px; }
+  label { display:block; font-size:13px; color:var(--muted); margin-bottom:6px; }
+  input, select, textarea { width:100%; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 14px;
+    margin-bottom:14px; font-family:inherit; font-size:16px; color:var(--ink); }
+  textarea { min-height:110px; resize:vertical; line-height:1.5; }
+  input:focus, select:focus, textarea:focus { outline:none; border-color:var(--amber); }
+  .mono { font-family:"JetBrains Mono",monospace; font-size:14px; }
+  .btn { display:block; width:100%; background:var(--amber); color:var(--amber-ink); border:none; border-radius:10px; padding:13px;
+    font-family:inherit; font-size:15px; font-weight:700; cursor:pointer; }
+  .btn:disabled { opacity:.6; cursor:progress; }
+  .msg { border-radius:9px; padding:12px 14px; font-size:14px; line-height:1.5; margin-bottom:14px; }
+  .msg.err { background:rgba(239,68,68,.12); color:var(--bad); border:1px solid rgba(239,68,68,.3); }
+  .msg.ok { background:rgba(52,211,153,.1); color:var(--live); border:1px solid rgba(52,211,153,.3); }
+  .small { color:var(--muted); font-size:13px; line-height:1.55; margin-top:18px; }
+  .small a { color:var(--ink); }
+</style>
+</head>
+<body>
+<header><a class="wordmark" href="index.html">ALTB</a></header>
+<main>
+  <form class="card" id="form" novalidate>
+    <h1>Report an ALTB address</h1>
+    <p class="lede">ALTB addresses (like <span class="mono">name.altb.dev</span>) point to someone&apos;s own computer. If one is used for phishing, malware, scams or other illegal content, tell us and we&apos;ll review it. Every address belongs to a signed-in account.</p>
+
+    <div class="msg err" id="err" role="alert" hidden></div>
+    <div class="msg ok" id="ok" role="status" hidden>Thanks — the report was received. We review every report, and repeated reports suspend an address automatically.</div>
+
+    <label for="url">Address you are reporting</label>
+    <input id="url" name="url" type="text" class="mono" required autocomplete="off" spellcheck="false" placeholder="https://name.altb.dev/login">
+
+    <label for="reason">What&apos;s wrong</label>
+    <select id="reason" name="reason">
+      <option value="phishing">Phishing / fake login page</option>
+      <option value="malware">Malware</option>
+      <option value="scam">Scam or fraud</option>
+      <option value="illegal">Illegal content</option>
+      <option value="copyright">Copyright</option>
+      <option value="spam">Spam</option>
+      <option value="other">Other</option>
+    </select>
+
+    <label for="details">Details (optional)</label>
+    <textarea id="details" name="details" maxlength="2000" placeholder="What did you see? Where did you find the link?"></textarea>
+
+    <label for="contact">Your email (optional, only if you want a reply)</label>
+    <input id="contact" name="contact" type="email" autocomplete="email" placeholder="you@example.com">
+
+    <button class="btn" id="send" type="submit">Send report</button>
+    <p class="small">Don&apos;t enter passwords or card numbers from the suspicious page. Read the <a href="legal/terms.html">Terms</a> for what&apos;s not allowed on ALTB.</p>
+  </form>
+</main>
+<script>
+(function () {
+  "use strict";
+  // Backend manzili bitta joydan boshqariladi (repo'dagi site-config.json).
+  const LOCAL = location.protocol === "file:" || location.hostname === "localhost" || location.hostname === "127.0.0.1";
+  const CONFIG_URL = "https://raw.githubusercontent.com/turdimurodovbehruz2012-code/altb/main/site-config.json";
+  let API_BASE = LOCAL
+    ? "http://localhost:8000/api"
+    : "https://geology-charm-samuel-poison.trycloudflare.com/api";
+  let configReady = null;
+  function loadConfig() {
+    if (configReady) return configReady;
+    configReady = (async () => {
+      if (LOCAL) return;
+      try {
+        const r = await fetch(CONFIG_URL + "?t=" + Date.now(), { cache: "no-store" });
+        if (!r.ok) return;
+        const j = await r.json();
+        if (j && typeof j.api_base === "string" && /^https:\/\//.test(j.api_base)) {
+          API_BASE = j.api_base.replace(/\/+$/, "");
+        }
+      } catch (e) { /* fallback ishlatiladi */ }
+    })();
+    return configReady;
+  }
+
+  const form = document.getElementById("form");
+  const err = document.getElementById("err");
+  const ok = document.getElementById("ok");
+  const send = document.getElementById("send");
+  const url = document.getElementById("url");
+
+  const prefill = new URLSearchParams(location.search).get("url");
+  if (prefill) url.value = prefill.slice(0, 500);
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    err.hidden = true; ok.hidden = true;
+    if (!url.value.trim()) { err.textContent = "Enter the address you want to report."; err.hidden = false; url.focus(); return; }
+    send.disabled = true; send.textContent = "Sending…";
+    try {
+      await loadConfig();
+      const res = await fetch(API_BASE + "/abuse/report/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          url: url.value.trim(),
+          reason: document.getElementById("reason").value,
+          details: document.getElementById("details").value.trim(),
+          contact_email: document.getElementById("contact").value.trim(),
+        }),
+      });
+      let data = {}; try { data = await res.json(); } catch (x) {}
+      if (!res.ok) throw new Error(data.error || "The server couldn't accept the report (" + res.status + "). Try again in a minute.");
+      form.reset(); ok.hidden = false; ok.focus();
+    } catch (x) {
+      err.textContent = x.message && x.message !== "Failed to fetch" ? x.message : "Couldn't reach the server. It may be waking up — try again in a minute.";
+      err.hidden = false;
+    } finally {
+      send.disabled = false; send.textContent = "Send report";
+    }
+  });
+})();
+</script>
+</body>
+</html>

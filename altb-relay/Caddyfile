@@ -1,0 +1,16 @@
+# Caddy — istalgan custom domen (foydalanuvchi CNAME qo'shgan) uchun
+# avtomatik, bepul HTTPS sertifikat beradi (Let's Encrypt orqali).
+# Cloudflare hisobi yoki qo'lda sertifikat sozlash SHART EMAS.
+
+{
+    on_demand_tls {
+        ask http://localhost:4000/_domain-check
+    }
+}
+
+:443 {
+    tls {
+        on_demand
+    }
+    reverse_proxy localhost:4000
+}

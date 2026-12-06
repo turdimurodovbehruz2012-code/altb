@@ -1,0 +1,2407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<title>ALTB</title>
+<style>
+  :root {
+    --bg: #141A22;
+    --bg-elevated: #222C38;
+    --bg-card: #1B232D;
+    --bg-hover: rgba(255,255,255,0.05);
+    --border: #2E3B4A;
+    --text: #E8EDF2;
+    --text-dim: #94A3B2;
+    --text-faint: #61707F;
+    --accent: #34D399;
+    --accent-dim: rgba(52,211,153,0.14);
+    --amber: #F5A524;
+    --amber-ink: #1A1206;
+    --danger: #ef4444;
+    --danger-dim: rgba(239,68,68,0.14);
+    --white: #ffffff;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Space Grotesk", -apple-system, "Segoe UI", Roboto, sans-serif;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  .app-shell {
+    display: grid;
+    grid-template-columns: 220px 1fr;
+    height: 100vh;
+  }
+
+  /* ---------------- TITLEBAR (draggable in real Electron build) ---------------- */
+  .titlebar {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    -webkit-app-region: drag;
+  }
+  .tb-dot { width: 10px; height: 10px; border-radius: 50%; }
+  .tb-dot.red { background: #ff5f57; }
+  .tb-dot.yellow { background: #febc2e; }
+  .tb-dot.green { background: #28c840; }
+
+  .app-shell { grid-template-rows: 40px 1fr; }
+
+  /* ---------------- SIDEBAR ---------------- */
+  .sidebar {
+    border-right: 1px solid var(--border);
+    padding: 18px 12px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .sb-logo {
+    font-size: 17px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    padding: 6px 8px 22px;
+  }
+
+  .sb-nav { display: flex; flex-direction: column; gap: 2px; }
+
+  .sb-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 10px;
+    border-radius: 8px;
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--text-dim);
+    cursor: pointer;
+    border: none;
+    background: none;
+    font-family: inherit;
+    text-align: left;
+    width: 100%;
+  }
+  .sb-item:hover { background: var(--bg-hover); color: var(--text); }
+  .sb-item.active { background: var(--bg-hover); color: var(--text); }
+  .sb-item svg { width: 15px; height: 15px; opacity: 0.85; flex-shrink: 0; }
+
+  .sb-item .count {
+    margin-left: auto;
+    font-size: 11px;
+    color: var(--text-faint);
+    background: rgba(255,255,255,0.06);
+    padding: 1px 6px;
+    border-radius: 999px;
+  }
+
+  .sb-bottom { margin-top: auto; display: flex; flex-direction: column; gap: 10px; }
+
+  .sb-account {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 8px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    cursor: pointer;
+  }
+  .sb-avatar {
+    width: 26px; height: 26px; border-radius: 50%;
+    background: #60a5fa; display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; color: #06210f; flex-shrink: 0;
+  }
+  .sb-account .info { display: flex; flex-direction: column; overflow: hidden; }
+  .sb-account .name { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sb-account .plan { font-size: 11px; color: var(--text-faint); }
+
+  .update-pill {
+    display: none;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--accent);
+    background: var(--accent-dim);
+    border: none;
+    padding: 8px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .update-pill.show { display: flex; }
+  .update-pill .signal { width: 5px; height: 5px; }
+
+  /* ---------------- MAIN ---------------- */
+  .main { overflow-y: auto; padding: 26px 32px 40px; }
+
+  .view { display: none; }
+  .view.active { display: block; }
+
+  .view-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 22px;
+  }
+  .view-title { font-size: 19px; font-weight: 700; letter-spacing: -0.01em; }
+  .view-sub { font-size: 12.5px; color: var(--text-faint); margin-top: 3px; }
+
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    background: var(--amber);
+    color: var(--amber-ink);
+    border: none;
+    padding: 9px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .btn-primary:hover { background: #FFB733; }
+  .btn-primary svg { width: 14px; height: 14px; }
+
+  /* ---------------- TUNNEL CARDS ---------------- */
+  .tunnel-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .tunnel-status-dot {
+    width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; position: relative;
+  }
+  .tunnel-status-dot.live { background: var(--accent); }
+  .tunnel-status-dot.live::before {
+    content: ""; position: absolute; inset: 0; border-radius: 50%;
+    background: var(--accent); animation: t-ping 2.2s cubic-bezier(0.2,0.7,0.4,1) infinite;
+  }
+  .tunnel-status-dot.paused { background: var(--text-faint); }
+  @keyframes t-ping { 0% { transform: scale(1); opacity:.7; } 70%,100% { transform: scale(3); opacity:0; } }
+
+  .tunnel-info { flex: 1; min-width: 0; }
+  .tunnel-name { font-size: 14px; font-weight: 700; margin-bottom: 3px; }
+  .tunnel-url {
+    font-family: "JetBrains Mono", "SF Mono", Menlo, monospace;
+    font-size: 12.5px;
+    color: #60a5fa;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .tunnel-meta { font-size: 12px; color: var(--text-faint); margin-top: 4px; }
+
+  .tunnel-actions { display: flex; gap: 8px; flex-shrink: 0; }
+  .icon-btn {
+    width: 32px; height: 32px; border-radius: 8px;
+    border: 1px solid var(--border); background: transparent;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; color: var(--text-dim);
+  }
+  .icon-btn:hover { background: var(--bg-hover); color: var(--text); }
+  .icon-btn svg { width: 15px; height: 15px; }
+  .icon-btn.danger:hover { background: var(--danger-dim); color: var(--danger); border-color: rgba(239,68,68,0.3); }
+
+  /* ---------------- REQUESTS TABLE ---------------- */
+  .req-table-head {
+    display: grid;
+    grid-template-columns: 70px 1fr 70px 90px 70px;
+    padding: 0 14px 10px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-faint);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .req-row {
+    display: grid;
+    grid-template-columns: 70px 1fr 70px 90px 70px;
+    align-items: center;
+    gap: 8px;
+    padding: 11px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .req-row:hover { background: var(--bg-hover); }
+
+  .method { font-weight: 700; font-size: 11px; padding: 3px 7px; border-radius: 5px; text-align: center; letter-spacing: 0.02em; width: fit-content; }
+  .method.get  { background: rgba(59,130,246,0.15); color: #60a5fa; }
+  .method.post { background: rgba(34,197,94,0.15); color: #4ade80; }
+  .method.put  { background: rgba(234,179,8,0.15); color: #facc15; }
+  .method.delete { background: rgba(239,68,68,0.15); color: #f87171; }
+
+  .req-path { color: var(--text-dim); font-family: "JetBrains Mono", "SF Mono", Menlo, monospace; font-size: 12.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .req-status { font-size: 12px; color: var(--text-faint); }
+  .req-status.ok { color: var(--accent); }
+  .req-status.err { color: var(--danger); }
+  .req-time { font-size: 12px; color: var(--text-faint); }
+  .req-ago { font-size: 11.5px; color: var(--text-faint); text-align: right; }
+
+  /* ---------------- SETTINGS ---------------- */
+  .settings-section {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+    margin-bottom: 14px;
+  }
+  .settings-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .settings-row:last-child { border-bottom: none; }
+  .settings-label { font-size: 13.5px; font-weight: 600; }
+  .settings-desc { font-size: 12px; color: var(--text-faint); margin-top: 2px; }
+
+  .badge-version {
+    font-family: "JetBrains Mono", "SF Mono", Menlo, monospace;
+    font-size: 12px;
+    color: var(--text-dim);
+    background: rgba(255,255,255,0.05);
+    padding: 4px 9px;
+    border-radius: 6px;
+  }
+
+  .toggle {
+    width: 38px; height: 22px; border-radius: 999px;
+    background: rgba(255,255,255,0.1);
+    position: relative; cursor: pointer; border: none;
+    transition: background 0.15s ease;
+  }
+  .toggle.on { background: var(--accent); }
+  .toggle::after {
+    content: ""; position: absolute; top: 2px; left: 2px;
+    width: 18px; height: 18px; border-radius: 50%; background: white;
+    transition: transform 0.15s ease;
+  }
+  .toggle.on::after { transform: translateX(16px); }
+
+  .signal { position: relative; }
+  .signal::before, .signal::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--accent); }
+  .signal::before { animation: t-ping 2.2s cubic-bezier(0.2,0.7,0.4,1) infinite; }
+
+  .empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--text-faint);
+  }
+  .empty-state svg { width: 40px; height: 40px; margin-bottom: 14px; opacity: 0.4; }
+  .empty-state p { font-size: 13.5px; }
+
+  .req-row { cursor: pointer; }
+
+  .port-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--accent-dim); border: 1px solid rgba(34,197,94,0.3);
+    color: var(--accent); padding: 6px 12px; border-radius: 999px;
+    font-size: 12.5px; font-weight: 600; cursor: pointer;
+    transition: background 0.15s ease, transform 0.1s ease;
+  }
+  .port-chip:hover { background: rgba(34,197,94,0.22); }
+  .port-chip:active { transform: scale(0.97); }
+  .port-chip .signal { width: 5px; height: 5px; }
+  .port-chip.selected { background: var(--accent); color: #06210f; }
+
+  .ob-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: rgba(255,255,255,0.15); transition: background 0.2s ease, width 0.2s ease;
+  }
+  .ob-dot.active { background: var(--accent); width: 18px; border-radius: 4px; }
+
+  .recent-item {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px 12px; cursor: pointer; transition: background 0.15s ease;
+  }
+  .recent-item:hover { background: var(--bg-hover); }
+  .recent-item .recent-icon {
+    width: 28px; height: 28px; border-radius: 7px; background: rgba(255,255,255,0.05);
+    border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .recent-item .recent-icon svg { width: 13px; height: 13px; }
+  .recent-item .recent-info { flex: 1; min-width: 0; }
+  .recent-item .recent-title { font-size: 13px; font-weight: 600; }
+  .recent-item .recent-sub { font-size: 11.5px; color: var(--text-faint); }
+  .recent-item .recent-relaunch {
+    font-size: 11.5px; font-weight: 600; color: var(--accent);
+    padding: 5px 10px; border-radius: 999px; background: var(--accent-dim);
+  }
+
+  /* ---------------- REQUEST DETAIL PANEL (slide-in) ---------------- */
+  .detail-overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.5);
+    z-index: 200;
+  }
+  .detail-overlay.show { display: block; }
+
+  .detail-panel {
+    position: fixed;
+    top: 0; right: 0; bottom: 0;
+    width: 440px;
+    background: var(--bg-elevated);
+    border-left: 1px solid var(--border);
+    z-index: 201;
+    transform: translateX(100%);
+    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    display: flex;
+    flex-direction: column;
+    box-shadow: -20px 0 60px rgba(0,0,0,0.4);
+  }
+  .detail-panel.open { transform: translateX(0); }
+
+  .detail-panel-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 18px 20px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .detail-panel-header h3 { font-size: 15px; font-weight: 700; }
+
+  .detail-panel-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px;
+  }
+
+  .detail-summary {
+    display: flex; align-items: center; gap: 10px;
+    padding: 12px 14px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .detail-path {
+    font-family: "JetBrains Mono", "SF Mono", Menlo, monospace;
+    font-size: 12.5px;
+    color: var(--text-dim);
+    flex: 1;
+    word-break: break-all;
+  }
+
+  .detail-section { margin-bottom: 20px; }
+  .detail-section-title {
+    font-size: 11px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.05em; color: var(--text-faint); margin-bottom: 8px;
+  }
+
+  .kv-box {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 4px 12px;
+  }
+  .kv-row {
+    display: flex; gap: 10px;
+    padding: 7px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+  }
+  .kv-row:last-child { border-bottom: none; }
+  .kv-key { color: var(--text-faint); flex-shrink: 0; min-width: 120px; font-family: "JetBrains Mono", "SF Mono", Menlo, monospace; }
+  .kv-val { color: var(--text-dim); word-break: break-all; }
+
+  .code-box {
+    background: #050505;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-family: "JetBrains Mono", "SF Mono", Menlo, monospace;
+    font-size: 12px;
+    color: #9ca3af;
+    white-space: pre-wrap;
+    word-break: break-all;
+    max-height: 240px;
+    overflow-y: auto;
+    margin: 0;
+  }
+
+  .plan-tag {
+    font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px;
+    letter-spacing: 0.02em; text-transform: uppercase;
+  }
+  .plan-tag.free { background: rgba(255,255,255,0.08); color: var(--text-dim); }
+  .plan-tag.pro { background: var(--accent-dim); color: var(--accent); }
+  .plan-tag.team { background: rgba(167,139,250,0.14); color: #a78bfa; }
+
+  .upgrade-banner {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    background: linear-gradient(135deg, rgba(34,197,94,0.1), rgba(34,197,94,0.02));
+    border: 1px solid rgba(34,197,94,0.25); border-radius: 12px;
+    padding: 16px 20px; margin-bottom: 20px;
+  }
+  .upgrade-banner p { font-size: 13px; color: var(--text-dim); margin: 0; }
+  .upgrade-banner strong { color: var(--text); }
+
+  /* ---------------- MODAL: NEW TUNNEL ---------------- */
+  .modal-overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.6);
+    align-items: center; justify-content: center;
+    z-index: 100;
+  }
+  .modal-overlay.show { display: flex; }
+
+  .modal {
+    width: 380px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 22px 22px 20px;
+    box-shadow: 0 30px 60px rgba(0,0,0,0.5);
+  }
+  .modal h3 { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+  .modal .modal-sub { font-size: 12.5px; color: var(--text-faint); margin-bottom: 18px; }
+
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 12.5px; font-weight: 600; color: var(--text-dim); margin-bottom: 6px; }
+  .field input {
+    width: 100%; background: rgba(255,255,255,0.04); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 12px; font-size: 13.5px; color: var(--text); font-family: inherit;
+  }
+  .field input:focus { outline: none; border-color: rgba(34,197,94,0.5); }
+  .field .hint { font-size: 11.5px; color: var(--text-faint); margin-top: 5px; }
+  .field .error { font-size: 11.5px; color: var(--danger); margin-top: 5px; display: none; }
+  .field.invalid input { border-color: rgba(239,68,68,0.5); }
+  .field.invalid .error { display: block; }
+
+  .domain-row { display: flex; align-items: center; gap: 6px; }
+  .domain-row input { flex: 1; }
+  .domain-row .suffix { font-size: 12.5px; color: var(--text-faint); white-space: nowrap; }
+
+  .modal-actions { display: flex; gap: 8px; margin-top: 18px; }
+  .btn-secondary {
+    flex: 1; padding: 10px; border-radius: 8px; border: 1px solid var(--border);
+    background: transparent; color: var(--text-dim); font-size: 13px; font-weight: 600;
+    cursor: pointer; font-family: inherit;
+  }
+  .btn-secondary:hover { background: var(--bg-hover); }
+  .modal-actions .btn-primary { flex: 1.4; justify-content: center; }
+
+  .permission-note {
+    display: flex; gap: 10px; align-items: flex-start;
+    background: rgba(96,165,250,0.08); border: 1px solid rgba(96,165,250,0.25);
+    border-radius: 9px; padding: 10px 12px; margin-top: 4px; margin-bottom: 16px;
+    font-size: 12px; color: #93c5fd; line-height: 1.5;
+  }
+  .permission-note svg { width: 15px; height: 15px; flex-shrink: 0; margin-top: 1px; }
+
+  /* ---------------- MODAL: PERMISSION REQUEST ---------------- */
+  .modal.permission { width: 400px; text-align: center; padding: 32px 26px 26px; }
+  .permission-icon {
+    width: 52px; height: 52px; border-radius: 14px; margin: 0 auto 18px;
+    background: var(--accent-dim); display: flex; align-items: center; justify-content: center;
+  }
+  .permission-icon svg { width: 26px; height: 26px; stroke: var(--accent); }
+  .modal.permission h3 { font-size: 17px; margin-bottom: 8px; }
+  .modal.permission p.desc { font-size: 13px; color: var(--text-dim); line-height: 1.6; margin-bottom: 20px; }
+
+  .permission-list { text-align: left; display: flex; flex-direction: column; gap: 10px; margin-bottom: 22px; }
+  .permission-list li {
+    display: flex; gap: 10px; align-items: flex-start; font-size: 12.5px; color: var(--text-dim); list-style: none;
+  }
+  .permission-list svg { width: 15px; height: 15px; stroke: var(--accent); flex-shrink: 0; margin-top: 1px; }
+
+  .status-toast {
+    display: none;
+    position: fixed; bottom: 20px; right: 20px;
+    background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px 16px; font-size: 13px; align-items: center; gap: 10px;
+    box-shadow: 0 12px 28px rgba(0,0,0,0.4); z-index: 90;
+  }
+  .status-toast.show { display: flex; }
+  .status-toast .spinner {
+    width: 14px; height: 14px; border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.15); border-top-color: var(--accent);
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ---- empty state that offers something ---- */
+  .empty-state { text-align: left; padding: 40px 4px 0; color: var(--text-dim); }
+  .empty-title {
+    font-size: 17px; font-weight: 700; color: var(--text);
+    letter-spacing: -0.01em; margin-bottom: 6px;
+  }
+  .empty-note { font-size: 13.5px; color: var(--text-dim); margin-bottom: 18px; max-width: 46ch; }
+
+  .starters { display: flex; flex-direction: column; gap: 8px; }
+  .starter {
+    display: flex; align-items: center; gap: 12px; width: 100%;
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 11px; padding: 13px 15px;
+    color: var(--text); font-family: inherit; font-size: 14px;
+    text-align: left; cursor: pointer;
+  }
+  .starter:hover { border-color: var(--amber); }
+  .starter .pulse {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--accent); flex-shrink: 0;
+  }
+  .starter .s-port {
+    font-family: "JetBrains Mono", monospace; font-size: 13px; color: var(--text);
+  }
+  .starter .s-kind { color: var(--text-faint); font-size: 12.5px; }
+  .starter .s-go {
+    margin-left: auto; font-size: 12.5px; font-weight: 600; color: var(--amber);
+  }
+  .empty-fallback { font-size: 12.5px; color: var(--text-faint); margin-top: 14px; }
+  .linklike {
+    background: none; border: none; padding: 0;
+    color: var(--text-dim); font-family: inherit; font-size: 12.5px;
+    text-decoration: underline; cursor: pointer;
+  }
+  .linklike:hover { color: var(--text); }
+
+  .modal-foot {
+    font-size: 11.5px; color: var(--text-faint);
+    margin: 4px 0 2px; line-height: 1.5;
+  }
+
+  [hidden] { display: none !important; }
+
+  /* ---- sign-in screen ---- */
+  .login-screen {
+    position: fixed; inset: 0; z-index: 200;
+    background: var(--bg);
+    display: grid; place-items: center; padding: 24px; overflow-y: auto;
+  }
+  .login-box { width: 100%; max-width: 380px; }
+  .login-mark {
+    width: 44px; height: 44px; border-radius: 12px;
+    background: var(--amber); color: var(--amber-ink);
+    display: grid; place-items: center; margin-bottom: 24px;
+  }
+  .login-mark svg { width: 22px; height: 22px; }
+  .login-box h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 8px; }
+  .login-sub { font-size: 14px; color: var(--text-dim); line-height: 1.55; margin-bottom: 26px; }
+  .login-sub strong { color: var(--text); font-weight: 600; }
+  .login-error {
+    background: var(--danger-dim); color: #FCA5A5;
+    border: 1px solid rgba(239,68,68,.3); border-radius: 9px;
+    padding: 10px 12px; font-size: 13px; margin-bottom: 14px; line-height: 1.45;
+  }
+  .google-btn {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    width: 100%; background: #fff; color: #1f1f1f; border: none; border-radius: 10px;
+    padding: 12px; font-family: inherit; font-size: 14.5px; font-weight: 600; cursor: pointer;
+  }
+  .google-btn:hover { background: #f1f1f1; }
+  .google-btn:disabled { opacity: .65; cursor: progress; }
+  .login-divider {
+    display: flex; align-items: center; gap: 12px;
+    margin: 20px 0; color: var(--text-faint); font-size: 12.5px;
+  }
+  .login-divider::before, .login-divider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+  .login-input {
+    width: 100%; background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px 14px; margin-bottom: 10px;
+    font-family: inherit; font-size: 14.5px; color: var(--text);
+  }
+  .login-input:focus { outline: none; border-color: var(--amber); }
+  .login-cta { padding: 12px !important; font-size: 14.5px !important; border-radius: 10px !important; }
+  .link-btn {
+    display: block; margin: 14px auto 0; background: none; border: none;
+    color: var(--text-faint); font-family: inherit; font-size: 12.5px; cursor: pointer;
+  }
+  .link-btn:hover { color: var(--text); }
+  .login-note {
+    background: var(--bg-card); color: var(--text-dim);
+    border: 1px solid var(--border); border-radius: 9px;
+    padding: 10px 12px; font-size: 13px; margin-bottom: 14px; line-height: 1.45;
+  }
+  .notice {
+    position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 150;
+    background: var(--bg-elevated); border: 1px solid var(--accent); color: var(--text);
+    padding: 10px 16px; border-radius: 999px; font-size: 13px; box-shadow: 0 10px 30px rgba(0,0,0,.4);
+  }
+  .login-lang {
+    position: absolute; top: 18px; right: 18px; background: var(--bg-card); color: var(--text-dim);
+    border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px;
+    font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap;
+  }
+  .login-lang:hover { color: var(--text); }
+  .lang-select {
+    background: var(--bg-card); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 10px; font-family: inherit; font-size: 13px; cursor: pointer;
+  }
+  .login-foot { margin-top: 28px; font-size: 11.5px; color: var(--text-faint); line-height: 1.55; }
+  .sb-signout {
+    display: block; background: none; border: none; padding: 0; margin-top: 2px;
+    color: var(--text-faint); font-family: inherit; font-size: 11.5px; cursor: pointer; text-align: left;
+  }
+  .sb-signout:hover { color: var(--text); }
+  .sb-avatar { background-size: cover; background-position: center; }
+</style>
+</head>
+<body>
+
+<div class="login-screen" id="loginScreen" hidden>
+  <button class="login-lang" data-lang-toggle data-no-i18n>🌐 UZ</button>
+  <div class="login-box">
+    <div class="login-mark">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L3 14h8l-1 8 10-12h-8l1-8z"/></svg>
+    </div>
+    <h1>Welcome to ALTB</h1>
+    <p class="login-sub">Sign in to apply your plan automatically and get your invite link.</p>
+
+    <div class="login-error" id="loginError" hidden></div>
+    <div class="login-note" id="slowNote" hidden>The server is waking up. The first request can take up to a minute.</div>
+
+    <button class="google-btn" id="googleLoginBtn">
+      <svg viewBox="0 0 48 48" width="18" height="18"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.9 32.6 29.4 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.1 8 3l5.7-5.7C34.5 6.5 29.5 4.5 24 4.5 13 4.5 4.5 13 4.5 24S13 43.5 24 43.5 43.5 35 43.5 24c0-1.2-.1-2.3-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.5 15.9 18.9 13 24 13c3.1 0 5.8 1.1 8 3l5.7-5.7C34.5 7.5 29.5 5.5 24 5.5c-7.7 0-14.3 4.4-17.7 10.8z"/><path fill="#4CAF50" d="M24 43.5c5.3 0 10.1-1.8 13.8-5l-6.4-5.4c-2 1.4-4.6 2.2-7.4 2.2-5.4 0-9.9-3.4-11.5-8.1l-6.6 5C8.5 39 15.6 43.5 24 43.5z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.9 2.6-2.6 4.8-4.8 6.4l6.4 5.4c3.7-3.4 6.6-8.5 6.6-15.8 0-1.2-.1-2.3-.4-3.5z"/></svg>
+      <span id="googleBtnLabel">Continue with Google</span>
+    </button>
+
+    <div class="login-divider"><span>or</span></div>
+
+    <div id="emailStep1">
+      <input type="email" class="login-input" id="loginEmailInput" placeholder="you@example.com" autocomplete="email">
+      <button class="btn-primary login-cta" id="sendCodeBtn" style="justify-content:center; width:100%;">Continue with email</button>
+    </div>
+
+    <div id="emailStep2" hidden>
+      <p class="login-sub" style="margin-bottom:12px;">Code sent to <strong id="codeEmailLabel"></strong></p>
+      <input type="text" class="login-input" id="loginCodeInput" placeholder="000000" maxlength="6" inputmode="numeric" style="text-align:center; font-family:'JetBrains Mono',monospace; font-size:20px; letter-spacing:6px;">
+      <p class="login-sub" id="demoCodeNote" hidden style="margin-top:8px; color:#f5b942;"></p>
+      <button class="btn-primary login-cta" id="verifyCodeBtn" style="justify-content:center; width:100%;">Verify and continue</button>
+      <button class="link-btn" id="backToEmailBtn">Use a different email</button>
+    </div>
+
+    <p class="login-foot">We use your email to sign you in, apply your plan and count invites.</p>
+  </div>
+</div>
+
+<div class="app-shell" id="appShell" hidden>
+  <div class="titlebar">
+    <span class="tb-dot red"></span>
+    <span class="tb-dot yellow"></span>
+    <span class="tb-dot green"></span>
+  </div>
+
+  <div class="sidebar">
+    <div class="sb-logo">ALTB</div>
+    <div class="sb-nav">
+      <button class="sb-item active" data-view="tunnels">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h8l-1 8 10-12h-8l1-8z"/></svg>
+        Tunnels
+        <span class="count" id="tunnelCount">0</span>
+      </button>
+      <button class="sb-item" data-view="requests">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+        Requests
+      </button>
+      <button class="sb-item" data-view="settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009.6 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9.6a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+        Settings
+      </button>
+    </div>
+
+    <div class="sb-bottom">
+      <button class="update-pill" id="updatePill"><span class="signal" style="width:5px;height:5px;"></span> <span id="updatePillText">Update ready — restart</span></button>
+      <div class="sb-account">
+        <div class="sb-avatar">BT</div>
+        <div class="info">
+          <span class="name" id="accountName">Signed in</span>
+          <span class="plan">ALTB desktop</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="main">
+
+    <!-- TUNNELS VIEW -->
+    <div class="view active" id="view-tunnels">
+      <div class="view-header">
+        <div>
+          <div class="view-title">Tunnels</div>
+          <div class="view-sub" id="tunnelsSub">No tunnels running yet</div>
+        </div>
+        <button class="btn-primary" id="newTunnelBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          New tunnel
+        </button>
+      </div>
+
+      <div id="tunnelList">
+        <div class="empty-state" id="tunnelsEmptyState">
+          <div class="empty-title">Nothing is shared yet</div>
+          <p class="empty-note">Pick a server running on your machine, and ALTB gives it a public link.</p>
+          <div class="starters" id="starterList"></div>
+          <div class="empty-fallback" id="starterFallback">
+            Start a server first, or <button class="linklike" id="emptyNewTunnelBtn">choose a port manually</button>.
+          </div>
+        </div>
+      </div>
+
+      <div id="recentTunnelsSection" style="display:none; margin-top:24px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
+          <div style="font-size:13px; font-weight:600; color:var(--text-dim);">Recent</div>
+          <button id="clearRecentsBtn" style="background:none; border:none; color:var(--text-faint); font-size:11.5px; cursor:pointer; font-family:inherit;">Clear</button>
+        </div>
+        <div id="recentTunnelsList" style="display:flex; flex-direction:column; gap:6px;"></div>
+      </div>
+    </div>
+
+    <!-- REQUESTS VIEW -->
+    <div class="view" id="view-requests">
+      <div class="view-header">
+        <div>
+          <div class="view-title">Requests</div>
+          <div class="view-sub">Live traffic across all active tunnels</div>
+        </div>
+        <button class="btn-primary" id="exportRequestsBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Export
+        </button>
+      </div>
+      <div class="req-table-head" id="reqTableHead" style="display:none;">
+        <span>Method</span><span>Path</span><span>Status</span><span>Time</span><span></span>
+      </div>
+      <div id="reqList"></div>
+      <div class="empty-state" id="reqEmptyState">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+        <p>No requests yet.<br>They'll appear here as soon as someone opens your tunnel URL.</p>
+      </div>
+    </div>
+
+    <!-- SETTINGS VIEW -->
+    <div class="view" id="view-settings">
+      <div class="view-header">
+        <div>
+          <div class="view-title">Settings</div>
+          <div class="view-sub">App preferences and account</div>
+        </div>
+      </div>
+
+      <!-- LICENSE / PLAN -->
+      <div class="settings-section">
+        <div class="settings-row">
+          <div>
+            <div class="settings-label" id="planLabel">Free plan</div>
+            <div class="settings-desc" id="planDesc">1 tunnel at a time · No custom domains · No password protection</div>
+          </div>
+          <span class="plan-tag free" id="planBadge" style="align-self:center;">FREE</span>
+        </div>
+        <div class="settings-row" id="licenseKeyRow">
+          <div style="flex:1;">
+            <div class="settings-label">License key</div>
+            <div class="settings-desc">Paid $5/mo for Pro — 4 tunnels, custom domains, password protection, request export</div>
+            <div style="display:flex; gap:8px; margin-top:10px;">
+              <input type="text" id="licenseKeyInput" placeholder="ALTB-XXXX-XXXX-XXXX" style="flex:1; background:rgba(255,255,255,0.04); border:1px solid var(--border); border-radius:8px; padding:9px 12px; font-size:13px; color:var(--text); font-family:'SF Mono',Menlo,monospace; letter-spacing:0.02em;">
+              <button class="btn-secondary" id="activateLicenseBtn" style="width:auto; flex:none; padding:8px 16px;">Activate</button>
+            </div>
+            <div id="licenseError" style="display:none; color:var(--danger); font-size:12px; margin-top:8px;"></div>
+          </div>
+        </div>
+        <div class="settings-row" id="deactivateRow" style="display:none;">
+          <div>
+            <div class="settings-label">Remove this license from this device</div>
+            <div class="settings-desc">You can reactivate it on another device afterward</div>
+          </div>
+          <button class="btn-secondary" id="deactivateLicenseBtn" style="width:auto; flex:none; padding:8px 14px;">Deactivate</button>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-row" id="inviteEmailRow">
+          <div style="flex:1;">
+            <div class="settings-label">Invite friends, get free Pro</div>
+            <div class="settings-desc">Invite 3 friends who sign up — you get 1 month of Pro, free.</div>
+            <div style="display:flex; gap:8px; margin-top:10px;">
+              <input type="email" id="inviteEmailInput" placeholder="your@email.com" style="flex:1; background:rgba(255,255,255,0.04); border:1px solid var(--border); border-radius:8px; padding:9px 12px; font-size:13px; color:var(--text); font-family:inherit;">
+              <button class="btn-secondary" id="loadInviteBtn" style="width:auto; flex:none; padding:8px 14px;">Get my link</button>
+            </div>
+            <div id="inviteError" style="display:none; color:var(--danger); font-size:12px; margin-top:8px;"></div>
+          </div>
+        </div>
+
+        <div class="settings-row" id="inviteResultRow" style="display:none; flex-direction:column; align-items:stretch;">
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
+            <div class="settings-label" id="inviteProgressLabel">0 / 3 friends invited</div>
+            <button id="changeInviteEmailBtn" style="background:none; border:none; color:var(--text-faint); font-size:11.5px; cursor:pointer; font-family:inherit;">Change email</button>
+          </div>
+          <div style="height:6px; background:rgba(255,255,255,0.06); border-radius:999px; overflow:hidden; margin-bottom:12px;">
+            <div id="inviteProgressBar" style="height:100%; width:0%; background:var(--accent); transition:width 0.3s ease;"></div>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <input type="text" id="inviteLinkInput" readonly style="flex:1; background:rgba(255,255,255,0.04); border:1px solid var(--border); border-radius:8px; padding:9px 12px; font-size:12px; color:var(--text-dim); font-family:'SF Mono',Menlo,monospace;">
+            <button class="btn-secondary" id="copyInviteLinkBtn" style="width:auto; flex:none; padding:8px 14px;">Copy</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-row">
+          <div>
+            <div class="settings-label">App version</div>
+            <div class="settings-desc">You're on the latest version</div>
+          </div>
+          <span class="badge-version">v1.4.2</span>
+        </div>
+        <div class="settings-row">
+          <div>
+            <div class="settings-label">Auto-check for updates</div>
+            <div class="settings-desc">Check for new versions on launch</div>
+          </div>
+          <button class="toggle on" id="autoUpdateToggle"></button>
+        </div>
+        <div class="settings-row">
+          <div>
+            <div class="settings-label">Launch at login</div>
+            <div class="settings-desc">Start ALTB when your computer starts</div>
+          </div>
+          <button class="toggle" id="launchLoginToggle"></button>
+        </div>
+      </div>
+
+            <div class="settings-section">
+        <div class="settings-row">
+          <div>
+            <div class="settings-label">Custom domain</div>
+            <div class="settings-desc" id="cfLoginStatus">Not connected — required to use your own domain for tunnels</div>
+          </div>
+          <button class="btn-secondary" id="connectCloudflareBtn" style="width:auto; flex:none; padding:8px 14px;">Connect Cloudflare</button>
+        </div>
+      </div>
+
+      <div class="settings-section" id="relaySettingsSection">
+        <div class="settings-row">
+          <div style="flex:1;">
+            <div class="settings-label">ALTB relay server (advanced)</div>
+            <div class="settings-desc">Powers *.altb.dev addresses. Only change this if you're the developer testing a different relay.</div>
+            <div style="display:flex; gap:8px; margin-top:10px;">
+              <input type="text" id="relayUrlInput" placeholder="ws://localhost:4000/connect" style="flex:1; background:rgba(255,255,255,0.04); border:1px solid var(--border); border-radius:8px; padding:9px 12px; font-size:12.5px; color:var(--text); font-family:'SF Mono',Menlo,monospace;">
+              <input type="text" id="relayDomainInput" placeholder="altb.dev" style="width:120px; background:rgba(255,255,255,0.04); border:1px solid var(--border); border-radius:8px; padding:9px 12px; font-size:12.5px; color:var(--text); font-family:'SF Mono',Menlo,monospace;">
+              <button class="btn-secondary" id="saveRelayConfigBtn" style="width:auto; flex:none; padding:8px 14px;">Save</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-row">
+          <div>
+            <div class="settings-label">Language</div>
+            <div class="settings-desc">Interface language</div>
+          </div>
+          <select class="lang-select" data-lang-select data-no-i18n>
+            <option value="en">English</option>
+            <option value="uz">O'zbekcha</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-row">
+          <div style="flex:1;">
+            <div class="settings-label">Report a problem</div>
+            <div class="settings-desc" id="logFileStatus">Errors are logged locally on your device — nothing is sent automatically.</div>
+          </div>
+          <button class="btn-secondary" id="openLogFolderBtn" style="width:auto; flex:none; padding:8px 14px;">Open log folder</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- MODAL: NEW TUNNEL -->
+<div class="modal-overlay" id="newTunnelModal">
+  <div class="modal">
+    <h3>New tunnel</h3>
+    <div class="modal-sub">Point ALTB at a port running on your machine.</div>
+
+
+    <div class="field" id="detectedPortsField" style="display:none;">
+      <label>Detected running servers</label>
+      <div id="detectedPortsChips" style="display:flex; flex-wrap:wrap; gap:6px; margin-top:6px;"></div>
+    </div>
+
+    <div class="field" id="portField">
+      <label>Local port</label>
+      <input type="text" id="portInput" placeholder="e.g. 8000" inputmode="numeric">
+      <div class="hint" id="portScanHint">The port your Django/Node/etc. server is running on.</div>
+      <div class="error">Enter a valid port between 1 and 65535.</div>
+    </div>
+
+    <div class="field" id="relayField">
+      <div style="display:flex; align-items:center; justify-content:space-between;">
+        <label style="margin-bottom:0;">Use an ALTB address</label>
+        <button class="toggle" id="relayToggle"></button>
+      </div>
+      <div class="hint">Get <span id="relayDomainHint">yourname.altb.dev</span> instead of a random trycloudflare.com link. Free for 7 days after you sign in, Pro keeps it.</div>
+      <div id="relaySubdomainFields" style="display:none; margin-top:10px;">
+        <input type="text" id="relaySubdomainInput" aria-label="ALTB address name" placeholder="yourname (optional)" style="width:100%; background:rgba(255,255,255,0.04); border:1px solid var(--border); border-radius:8px; padding:10px 12px; font-size:13.5px; color:var(--text); font-family:inherit;">
+        <div id="relayNameMsg" class="hint" role="status" aria-live="polite" style="display:none; color:var(--amber, #F5A524);"></div>
+        <div id="relayNameSuggestions" style="display:none; flex-wrap:wrap; gap:6px; margin-top:8px;"></div>
+
+        <label style="display:flex; align-items:center; gap:8px; margin-top:12px; font-size:12.5px; color:var(--text-dim); cursor:pointer;">
+          <input type="checkbox" id="useOwnDomainToggle" style="width:14px; height:14px;">
+          I own a domain and want to use it instead (no Cloudflare account needed)
+        </label>
+        <div id="ownDomainField" style="display:none; margin-top:8px;">
+          <input type="text" id="ownDomainInput" placeholder="mysite.com" style="width:100%; background:rgba(255,255,255,0.04); border:1px solid var(--border); border-radius:8px; padding:10px 12px; font-size:13.5px; color:var(--text); font-family:inherit;">
+          <div class="hint">Point a CNAME record at <code>relay.altb.dev</code> with your DNS provider, then enter the domain here. HTTPS is issued automatically.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="field" id="domainField">
+      <label>Custom domain (optional)</label>
+      <input type="text" id="domainInput" placeholder="app.example.com">
+      <div class="hint" id="domainHint">Leave blank for a free random URL.</div>
+      <div class="error">Enter a valid domain you own and control.</div>
+    </div>
+
+    <div class="field" id="protectionField">
+      <div style="display:flex; align-items:center; justify-content:space-between;">
+        <label style="margin-bottom:0;">Password protect this tunnel</label>
+        <button class="toggle" id="protectionToggle"></button>
+      </div>
+      <div class="hint" id="protectionHint">Pro feature — visitors must enter a username and password before they see anything.</div>
+      <div id="protectionFields" style="display:none; margin-top:10px; gap:8px; flex-direction:column;">
+        <input type="text" id="protectUsername" placeholder="Username" style="width:100%; background:rgba(255,255,255,0.04); border:1px solid var(--border); border-radius:8px; padding:10px 12px; font-size:13.5px; color:var(--text); font-family:inherit;">
+        <input type="password" id="protectPassword" placeholder="Password" style="width:100%; background:rgba(255,255,255,0.04); border:1px solid var(--border); border-radius:8px; padding:10px 12px; font-size:13.5px; color:var(--text); font-family:inherit;">
+      </div>
+    </div>
+
+    <p class="modal-foot">First run asks once for permission to detect local ports.</p>
+
+    <div class="modal-actions">
+      <button class="btn-secondary" id="cancelTunnelBtn">Cancel</button>
+      <button class="btn-primary" id="confirmTunnelBtn" style="flex:1.4;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M13 2L3 14h8l-1 8 10-12h-8l1-8z"/></svg>
+        Start tunnel
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: PERMISSION REQUEST (shown once, first time a tunnel is started) -->
+<div class="modal-overlay" id="permissionModal">
+  <div class="modal permission">
+    <div class="permission-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+    </div>
+    <h3>Allow ALTB to access your system</h3>
+    <p class="desc">To detect the local server on a port and open a tunnel, ALTB needs permission to run a background process on your machine.</p>
+
+    <ul class="permission-list">
+      <li>
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        Detect which local port is active
+      </li>
+      <li>
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        Run the cloudflared tunnel process
+      </li>
+      <li>
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        Read request traffic passing through the tunnel
+      </li>
+    </ul>
+
+    <div class="modal-actions">
+      <button class="btn-secondary" id="denyPermissionBtn">Not now</button>
+      <button class="btn-primary" id="allowPermissionBtn" style="flex:1.4; justify-content:center;">Allow access</button>
+    </div>
+  </div>
+</div>
+
+<!-- ONBOARDING (birinchi ochilishda) -->
+<div class="modal-overlay" id="onboardingModal">
+  <div class="modal" style="width:420px; text-align:center; padding:32px 28px 26px;">
+    <div id="onboardingSlides"></div>
+    <div style="display:flex; justify-content:center; gap:6px; margin:18px 0;">
+      <span class="ob-dot" data-i="0"></span>
+      <span class="ob-dot" data-i="1"></span>
+      <span class="ob-dot" data-i="2"></span>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-secondary" id="obSkipBtn">Skip</button>
+      <button class="btn-primary" id="obNextBtn" style="flex:1.4; justify-content:center;">Next</button>
+    </div>
+  </div>
+</div>
+
+<!-- STATUS TOAST -->
+<div class="notice" id="notice" hidden></div>
+
+<div class="status-toast" id="statusToast">
+  <span class="spinner"></span>
+  <span id="statusToastText">Detecting local server on port 8000…</span>
+</div>
+
+<!-- REQUEST DETAIL PANEL -->
+<div class="detail-overlay" id="requestDetailOverlay"></div>
+<div class="detail-panel" id="requestDetailPanel">
+  <div class="detail-panel-header">
+    <h3>Request details</h3>
+    <button class="icon-btn" id="requestDetailClose">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+  <div class="detail-panel-body" id="requestDetailBody"></div>
+</div>
+
+<script>
+/**
+ * jprq Desktop App — renderer logic (REAL, wired to Electron IPC)
+ * ---------------------------------------------------------------
+ * Bu fayl endi soxta emas: har bir chaqiruv window.electronAPI orqali
+ * main.js'dagi haqiqiy cloudflared jarayoniga boradi.
+ */
+
+/* ---------------- VIEW SWITCHING ---------------- */
+document.querySelectorAll(".sb-item[data-view]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".sb-item[data-view]").forEach((b) => b.classList.remove("active"));
+    document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("view-" + btn.dataset.view).classList.add("active");
+  });
+});
+
+document.querySelectorAll("[data-toggle]").forEach((t) => {
+  t.addEventListener("click", () => t.classList.toggle("on"));
+});
+
+/* ---------------- LIVE REQUESTS FEED ---------------- */
+const reqList = document.getElementById("reqList");
+const reqEmptyState = document.getElementById("reqEmptyState");
+const reqTableHead = document.getElementById("reqTableHead");
+
+function timeAgo(timestamp) {
+  const seconds = Math.floor((Date.now() - timestamp) / 1000);
+  if (seconds < 5) return "now";
+  if (seconds < 60) return `${seconds}s ago`;
+  return `${Math.floor(seconds / 60)}m ago`;
+}
+
+window.electronAPI.onTunnelRequest((data) => {
+  reqEmptyState.style.display = "none";
+  reqTableHead.style.display = "grid";
+
+  const row = document.createElement("div");
+  row.className = "req-row";
+  row.dataset.requestId = data.requestId;
+  const statusClass = data.status < 400 ? "ok" : "err";
+  const methodClass = data.method.toLowerCase();
+  row.innerHTML = `
+    <span class="method ${methodClass}" data-no-i18n>${data.method}</span>
+    <span class="req-path" data-no-i18n>${data.path}</span>
+    <span class="req-status ${statusClass}" data-no-i18n>${data.status}</span>
+    <span class="req-time" data-no-i18n>${data.duration}ms</span>
+    <span class="req-ago">now</span>
+  `;
+  row.addEventListener("click", () => openRequestDetail(data.requestId));
+  reqList.prepend(row);
+  while (reqList.children.length > 100) reqList.removeChild(reqList.lastChild);
+});
+
+/* ---------------- REQUEST DETAIL PANEL (Webhook Replay) ---------------- */
+async function openRequestDetail(requestId) {
+  const panel = document.getElementById("requestDetailPanel");
+  const overlay = document.getElementById("requestDetailOverlay");
+  panel.classList.add("open");
+  overlay.classList.add("show");
+  document.getElementById("requestDetailBody").innerHTML = `<div style="padding:40px; text-align:center; color:var(--text-faint); font-size:13px;">Loading…</div>`;
+
+  try {
+    const d = await window.electronAPI.getRequestDetail(requestId);
+    const isFree = currentLicense.plan === "free";
+
+    const reqHeaderRows = Object.entries(d.requestHeaders || {})
+      .map(([k, v]) => `<div class="kv-row"><span class="kv-key">${k}</span><span class="kv-val">${v}</span></div>`)
+      .join("");
+    const resHeaderRows = Object.entries(d.responseHeaders || {})
+      .map(([k, v]) => `<div class="kv-row"><span class="kv-key">${k}</span><span class="kv-val">${v}</span></div>`)
+      .join("");
+
+    document.getElementById("requestDetailBody").innerHTML = `
+      <div class="detail-summary">
+        <span class="method ${d.method.toLowerCase()}" data-no-i18n>${d.method}</span>
+        <span class="detail-path" data-no-i18n>${d.path}</span>
+        <span class="req-status ${d.status < 400 ? "ok" : "err"}" data-no-i18n>${d.status}</span>
+        <span style="color:var(--text-faint); font-size:12px;" data-no-i18n>${d.duration}ms</span>
+      </div>
+
+      <button class="btn-secondary" id="copyCurlBtn" style="width:100%; margin-bottom:16px; display:flex; align-items:center; justify-content:center; gap:6px;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+        Copy as cURL
+      </button>
+
+      <div class="detail-section">
+        <div class="detail-section-title">Request headers</div>
+        <div class="kv-box"${reqHeaderRows ? " data-no-i18n" : ""}>${reqHeaderRows || '<div style="color:var(--text-faint); font-size:12px;">None</div>'}</div>
+      </div>
+
+      ${d.requestBody ? `
+      <div class="detail-section">
+        <div class="detail-section-title">Request body</div>
+        <pre class="code-box">${escapeHtml(d.requestBody)}</pre>
+      </div>` : ""}
+
+      <div class="detail-section">
+        <div class="detail-section-title">Response headers</div>
+        <div class="kv-box"${resHeaderRows ? " data-no-i18n" : ""}>${resHeaderRows || '<div style="color:var(--text-faint); font-size:12px;">None</div>'}</div>
+      </div>
+
+      ${d.responseBody ? `
+      <div class="detail-section">
+        <div class="detail-section-title">Response body</div>
+        <pre class="code-box">${escapeHtml(d.responseBody.slice(0, 3000))}</pre>
+      </div>` : ""}
+
+      ${isFree ? `
+      <div class="upgrade-banner" style="margin-top:8px;">
+        <p>🔒 <strong>Replay</strong> is a Pro feature — resend this exact request with one click.</p>
+      </div>` : `
+      <button class="btn-primary" id="replayBtn" style="width:100%; justify-content:center; margin-top:8px;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
+        Replay this request
+      </button>
+      <div id="replayResult" style="display:none; margin-top:10px; font-size:12.5px;"></div>
+      `}
+    `;
+
+    // "Copy as cURL" — barcha (Free ham) foydalanuvchilar uchun ochiq
+    document.getElementById("copyCurlBtn").addEventListener("click", () => {
+      let curl = `curl -X ${d.method} '${d.path}'`;
+      Object.entries(d.requestHeaders || {}).forEach(([k, v]) => {
+        if (!["host", "content-length", "connection"].includes(k.toLowerCase())) {
+          curl += ` \\\n  -H '${k}: ${v}'`;
+        }
+      });
+      if (d.requestBody) {
+        curl += ` \\\n  -d '${d.requestBody.replace(/'/g, "'\\''")}'`;
+      }
+      copyText(curl);
+      const btn = document.getElementById("copyCurlBtn");
+      const original = btn.innerHTML;
+      btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><polyline points="20 6 9 17 4 12"/></svg> Copied!`;
+      setTimeout(() => { btn.innerHTML = original; }, 1500);
+    });
+
+    if (!isFree) {
+      document.getElementById("replayBtn").addEventListener("click", async () => {
+        const btn = document.getElementById("replayBtn");
+        const resultBox = document.getElementById("replayResult");
+        btn.textContent = "Replaying…";
+        btn.disabled = true;
+        try {
+          const result = await window.electronAPI.replayRequest(requestId);
+          resultBox.style.display = "block";
+          resultBox.innerHTML = `<span class="req-status ${result.status < 400 ? "ok" : "err"}">Replayed — got ${result.status}</span>`;
+        } catch (err) {
+          resultBox.style.display = "block";
+          resultBox.innerHTML = `<span style="color:var(--danger);">${err.message}</span>`;
+        } finally {
+          btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg> Replay this request`;
+          btn.disabled = false;
+        }
+      });
+    }
+  } catch (err) {
+    document.getElementById("requestDetailBody").innerHTML = `<div style="padding:40px; text-align:center; color:var(--danger); font-size:13px;">${err.message}</div>`;
+  }
+}
+
+// Nusxalash: ruxsat berilmasa yoki sahifa HTTPS bo'lmasa ham tugma qotib qolmaydi
+function legacyCopy(text) {
+  const ta = document.createElement("textarea");
+  ta.value = text; ta.setAttribute("readonly", "");
+  ta.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+  document.body.appendChild(ta); ta.select();
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch (e) {}
+  document.body.removeChild(ta);
+  return ok;
+}
+function copyText(text) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).then(() => true, () => legacyCopy(text));
+    }
+  } catch (e) {}
+  return Promise.resolve(legacyCopy(text));
+}
+
+function escapeHtml(str) {
+  const div = document.createElement("div");
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function closeRequestDetail() {
+  document.getElementById("requestDetailPanel").classList.remove("open");
+  document.getElementById("requestDetailOverlay").classList.remove("show");
+}
+document.getElementById("requestDetailClose").addEventListener("click", closeRequestDetail);
+document.getElementById("requestDetailOverlay").addEventListener("click", closeRequestDetail);
+
+/* ---------------- APP VERSION ---------------- */
+(async () => {
+  try {
+    const version = await window.electronAPI.getAppVersion();
+    const badge = document.querySelector(".badge-version");
+    if (badge) badge.textContent = "v" + version;
+  } catch (e) {}
+})();
+
+/* ---------------- CUSTOM DOMAIN (Cloudflare login) ---------------- */
+async function refreshCloudflareStatus() {
+  const connected = await window.electronAPI.checkCloudflareLogin();
+  const statusEl = document.getElementById("cfLoginStatus");
+  const btn = document.getElementById("connectCloudflareBtn");
+  const domainHint = document.getElementById("domainHint");
+
+  if (connected) {
+    statusEl.textContent = "Connected — you can now enter a custom domain when creating a tunnel";
+    btn.textContent = "Reconnect";
+    if (domainHint) domainHint.textContent = "Enter any domain you've connected to your Cloudflare account.";
+  } else {
+    statusEl.textContent = "Not connected — required to use your own domain for tunnels";
+    btn.textContent = "Connect Cloudflare";
+  }
+}
+refreshCloudflareStatus();
+
+document.getElementById("connectCloudflareBtn").addEventListener("click", async () => {
+  const btn = document.getElementById("connectCloudflareBtn");
+  btn.textContent = "Opening browser…";
+  btn.disabled = true;
+  try {
+    await window.electronAPI.cloudflareLogin();
+    await refreshCloudflareStatus();
+  } catch (err) {
+    alert("Couldn't connect to Cloudflare: " + err.message);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+/* ---------------- NEW TUNNEL MODAL ---------------- */
+const newTunnelModal = document.getElementById("newTunnelModal");
+const permissionModal = document.getElementById("permissionModal");
+const portInput = document.getElementById("portInput");
+const domainInput = document.getElementById("domainInput");
+const portField = document.getElementById("portField");
+const domainField = document.getElementById("domainField");
+const toast = document.getElementById("statusToast");
+const toastText = document.getElementById("statusToastText");
+
+document.getElementById("newTunnelBtn").addEventListener("click", () => {
+  portInput.value = "";
+  domainInput.value = "";
+  portField.classList.remove("invalid");
+  domainField.classList.remove("invalid");
+  clearRelaySuggestions();
+  newTunnelModal.classList.add("show");
+  portInput.focus();
+  scanForRunningServers();
+});
+
+/**
+ * ALTB MANZIL XATOLARI — nom band bo'lsa o'xshash bo'sh nomlarni ko'rsatadi
+ * main.js xatoni "ALTB_RELAY_ERROR::{json}" ko'rinishida yuboradi (IPC faqat matn o'tkazadi).
+ */
+function parseRelayError(message) {
+  const i = String(message || "").indexOf("ALTB_RELAY_ERROR::");
+  if (i === -1) return null;
+  try { return JSON.parse(String(message).slice(i + "ALTB_RELAY_ERROR::".length)); } catch (e) { return null; }
+}
+
+function relayPublicDomain() {
+  const hint = document.getElementById("relayDomainHint").textContent || "yourname.altb.dev";
+  return hint.slice(hint.indexOf(".") + 1);
+}
+
+function clearRelaySuggestions() {
+  const msg = document.getElementById("relayNameMsg");
+  const box = document.getElementById("relayNameSuggestions");
+  msg.style.display = "none";
+  msg.textContent = "";
+  box.style.display = "none";
+  box.replaceChildren();
+}
+
+function showRelaySuggestions(info, port) {
+  const relayToggle = document.getElementById("relayToggle");
+  if (!relayToggle.classList.contains("on")) relayToggle.click();
+  document.getElementById("useOwnDomainToggle").checked = false;
+  document.getElementById("ownDomainField").style.display = "none";
+  const input = document.getElementById("relaySubdomainInput");
+  input.style.display = "block";
+  if (port) portInput.value = port;
+
+  const msg = document.getElementById("relayNameMsg");
+  const box = document.getElementById("relayNameSuggestions");
+  msg.textContent = info.suggestions.length ? info.error + " Try one of these:" : info.error;
+  msg.style.display = "block";
+  box.replaceChildren();
+  const domain = relayPublicDomain();
+  info.suggestions.forEach((name) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "port-chip";
+    chip.textContent = `${name}.${domain}`;
+    chip.addEventListener("click", () => {
+      input.value = name;
+      box.querySelectorAll(".port-chip").forEach((c) => c.classList.remove("selected"));
+      chip.classList.add("selected");
+    });
+    box.appendChild(chip);
+  });
+  box.style.display = info.suggestions.length ? "flex" : "none";
+  newTunnelModal.classList.add("show");
+  input.focus();
+}
+
+/**
+ * PORTNI AVTOMATIK ANIQLASH
+ * ---------------------------------------------------
+ * "New tunnel" oynasi ochilishi bilan orqa fonda eng ko'p ishlatiladigan
+ * portlarni tekshiradi va topilganlarini bosiladigan chip sifatida ko'rsatadi.
+ */
+async function scanForRunningServers() {
+  const field = document.getElementById("detectedPortsField");
+  const chipsContainer = document.getElementById("detectedPortsChips");
+  const scanHint = document.getElementById("portScanHint");
+
+  field.style.display = "none";
+  chipsContainer.innerHTML = "";
+  scanHint.textContent = "Scanning for running servers…";
+
+  try {
+    const detected = await window.electronAPI.scanLocalPorts();
+
+    if (detected.length === 0) {
+      scanHint.textContent = "The port your Django/Node/etc. server is running on.";
+      return;
+    }
+
+    field.style.display = "block";
+    scanHint.textContent = "Or type a port manually below.";
+
+    detected.forEach(({ port, label }) => {
+      const chip = document.createElement("button");
+      chip.className = "port-chip";
+      chip.type = "button";
+      chip.innerHTML = `<span class="signal" style="width:5px;height:5px;"></span> :${port} — ${label}`;
+      chip.addEventListener("click", () => {
+        portInput.value = port;
+        portField.classList.remove("invalid");
+        document.querySelectorAll(".port-chip").forEach((c) => c.classList.remove("selected"));
+        chip.classList.add("selected");
+      });
+      chipsContainer.appendChild(chip);
+    });
+
+    // Faqat bitta port topilsa, avtomatik tanlaymiz — foydalanuvchi hech narsa bosmasa ham tayyor
+    if (detected.length === 1) {
+      portInput.value = detected[0].port;
+      chipsContainer.firstChild.classList.add("selected");
+    }
+  } catch (err) {
+    scanHint.textContent = "The port your Django/Node/etc. server is running on.";
+  }
+}
+
+
+document.getElementById("cancelTunnelBtn").addEventListener("click", () => {
+  newTunnelModal.classList.remove("show");
+});
+
+function validPort(v) {
+  const n = Number(v);
+  return v.trim() !== "" && Number.isInteger(n) && n > 0 && n <= 65535;
+}
+function validDomain(v) {
+  return v.trim() === "" || /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/i.test(v.trim());
+}
+
+let pendingTunnelRequest = null;
+
+document.getElementById("useOwnDomainToggle").addEventListener("change", (e) => {
+  const on = e.target.checked;
+  document.getElementById("ownDomainField").style.display = on ? "block" : "none";
+  document.getElementById("relaySubdomainInput").style.display = on ? "none" : "block";
+});
+
+document.getElementById("relayToggle").addEventListener("click", () => {
+  const el = document.getElementById("relayToggle");
+  el.classList.toggle("on");
+  const isOn = el.classList.contains("on");
+  document.getElementById("relaySubdomainFields").style.display = isOn ? "block" : "none";
+  domainField.style.display = isOn ? "none" : "block"; // relay yoqilsa custom domain o'chadi
+});
+
+document.getElementById("confirmTunnelBtn").addEventListener("click", async () => {
+  const port = portInput.value.trim();
+  const useRelay = document.getElementById("relayToggle").classList.contains("on");
+  const domain = useRelay ? "" : domainInput.value.trim();
+  const useOwnDomain = document.getElementById("useOwnDomainToggle").checked;
+  const ownDomain = useOwnDomain ? document.getElementById("ownDomainInput").value.trim() : "";
+  const relaySubdomain = useOwnDomain ? "" : document.getElementById("relaySubdomainInput").value.trim();
+
+  let ok = true;
+  if (!validPort(port)) { portField.classList.add("invalid"); ok = false; }
+  else { portField.classList.remove("invalid"); }
+  if (!useRelay) {
+    if (!validDomain(domain)) { domainField.classList.add("invalid"); ok = false; }
+    else { domainField.classList.remove("invalid"); }
+  }
+  if (useRelay && useOwnDomain && !validDomain(ownDomain)) {
+    alert("Enter a valid domain you own, e.g. mysite.com");
+    ok = false;
+  }
+  if (!ok) return;
+
+  let protection = null;
+  if (document.getElementById("protectionToggle").classList.contains("on")) {
+    const username = document.getElementById("protectUsername").value.trim();
+    const password = document.getElementById("protectPassword").value;
+    if (!username || !password) {
+      alert("Enter both a username and password to protect this tunnel.");
+      return;
+    }
+    protection = { username, password };
+  }
+
+  newTunnelModal.classList.remove("show");
+
+  const granted = await window.electronAPI.getSystemAccessStatus();
+  if (!granted) {
+    pendingTunnelRequest = { port, domain, protection, useRelay, relaySubdomain, ownDomain };
+    permissionModal.classList.add("show");
+  } else {
+    await launchTunnel(port, domain, protection, useRelay, relaySubdomain, ownDomain);
+  }
+});
+
+document.getElementById("denyPermissionBtn").addEventListener("click", () => {
+  permissionModal.classList.remove("show");
+  pendingTunnelRequest = null;
+});
+
+document.getElementById("allowPermissionBtn").addEventListener("click", async () => {
+  const btn = document.getElementById("allowPermissionBtn");
+  btn.textContent = "Checking…";
+  btn.disabled = true;
+
+  const granted = await window.electronAPI.requestSystemAccess();
+
+  btn.textContent = "Allow access";
+  btn.disabled = false;
+  permissionModal.classList.remove("show");
+
+  if (granted && pendingTunnelRequest) {
+    await launchTunnel(
+      pendingTunnelRequest.port, pendingTunnelRequest.domain, pendingTunnelRequest.protection,
+      pendingTunnelRequest.useRelay, pendingTunnelRequest.relaySubdomain, pendingTunnelRequest.ownDomain
+    );
+    pendingTunnelRequest = null;
+  } else if (!granted) {
+    alert("Couldn't set up cloudflared. Check your internet connection and try again.");
+  }
+});
+
+async function launchTunnel(port, domain, protection, useRelay, relaySubdomain, ownDomain) {
+  toastText.textContent = useRelay ? "Connecting to ALTB relay… (the first connection can take up to a minute)" : `Detecting local server on port ${port}…`;
+  toast.classList.add("show");
+
+  try {
+    const result = await window.electronAPI.startTunnel(port, domain, protection, useRelay, relaySubdomain, ownDomain);
+    addTunnelCard(result.tunnelId, result.port, result.url, result.protected, result.name);
+    refreshRecentTunnels();
+    if (useRelay && result.trialEndsAt) {
+      const until = new Date(result.trialEndsAt).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+      toastText.textContent = `Free ALTB address — active until ${until}`;
+      setTimeout(() => toast.classList.remove("show"), 4000);
+    } else {
+      toast.classList.remove("show");
+    }
+  } catch (err) {
+    toast.classList.remove("show");
+    const info = useRelay ? parseRelayError(err.message) : null;
+    if (!info) { alert(err.message); return; }
+
+    if (["taken", "blocked", "reserved", "invalid_name", "in_use"].includes(info.code)) {
+      showRelaySuggestions(info, port);
+    } else if (info.code === "trial_ended") {
+      if (confirm(info.error + "\n\nOpen this tunnel with a free random link instead?")) {
+        await launchTunnel(port, "", protection, false, "", "");
+      }
+    } else if (info.code === "invalid_token") {
+      alert(info.error + "\n\nSign out and sign in again from the bottom-left menu.");
+    } else {
+      alert(info.error);
+    }
+  }
+}
+
+if (window.electronAPI.onRelaySuspended) {
+  window.electronAPI.onRelaySuspended(({ message }) => alert(message || "This ALTB address was suspended."));
+}
+
+// Cloudflare URL topilgach, tashqi tarmoqqa "tanilishini" (DNS) kutish bosqichi
+window.electronAPI.onTunnelVerifying(() => {
+  toastText.textContent = "Tunnel created — waiting for it to go live…";
+  toast.classList.add("show");
+});
+
+/**
+ * RECENT TUNNELS — oxirgi ishlatilgan sozlamalarni bir bosishda qayta
+ * ishga tushirish
+ */
+async function refreshRecentTunnels() {
+  const recents = await window.electronAPI.getRecentTunnels();
+  const section = document.getElementById("recentTunnelsSection");
+  const list = document.getElementById("recentTunnelsList");
+
+  if (!recents || recents.length === 0) {
+    section.style.display = "none";
+    return;
+  }
+
+  section.style.display = "block";
+  list.innerHTML = "";
+
+  recents.forEach((r) => {
+    const item = document.createElement("div");
+    item.className = "recent-item";
+    const label = r.name || `localhost:${r.port}`;
+    const sub = r.domain ? r.domain : (r.useRelay ? "ALTB address" : "random URL");
+    item.innerHTML = `
+      <div class="recent-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h8l-1 8 10-12h-8l1-8z"/></svg>
+      </div>
+      <div class="recent-info">
+        <div class="recent-title">${escapeHtml(label)}</div>
+        <div class="recent-sub">Port ${r.port} · ${escapeHtml(sub)}</div>
+      </div>
+      <span class="recent-relaunch">Relaunch</span>
+    `;
+    item.addEventListener("click", async () => {
+      await launchTunnel(String(r.port), r.domain || "", null, !!r.useRelay, "");
+      refreshRecentTunnels();
+    });
+    list.appendChild(item);
+  });
+}
+refreshRecentTunnels();
+
+document.getElementById("clearRecentsBtn").addEventListener("click", async () => {
+  await window.electronAPI.clearRecentTunnels();
+  refreshRecentTunnels();
+});
+
+// Global tezkor tugma (Ctrl+Shift+T) bosilganda — ilova qayerda bo'lsa ham,
+// darhol "New tunnel" oynasini ochadi
+window.electronAPI.onOpenNewTunnelShortcut(() => {
+  document.getElementById("newTunnelBtn").click();
+});
+
+function updateTunnelsHeader() {
+  const count = document.getElementById("tunnelList").querySelectorAll(".tunnel-card").length;
+  document.getElementById("tunnelCount").textContent = count;
+  document.getElementById("tunnelsSub").textContent =
+    count === 0 ? "No tunnels running yet" : `${count} tunnel${count === 1 ? "" : "s"} running`;
+  const emptyState = document.getElementById("tunnelsEmptyState");
+  if (emptyState) emptyState.style.display = count === 0 ? "block" : "none";
+}
+
+function addTunnelCard(tunnelId, port, url, isProtected, detectedName) {
+  const emptyState = document.getElementById("tunnelsEmptyState");
+  if (emptyState) emptyState.style.display = "none";
+
+  const displayName = detectedName ? escapeHtml(detectedName) : `localhost:${port}`;
+
+  const card = document.createElement("div");
+  card.className = "tunnel-card";
+  card.dataset.tunnelId = tunnelId;
+  card.innerHTML = `
+    <span class="tunnel-status-dot live"></span>
+    <div class="tunnel-info">
+      <div class="tunnel-name">${displayName} ${isProtected ? '<span class="plan-tag pro" style="margin-left:6px;">🔒 protected</span>' : ""}</div>
+      <div class="tunnel-url">${url}</div>
+      <div class="tunnel-meta">localhost:${port} · just started</div>
+    </div>
+    <div class="tunnel-actions">
+      <button class="icon-btn" title="Copy URL" data-action="copy">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+      </button>
+      <button class="icon-btn" title="Open in browser" data-action="open">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><path d="M15 3h6v6M10 14L21 3"/></svg>
+      </button>
+      <button class="icon-btn danger" title="Stop tunnel" data-action="stop">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+  `;
+  document.getElementById("tunnelList").prepend(card);
+  updateTunnelsHeader();
+
+  card.querySelector('[data-action="copy"]').addEventListener("click", () => {
+    copyText(url);
+  });
+  card.querySelector('[data-action="open"]').addEventListener("click", () => {
+    window.electronAPI.openExternal(url);
+  });
+  card.querySelector('[data-action="stop"]').addEventListener("click", async () => {
+    await window.electronAPI.stopTunnel(tunnelId);
+    card.remove();
+    updateTunnelsHeader();
+  });
+}
+
+/* Agar tunnel cloudflared jarayoni tashqi sabab bilan yopilsa (masalan internet uzilsa) */
+window.electronAPI.onTunnelClosed(({ tunnelId }) => {
+  const card = document.querySelector(`[data-tunnel-id="${tunnelId}"]`);
+  if (card) {
+    card.remove();
+    updateTunnelsHeader();
+  }
+});
+
+/* ---------------- ILOVA OCHILGANDA: mavjud tunnellarni tiklash ---------------- */
+(async () => {
+  try {
+    const existing = await window.electronAPI.listTunnels();
+    if (existing.length > 0) {
+      document.getElementById("tunnelList").innerHTML = "";
+      existing.forEach((t) => addTunnelCard(t.tunnelId, t.port, t.url, t.protected));
+    }
+  } catch (e) {}
+})();
+
+/**
+ * LITSENZIYA — Free / Pro / Team boshqaruvi
+ * ---------------------------------------------------
+ */
+let currentLicense = { plan: "free", tunnelLimit: 1 };
+
+function applyLicenseUI(license) {
+  currentLicense = license;
+  const isFree = license.plan === "free";
+
+  const planLabel = document.getElementById("planLabel");
+  const planDesc = document.getElementById("planDesc");
+  const planBadge = document.getElementById("planBadge");
+  const licenseKeyRow = document.getElementById("licenseKeyRow");
+  const deactivateRow = document.getElementById("deactivateRow");
+
+  if (isFree) {
+    planLabel.textContent = "Free plan";
+    planDesc.textContent = "1 tunnel at a time · No custom domains · No password protection";
+    planBadge.textContent = "FREE";
+    planBadge.className = "plan-tag free";
+    licenseKeyRow.style.display = "flex";
+    deactivateRow.style.display = "none";
+  } else {
+    const planName = license.plan === "team" ? "Team" : "Pro";
+    planLabel.textContent = `${planName} plan`;
+    const expiry = license.expiresAt ? new Date(license.expiresAt).toLocaleDateString() : "";
+    planDesc.textContent = `${license.tunnelLimit === 9999 ? "Unlimited" : license.tunnelLimit} tunnels · Custom domains · Password protection${expiry ? " · Renews " + expiry : ""}`;
+    planBadge.textContent = planName.toUpperCase();
+    planBadge.className = `plan-tag ${license.plan}`;
+    licenseKeyRow.style.display = "none";
+    deactivateRow.style.display = "flex";
+  }
+
+  // Parol-himoya toggle — faqat pullik tarifda ishlatish mumkin
+  const protectionToggle = document.getElementById("protectionToggle");
+  const protectionHint = document.getElementById("protectionHint");
+  if (isFree) {
+    protectionToggle.classList.add("disabled-look");
+    protectionToggle.style.opacity = "0.4";
+    protectionToggle.style.cursor = "not-allowed";
+    protectionHint.innerHTML = '🔒 Pro feature — <a href="#" id="upsellLink" style="color:var(--accent);">upgrade in Settings</a> to protect tunnels with a password.';
+    protectionToggle.classList.remove("on");
+    document.getElementById("protectionFields").style.display = "none";
+  } else {
+    protectionToggle.style.opacity = "1";
+    protectionToggle.style.cursor = "pointer";
+    protectionHint.textContent = "Visitors must enter a username and password before they see anything.";
+  }
+}
+
+async function refreshLicense() {
+  const license = await window.electronAPI.getLicenseStatus();
+  applyLicenseUI(license);
+}
+refreshLicense();
+
+document.getElementById("protectionToggle").addEventListener("click", () => {
+  if (currentLicense.plan === "free") {
+    document.querySelectorAll(".sb-item[data-view]").forEach((b) => b.classList.remove("active"));
+    document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
+    document.querySelector('.sb-item[data-view="settings"]').classList.add("active");
+    document.getElementById("view-settings").classList.add("active");
+    newTunnelModal.classList.remove("show");
+    return;
+  }
+  const el = document.getElementById("protectionToggle");
+  el.classList.toggle("on");
+  document.getElementById("protectionFields").style.display = el.classList.contains("on") ? "flex" : "none";
+});
+
+document.getElementById("activateLicenseBtn").addEventListener("click", async () => {
+  const key = document.getElementById("licenseKeyInput").value.trim();
+  const errorEl = document.getElementById("licenseError");
+  errorEl.style.display = "none";
+
+  if (!key) return;
+
+  const btn = document.getElementById("activateLicenseBtn");
+  btn.textContent = "Activating…";
+  btn.disabled = true;
+
+  const result = await window.electronAPI.activateLicense(key);
+
+  btn.textContent = "Activate";
+  btn.disabled = false;
+
+  if (!result.ok) {
+    errorEl.textContent = result.error;
+    errorEl.style.display = "block";
+    return;
+  }
+
+  await refreshLicense();
+});
+
+document.getElementById("deactivateLicenseBtn").addEventListener("click", async () => {
+  await window.electronAPI.deactivateLicense();
+  document.getElementById("licenseKeyInput").value = "";
+  await refreshLicense();
+});
+
+/**
+ * PRO XUSUSIYAT: so'rovlar tarixini eksport qilish
+ */
+document.getElementById("exportRequestsBtn").addEventListener("click", async () => {
+  if (currentLicense.plan === "free") {
+    document.querySelectorAll(".sb-item[data-view]").forEach((b) => b.classList.remove("active"));
+    document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
+    document.querySelector('.sb-item[data-view="settings"]').classList.add("active");
+    document.getElementById("view-settings").classList.add("active");
+    return;
+  }
+  try {
+    const result = await window.electronAPI.exportRequests();
+    if (result.exported) {
+      alert(`Exported ${result.count} requests to ${result.filePath}`);
+    }
+  } catch (err) {
+    alert(err.message);
+  }
+});
+
+/**
+ * ALTB RELAY — sozlamalar (Settings) va New Tunnel oynasidagi hint
+ */
+async function refreshRelayConfig() {
+  const config = await window.electronAPI.getRelayConfig();
+  document.getElementById("relayUrlInput").value = config.relayUrl;
+  document.getElementById("relayDomainInput").value = config.relayDomain;
+  document.getElementById("relayDomainHint").textContent = `yourname.${config.relayDomain}`;
+}
+refreshRelayConfig();
+
+document.getElementById("saveRelayConfigBtn").addEventListener("click", async () => {
+  const relayUrl = document.getElementById("relayUrlInput").value.trim();
+  const relayDomain = document.getElementById("relayDomainInput").value.trim();
+  await window.electronAPI.setRelayConfig(relayUrl, relayDomain);
+  await refreshRelayConfig();
+  const btn = document.getElementById("saveRelayConfigBtn");
+  const original = btn.textContent;
+  btn.textContent = "Saved ✓";
+  setTimeout(() => { btn.textContent = original; }, 1500);
+});
+
+/**
+ * ONBOARDING — birinchi marta ochilganda 3 slaydli tanishtiruv
+ */
+const ONBOARDING_SLIDES = [
+  {
+    icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h8l-1 8 10-12h-8l1-8z"/></svg>`,
+    title: "Welcome to ALTB",
+    desc: "Get your local server online in seconds — no config files, no network setup.",
+  },
+  {
+    icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>`,
+    title: "See every request",
+    desc: "Click New tunnel and ALTB automatically detects what's running on your machine — pick a port, or type one in.",
+  },
+  {
+    icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>`,
+    title: "Ready when you are",
+    desc: "Closing this window keeps your tunnels running in the background — look for ALTB in your system tray.",
+  },
+];
+
+let obIndex = 0;
+
+function renderOnboardingSlide() {
+  const s = ONBOARDING_SLIDES[obIndex];
+  document.getElementById("onboardingSlides").innerHTML = `
+    <div class="permission-icon" style="margin:0 auto 18px;">${s.icon}</div>
+    <h3 style="font-size:17px; margin-bottom:8px;">${s.title}</h3>
+    <p style="font-size:13px; color:var(--text-dim); line-height:1.6;">${s.desc}</p>
+  `;
+  document.querySelectorAll(".ob-dot").forEach((dot, i) => {
+    dot.classList.toggle("active", i === obIndex);
+  });
+  document.getElementById("obNextBtn").textContent = obIndex === ONBOARDING_SLIDES.length - 1 ? "Get started" : "Next";
+}
+
+document.getElementById("obNextBtn").addEventListener("click", () => {
+  if (obIndex < ONBOARDING_SLIDES.length - 1) {
+    obIndex++;
+    renderOnboardingSlide();
+  } else {
+    finishOnboarding();
+  }
+});
+
+document.getElementById("obSkipBtn").addEventListener("click", finishOnboarding);
+
+function finishOnboarding() {
+  document.getElementById("onboardingModal").classList.remove("show");
+  window.electronAPI.markOnboardingSeen();
+}
+
+(async () => {
+  const seen = await window.electronAPI.getOnboardingSeen();
+  if (!seen) {
+    obIndex = 0;
+    renderOnboardingSlide();
+    document.getElementById("onboardingModal").classList.add("show");
+  }
+})();
+
+/**
+ * AVTOMATIK YANGILANISH — haqiqiy holat
+ */
+const updatePill = document.getElementById("updatePill");
+const updatePillText = document.getElementById("updatePillText");
+let updateReady = false;
+
+window.electronAPI.onUpdateStatus(({ status, version }) => {
+  if (status === "downloading") {
+    updatePillText.textContent = `Downloading v${version}…`;
+    updatePill.classList.add("show");
+    updatePill.style.cursor = "default";
+  } else if (status === "ready") {
+    updateReady = true;
+    updatePillText.textContent = `Update v${version} ready — click to restart`;
+    updatePill.classList.add("show");
+    updatePill.style.cursor = "pointer";
+  }
+});
+
+updatePill.addEventListener("click", () => {
+  if (updateReady) {
+    window.electronAPI.installUpdateNow();
+  }
+});
+
+/**
+ * XATO KUZATUVI — renderer'da ushlab bo'lmagan xatolarni asosiy
+ * jarayondagi jurnalga yozib qo'yamiz (faqat mahalliy, hech narsa
+ * avtomatik tashqariga yuborilmaydi — foydalanuvchi xohlasa o'zi
+ * "Open log folder" orqali topib, sizga yuboradi)
+ */
+window.addEventListener("error", (event) => {
+  window.electronAPI.logRendererError(event.message, event.error && event.error.stack);
+});
+
+window.addEventListener("unhandledrejection", (event) => {
+  const reason = event.reason;
+  window.electronAPI.logRendererError(
+    reason && reason.message ? reason.message : String(reason),
+    reason && reason.stack
+  );
+});
+
+document.getElementById("openLogFolderBtn").addEventListener("click", () => {
+  window.electronAPI.openLogFolder();
+});
+
+(async () => {
+  const { exists, sizeKb } = await window.electronAPI.getLogFileSize();
+  if (exists) {
+    document.getElementById("logFileStatus").textContent =
+      `Local log file: ${sizeKb} KB. Nothing is sent automatically — open the folder to share it if you're reporting an issue.`;
+  }
+})();
+
+/**
+ * TAKLIF QILISH TIZIMI (Referral) — Settings bo'limida
+ */
+async function loadInviteStatus(email) {
+  const errorEl = document.getElementById("inviteError");
+  errorEl.style.display = "none";
+
+  const btn = document.getElementById("loadInviteBtn");
+  const originalText = btn.textContent;
+  btn.textContent = "Loading…";
+  btn.disabled = true;
+
+  const result = await window.electronAPI.getReferralStatus(email);
+
+  btn.textContent = originalText;
+  btn.disabled = false;
+
+  if (result.error) {
+    errorEl.textContent = result.error;
+    errorEl.style.display = "block";
+    return;
+  }
+
+  showInviteResult(result);
+}
+
+function showInviteResult(result) {
+  document.getElementById("inviteEmailRow").style.display = "none";
+  document.getElementById("inviteResultRow").style.display = "flex";
+
+  const needed = result.needed_for_next_reward || 3;
+  const remaining = result.remaining_for_next_reward ?? needed;
+  const progressCount = needed - remaining;
+
+  document.getElementById("inviteProgressLabel").textContent = `${progressCount} / ${needed} friends invited`;
+  document.getElementById("inviteProgressBar").style.width = `${Math.min(100, (progressCount / needed) * 100)}%`;
+
+  // Havola saytdagi join.html sahifasiga olib boradi. Domen olgach SITE_URL ni yangilang.
+  const SITE_URL = "https://steady-gnome-747a0f.netlify.app";
+  const link = `${SITE_URL}/join.html?ref=${encodeURIComponent(result.code)}`;
+  document.getElementById("inviteLinkInput").value = link;
+}
+
+document.getElementById("loadInviteBtn").addEventListener("click", () => {
+  const email = document.getElementById("inviteEmailInput").value.trim();
+  if (!email || !email.includes("@")) {
+    const errorEl = document.getElementById("inviteError");
+    errorEl.textContent = "Enter a valid email address.";
+    errorEl.style.display = "block";
+    return;
+  }
+  loadInviteStatus(email);
+});
+
+document.getElementById("changeInviteEmailBtn").addEventListener("click", () => {
+  document.getElementById("inviteResultRow").style.display = "none";
+  document.getElementById("inviteEmailRow").style.display = "flex";
+});
+
+document.getElementById("copyInviteLinkBtn").addEventListener("click", () => {
+  const input = document.getElementById("inviteLinkInput");
+  copyText(input.value);
+  const btn = document.getElementById("copyInviteLinkBtn");
+  const original = btn.textContent;
+  btn.textContent = "Copied!";
+  setTimeout(() => { btn.textContent = original; }, 1500);
+});
+
+// Agar avval email kiritilgan bo'lsa (eslab qolingan bo'lsa), avtomatik yuklaymiz
+(async () => {
+  const savedEmail = await window.electronAPI.getReferralEmail();
+  if (savedEmail) {
+    document.getElementById("inviteEmailInput").value = savedEmail;
+    loadInviteStatus(savedEmail);
+  }
+})();
+
+/* ---- empty state: offer detected local servers as one-click starters ---- */
+async function renderStarters() {
+  const list = document.getElementById("starterList");
+  const fallback = document.getElementById("starterFallback");
+  if (!list) return;
+
+  list.innerHTML = "";
+  let found = [];
+  try { found = await window.electronAPI.scanLocalPorts(); } catch (e) { found = []; }
+
+  if (!found.length) {
+    fallback.style.display = "block";
+    return;
+  }
+  fallback.style.display = "none";
+
+  found.slice(0, 4).forEach(({ port, label }) => {
+    const b = document.createElement("button");
+    b.className = "starter";
+    b.innerHTML = `
+      <span class="pulse"></span>
+      <span class="s-port">localhost:${port}</span>
+      <span class="s-kind">${escapeHtml(label)}</span>
+      <span class="s-go">Share this</span>
+    `;
+    b.addEventListener("click", () => launchTunnel(String(port), "", null, false, "", ""));
+    list.appendChild(b);
+  });
+}
+
+const emptyNewBtn = document.getElementById("emptyNewTunnelBtn");
+if (emptyNewBtn) emptyNewBtn.addEventListener("click", () => document.getElementById("newTunnelBtn").click());
+
+renderStarters();
+
+/* ================= sign-in gate ================= */
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const loginScreen = $("loginScreen"), appShell = $("appShell"), errEl = $("loginError");
+  let pendingEmail = "";
+
+  const clean = (m) => String(m || "Something went wrong.")
+    .replace(/^Error invoking remote method '[^']+':\s*(Error:\s*)?/, "");
+  const showError = (m) => { errEl.textContent = clean(m); errEl.hidden = false; };
+  const clearError = () => { errEl.hidden = true; };
+
+  // Bepul serverlar uxlab qoladi: 4 soniyadan ko'p kutilsa, sababini aytamiz
+  const slowNote = $("slowNote");
+  function withSlowHint(promise) {
+    const t = setTimeout(() => { slowNote.hidden = false; }, 4000);
+    return promise.finally(() => { clearTimeout(t); slowNote.hidden = true; });
+  }
+
+  function paintAccount(acc) {
+    const name = acc.name || acc.email.split("@")[0];
+    const nameEl = document.querySelector(".sb-account .name");
+    const planEl = document.querySelector(".sb-account .plan");
+    const av = document.querySelector(".sb-avatar");
+    if (nameEl) nameEl.textContent = name;
+    if (planEl) planEl.textContent = acc.email;
+    if (av) {
+      if (acc.picture) { av.style.backgroundImage = `url("${acc.picture}")`; av.textContent = ""; }
+      else { av.style.backgroundImage = ""; av.textContent = name.slice(0, 2).toUpperCase(); }
+    }
+    const info = document.querySelector(".sb-account .info");
+    if (info && !$("signOutBtn")) {
+      const b = document.createElement("button");
+      b.className = "sb-signout"; b.id = "signOutBtn"; b.textContent = "Sign out";
+      b.addEventListener("click", signOut);
+      info.appendChild(b);
+    }
+    const inv = $("inviteEmailInput");
+    if (inv && !inv.value) inv.value = acc.email;
+  }
+
+  function notify(msg) {
+    const n = $("notice");
+    n.textContent = msg; n.hidden = false;
+    clearTimeout(notify.t);
+    notify.t = setTimeout(() => { n.hidden = true; }, 4000);
+  }
+
+  // Hisobga berilgan Pro/Team avtomatik yoqiladi (kalit kiritish shart emas)
+  async function syncAccountLicense() {
+    let r;
+    try { r = await window.electronAPI.syncLicense(); } catch (e) { return; }
+    if (!r) return;
+    if (r.reauth) { showLogin(); showError("Your session expired. Please sign in again."); return; }
+    if (r.synced) {
+      try { applyLicenseUI(await window.electronAPI.getLicenseStatus()); } catch (e) {}
+      if (r.changed && r.plan && r.plan !== "free") notify((r.plan === "team" ? "Team" : "Pro") + " is active on your account");
+    }
+  }
+
+  function enterApp(acc) {
+    paintAccount(acc);
+    loginScreen.hidden = true;
+    appShell.hidden = false;
+    syncAccountLicense();
+  }
+
+  function showLogin() {
+    appShell.hidden = true;
+    loginScreen.hidden = false;
+    $("emailStep1").hidden = false;
+    $("emailStep2").hidden = true;
+    $("loginCodeInput").value = "";
+    $("demoCodeNote").hidden = true;
+    clearError();
+  }
+
+  async function signOut() {
+    await window.electronAPI.signOut();
+    showLogin();
+  }
+
+  $("googleLoginBtn").addEventListener("click", async () => {
+    clearError();
+    const btn = $("googleLoginBtn"), label = $("googleBtnLabel");
+    btn.disabled = true; label.textContent = "Waiting for Google...";
+    try {
+      const acc = await window.electronAPI.googleLogin();
+      enterApp(acc);
+    } catch (err) {
+      showError(err.message);
+    } finally {
+      btn.disabled = false; label.textContent = "Continue with Google";
+    }
+  });
+
+  $("sendCodeBtn").addEventListener("click", async () => {
+    clearError();
+    const email = $("loginEmailInput").value.trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { showError("Enter a valid email address."); return; }
+    const btn = $("sendCodeBtn"); btn.disabled = true;
+    let res;
+    try { res = await withSlowHint(window.electronAPI.sendLoginCode(email)); }
+    catch (e) { res = { ok: false, error: e.message }; }
+    btn.disabled = false;
+    if (!res || !res.ok) { showError(res && res.error); return; }
+    pendingEmail = email;
+    $("codeEmailLabel").textContent = email;
+    $("emailStep1").hidden = true;
+    $("emailStep2").hidden = false;
+    const demo = $("demoCodeNote");
+    if (res.devCode) {
+      demo.textContent = "Demo code (email not configured): " + res.devCode;
+      demo.hidden = false;
+      $("loginCodeInput").value = res.devCode;
+    } else {
+      demo.hidden = true;
+    }
+    $("loginCodeInput").focus();
+  });
+
+  $("verifyCodeBtn").addEventListener("click", async () => {
+    clearError();
+    const code = $("loginCodeInput").value.trim();
+    if (code.length !== 6) { showError("Enter the 6-digit code from your email."); return; }
+    const btn = $("verifyCodeBtn"); btn.disabled = true;
+    let res;
+    try { res = await withSlowHint(window.electronAPI.verifyLoginCode(pendingEmail, code)); }
+    catch (e) { res = { ok: false, error: e.message }; }
+    btn.disabled = false;
+    if (!res || !res.ok) { showError(res && res.error); return; }
+    enterApp({ email: res.email || pendingEmail, name: "", picture: "" });
+  });
+
+  $("backToEmailBtn").addEventListener("click", () => {
+    clearError();
+    $("emailStep2").hidden = true;
+    $("emailStep1").hidden = false;
+  });
+
+  $("loginEmailInput").addEventListener("keydown", (e) => { if (e.key === "Enter") $("sendCodeBtn").click(); });
+  $("loginCodeInput").addEventListener("keydown", (e) => { if (e.key === "Enter") $("verifyCodeBtn").click(); });
+
+  (async () => {
+    let acc = null;
+    try { acc = await window.electronAPI.getAccount(); } catch (e) {}
+    if (acc && acc.email) enterApp(acc); else showLogin();
+  })();
+})();
+
+/* ---- real preferences (these two toggles used to do nothing) ---- */
+(async function initPrefs() {
+  const upd = document.getElementById("autoUpdateToggle"), login = document.getElementById("launchLoginToggle");
+  if (!upd || !login) return;
+  let prefs = { autoUpdate: true, launchAtLogin: false, loginSupported: true };
+  try { prefs = Object.assign(prefs, await window.electronAPI.getPrefs()); } catch (e) {}
+  upd.classList.toggle("on", !!prefs.autoUpdate);
+  login.classList.toggle("on", !!prefs.launchAtLogin);
+  if (!prefs.loginSupported) login.closest(".settings-row").hidden = true;     // Linux: OS support yo'q
+  const bind = (btn, key) => btn.addEventListener("click", async () => {
+    const next = !btn.classList.contains("on");
+    btn.classList.toggle("on", next);
+    let ok = false;
+    try { ok = await window.electronAPI.setPref(key, next); } catch (e) {}
+    if (!ok) btn.classList.toggle("on", !next);                                // saqlanmasa qaytaramiz
+  });
+  bind(upd, "autoUpdate"); bind(login, "launchAtLogin");
+})();
+</script>
+<!-- ALTB-I18N-START -->
+<script>window.ALTB_DICT={"Welcome to ALTB":"ALTB'ga xush kelibsiz","Sign in to apply your plan automatically and get your invite link.":"Tarifingiz avtomatik yoqilishi va taklif havolangizni olish uchun kiring.","The server is waking up. The first request can take up to a minute.":"Server uyg'onmoqda. Birinchi so'rov bir daqiqagacha cho'zilishi mumkin.","Continue with Google":"Google bilan davom etish","or":"yoki","Continue with email":"Email bilan davom etish","Code sent to":"Kod yuborildi:","Verify and continue":"Tasdiqlash va davom etish","Use a different email":"Boshqa email ishlatish","We use your email to sign you in, apply your plan and count invites.":"Email'ingizni kirish, tarifingizni yoqish va takliflarni hisoblash uchun ishlatamiz.","Tunnels":"Tunnellar","Requests":"So'rovlar","Settings":"Sozlamalar","Update ready — restart":"Yangilanish tayyor — qayta ishga tushiring","Signed in":"Kirgan","No tunnels running yet":"Hali tunnel ishlamayapti","New tunnel":"Yangi tunnel","Nothing is shared yet":"Hali hech narsa ulashilmagan","Pick a server running on your machine, and ALTB gives it a public link.":"Kompyuteringizda ishlayotgan serverni tanlang, ALTB unga ochiq havola beradi.","Start a server first, or":"Avval serverni ishga tushiring yoki","choose a port manually":"portni qo'lda tanlang","Recent":"Oxirgilar","Clear":"Tozalash","Share this":"Ulashish","Relaunch":"Qayta ishga tushirish","Live traffic across all active tunnels":"Barcha faol tunnellardagi jonli trafik","Export":"Eksport","Method":"Metod","Path":"Yo'l","Status":"Status","Time":"Vaqt","No requests yet.":"Hali so'rovlar yo'q.","They'll appear here as soon as someone opens your tunnel URL.":"Kimdir tunnel havolangizni ochishi bilanoq, ular shu yerda ko'rinadi.","App preferences and account":"Ilova sozlamalari va hisob","Free plan":"Bepul tarif","1 tunnel at a time · No custom domains · No password protection":"Bir vaqtda 1 ta tunnel · O'z domeni yo'q · Parol bilan himoya yo'q","FREE":"BEPUL","License key":"Litsenziya kaliti","Paid $5/mo for Pro — 4 tunnels, custom domains, password protection, request export":"Pro — oyiga $5: 4 ta tunnel, o'z domenlari, parol bilan himoya, so'rovlarni eksport qilish","Activate":"Faollashtirish","Remove this license from this device":"Bu qurilmadan litsenziyani olib tashlash","You can reactivate it on another device afterward":"Keyin uni boshqa qurilmada qayta faollashtirishingiz mumkin","Deactivate":"O'chirish","Invite friends, get free Pro":"Do'stlarni taklif qiling, bepul Pro oling","Invite 3 friends who sign up — you get 1 month of Pro, free.":"3 do'stingiz ro'yxatdan o'tsa — siz 1 oy bepul Pro olasiz.","Get my link":"Havolamni olish","Change email":"Email'ni almashtirish","Copy":"Nusxalash","Copied!":"Nusxalandi!","App version":"Ilova versiyasi","You're on the latest version":"Sizda eng so'nggi versiya","Auto-check for updates":"Yangilanishlarni avtomatik tekshirish","Check for new versions on launch":"Ishga tushganda yangi versiyalarni tekshirish","Launch at login":"Kirishda ishga tushirish","Start ALTB when your computer starts":"Kompyuter yoqilganda ALTB'ni ishga tushirish","Language":"Til","Interface language":"Interfeys tili","Custom domain":"O'z domeningiz","Not connected — required to use your own domain for tunnels":"Ulanmagan — tunnellarda o'z domeningizdan foydalanish uchun kerak","Connect Cloudflare":"Cloudflare'ni ulash","Reconnect":"Qayta ulash","Connected — you can now enter a custom domain when creating a tunnel":"Ulangan — endi tunnel yaratishda o'z domeningizni kiritishingiz mumkin","Enter any domain you've connected to your Cloudflare account.":"Cloudflare hisobingizga ulangan istalgan domenni kiriting.","Opening browser…":"Brauzer ochilmoqda…","ALTB relay server (advanced)":"ALTB relay serveri (ilg'or)","Powers *.altb.dev addresses. Only change this if you're the developer testing a different relay.":"*.altb.dev manzillarini ta'minlaydi. Buni faqat boshqa relay'ni sinayotgan dasturchi o'zgartirsin.","Save":"Saqlash","Report a problem":"Muammo haqida xabar berish","Errors are logged locally on your device — nothing is sent automatically.":"Xatolar faqat qurilmangizda yoziladi — hech narsa avtomatik yuborilmaydi.","Open log folder":"Jurnal papkasini ochish","Point ALTB at a port running on your machine.":"ALTB'ni kompyuteringizda ishlayotgan portga yo'naltiring.","Detected running servers":"Topilgan ishlayotgan serverlar","Local port":"Mahalliy port","The port your Django/Node/etc. server is running on.":"Django/Node va h.k. serveringiz ishlayotgan port.","Enter a valid port between 1 and 65535.":"1 dan 65535 gacha to'g'ri port kiriting.","Scanning for running servers…":"Ishlayotgan serverlar qidirilmoqda…","Or type a port manually below.":"Yoki portni pastga qo'lda yozing.","Use an ALTB address":"ALTB manzilidan foydalanish","Get":"Manzil:","yourname (optional)":"ismingiz (ixtiyoriy)","I own a domain and want to use it instead (no Cloudflare account needed)":"Mening domenim bor, uni ishlatmoqchiman (Cloudflare hisobi kerak emas)","Point a CNAME record at":"DNS provayderingizda CNAME yozuvini","with your DNS provider, then enter the domain here. HTTPS is issued automatically.":"ga yo'naltiring, so'ng domenni shu yerga kiriting. HTTPS avtomatik beriladi.","Custom domain (optional)":"O'z domeningiz (ixtiyoriy)","Leave blank for a free random URL.":"Bepul tasodifiy havola uchun bo'sh qoldiring.","Enter a valid domain you own and control.":"O'zingiz boshqaradigan to'g'ri domen kiriting.","Password protect this tunnel":"Bu tunnelni parol bilan himoyalash","Pro feature — visitors must enter a username and password before they see anything.":"Pro imkoniyati — tashrif buyuruvchilar biror narsa ko'rishdan oldin login va parol kiritishi kerak.","🔒 Pro feature —":"🔒 Pro imkoniyati —","upgrade in Settings":"Sozlamalarda yangilang","to protect tunnels with a password.":"tunnellarni parol bilan himoyalash uchun.","Visitors must enter a username and password before they see anything.":"Tashrif buyuruvchilar biror narsa ko'rishdan oldin login va parol kiritishi kerak.","Username":"Login","Password":"Parol","First run asks once for permission to detect local ports.":"Birinchi ishga tushirishda mahalliy portlarni aniqlash uchun bir marta ruxsat so'raladi.","Cancel":"Bekor qilish","Start tunnel":"Tunnelni ishga tushirish","Allow ALTB to access your system":"ALTB'ga tizimingizga kirish ruxsatini bering","To detect the local server on a port and open a tunnel, ALTB needs permission to run a background process on your machine.":"Portdagi mahalliy serverni aniqlash va tunnel ochish uchun ALTB kompyuteringizda fon jarayonini ishga tushirishga ruxsat so'raydi.","Detect which local port is active":"Qaysi mahalliy port faolligini aniqlash","Run the cloudflared tunnel process":"cloudflared tunnel jarayonini ishga tushirish","Read request traffic passing through the tunnel":"Tunnel orqali o'tayotgan so'rovlar trafigini o'qish","Not now":"Hozir emas","Allow access":"Ruxsat berish","Skip":"O'tkazib yuborish","Next":"Keyingi","Get started":"Boshlash","Request details":"So'rov tafsilotlari","Loading…":"Yuklanmoqda…","Connecting to ALTB relay…":"ALTB relay'ga ulanmoqda…","Tunnel created — waiting for it to go live…":"Tunnel yaratildi — ishga tushishi kutilmoqda…","Get your local server online in seconds — no config files, no network setup.":"Mahalliy serveringizni bir necha soniyada onlayn qiling — konfiguratsiya fayllari ham, tarmoq sozlamalari ham kerak emas.","See every request":"Har bir so'rovni ko'ring","Click New tunnel and ALTB automatically detects what's running on your machine — pick a port, or type one in.":"Yangi tunnel tugmasini bosing, ALTB kompyuteringizda nima ishlayotganini o'zi topadi. Portni tanlang yoki o'zingiz yozing.","Ready when you are":"Doim tayyor","Closing this window keeps your tunnels running in the background — look for ALTB in your system tray.":"Oynani yopsangiz, tunnellar fonda ishlashda davom etadi — ALTB'ni tizim tray'ida qidiring.","Sign out":"Chiqish","Waiting for Google...":"Google kutilmoqda...","Your session expired. Please sign in again.":"Sessiyangiz tugadi. Qayta kiring.","Pro is active on your account":"Hisobingizda Pro faol","Team is active on your account":"Hisobingizda Team faol","Enter a valid email address.":"To'g'ri email manzilini kiriting.","Enter the 6-digit code from your email.":"Email'ingizga kelgan 6 xonali kodni kiriting.","Incorrect code.":"Kod noto'g'ri.","Couldn't send code.":"Kod yuborib bo'lmadi.","Sign-in failed.":"Kirish amalga oshmadi.","Code expired or not found. Request a new one.":"Kod eskirgan yoki topilmadi. Yangisini so'rang.","Please wait a minute before requesting another code.":"Yangi kod so'rashdan oldin bir daqiqa kuting.","Too many requests for this email today. Try again tomorrow.":"Bu email uchun bugun juda ko'p so'rov yuborildi. Ertaga qayta urinib ko'ring.","Too many requests from this network. Please try again later.":"Bu tarmoqdan juda ko'p so'rov keldi. Keyinroq qayta urinib ko'ring.","Google sign-in isn't configured yet. Add GOOGLE_CLIENT_ID in main.js (see README).":"Google orqali kirish hali sozlanmagan. main.js'ga GOOGLE_CLIENT_ID qo'shing (README'ga qarang).","Timed out waiting for Google sign-in.":"Google orqali kirish vaqti tugadi.","Google didn't return an access token.":"Google kirish tokenini bermadi.","The server took too long to respond. It may be waking up — try again in a moment.":"Server juda uzoq javob bermadi. U uyg'onayotgan bo'lishi mumkin — birozdan keyin qayta urinib ko'ring.","Invalid server response":"Serverdan noto'g'ri javob keldi","Couldn't activate the license.":"Litsenziyani faollashtirib bo'lmadi.","License key not found.":"Litsenziya kaliti topilmadi.","This license has expired or was revoked.":"Bu litsenziyaning muddati tugagan yoki bekor qilingan.","This license is already activated on another device.":"Bu litsenziya boshqa qurilmada allaqachon faollashtirilgan.","Enter a valid domain you own, e.g. mysite.com":"O'zingizga tegishli to'g'ri domen kiriting, masalan: mysite.com","Enter both a username and password to protect this tunnel.":"Tunnelni himoyalash uchun login va parolni ikkalasini ham kiriting.","Couldn't set up cloudflared. Check your internet connection and try again.":"cloudflared'ni o'rnatib bo'lmadi. Internetni tekshirib, qayta urinib ko'ring.","cloudflared not found and could not be downloaded.":"cloudflared topilmadi va yuklab bo'lmadi.","Timed out waiting for tunnel URL.":"Tunnel havolasini kutish vaqti tugadi.","Relay support isn't installed. Run: npm install ws":"Relay qo'llab-quvvatlashi o'rnatilmagan. Bajaring: npm install ws","Couldn't reach the ALTB relay server. Is it deployed and running?":"ALTB relay serveriga ulanib bo'lmadi. U joylashtirilgan va ishlayaptimi?","Exporting request history is a Pro feature. Upgrade in Settings.":"So'rovlar tarixini eksport qilish Pro imkoniyati. Sozlamalarda yangilang.","No requests to export yet.":"Eksport qilish uchun hali so'rovlar yo'q.","Replaying requests is a Pro feature. Upgrade in Settings.":"So'rovlarni qayta yuborish Pro imkoniyati. Sozlamalarda yangilang.","Original request not found (it may have been trimmed from history).":"Asl so'rov topilmadi (u tarixdan o'chirilgan bo'lishi mumkin).","Request not found (it may have been trimmed from history).":"So'rov topilmadi (u tarixdan o'chirilgan bo'lishi mumkin).","This tunnel type doesn't support replay.":"Bu turdagi tunnel qayta yuborishni qo'llab-quvvatlamaydi.","This tunnel's local proxy is no longer available.":"Bu tunnelning mahalliy proksisi endi mavjud emas.","Copy URL":"Havolani nusxalash","Open in browser":"Brauzerda ochish","Stop tunnel":"Tunnelni to'xtatish","🔒 protected":"🔒 himoyalangan","Copy as cURL":"cURL sifatida nusxalash","Replay":"Qayta yuborish","Replay this request":"Bu so'rovni qayta yuborish","Replaying…":"Yuborilmoqda…","Request headers":"So'rov sarlavhalari","Request body":"So'rov tanasi","Response headers":"Javob sarlavhalari","Response body":"Javob tanasi","None":"Yo'q","is a Pro feature — resend this exact request with one click.":"Pro imkoniyati — aynan shu so'rovni bir bosishda qayta yuboring.","now":"hozir","instead of a random trycloudflare.com link. Free for 7 days after you sign in, Pro keeps it.":"— tasodifiy trycloudflare.com havolasi o'rniga. Kirgandan keyin 7 kun bepul, Pro bilan doimiy.","ALTB address name":"ALTB manzil nomi","Connecting to ALTB relay… (the first connection can take up to a minute)":"ALTB relay'ga ulanmoqda… (birinchi ulanish bir daqiqagacha cho'zilishi mumkin)","That name is already taken. Try one of these:":"Bu nom band. Quyidagilardan birini sinab ko'ring:","That name isn't allowed (it looks like a bank, brand or login page). Try one of these:":"Bu nomga ruxsat yo'q (bank, brend yoki kirish sahifasiga o'xshaydi). Quyidagilardan birini sinab ko'ring:"};window.ALTB_KEEP=["ALTB","ALTB desktop","BT","PRO","TEAM","you@example.com","your@email.com","ALTB-XXXX-XXXX-XXXX","ws://localhost:4000/connect","altb.dev","yourname.altb.dev","mysite.com","app.example.com","relay.altb.dev","Windows","macOS","Linux","React / Next.js / Node","React (alt)","Angular","Flask","Vite","Vite (alt)","Django","Django (alt)","Java / generic","Jupyter / generic","Phoenix / generic","PHP / generic","🌐 UZ","🌐 EN","English","O'zbekcha","Pro","Team"];window.ALTB_PATTERNS=[["^Detecting local server on port (\\d+)…$","$1-portdagi mahalliy server aniqlanmoqda…"],["^(\\d+) / (\\d+) friends invited$","$1 / $2 do'st taklif qilindi"],["^(\\d+) tunnels? running$","$1 ta tunnel ishlayapti"],["^(\\d+) active tunnels?$","$1 ta faol tunnel"],["^(Pro|Team) plan$","$1 tarifi"],["^Unlimited tunnels · Custom domains · Password protection · Renews (.+)$","Cheksiz tunnellar · O'z domenlari · Parol bilan himoya · Yangilanadi: $1"],["^Unlimited tunnels · Custom domains · Password protection$","Cheksiz tunnellar · O'z domenlari · Parol bilan himoya"],["^(\\d+) tunnels · Custom domains · Password protection · Renews (.+)$","$1 ta tunnel · O'z domenlari · Parol bilan himoya · Yangilanadi: $2"],["^(\\d+) tunnels · Custom domains · Password protection$","$1 ta tunnel · O'z domenlari · Parol bilan himoya"],["^Replayed — got (\\d+)$","Qayta yuborildi — $1 javob keldi"],["^Exported (\\d+) requests to (.+)$","$1 ta so'rov eksport qilindi: $2"],["^Update v(.+) ready — click to restart$","v$1 yangilanishi tayyor — qayta ishga tushirish uchun bosing"],["^Downloading v(.+)…$","v$1 yuklab olinmoqda…"],["^Local log file: (\\d+) KB\\. Nothing is sent automatically — open the folder to share it if you're reporting an issue\\.$","Mahalliy jurnal fayli: $1 KB. Hech narsa avtomatik yuborilmaydi — muammo haqida xabar bersangiz, papkani ochib faylni o'zingiz yuboring."],["^Couldn't connect to Cloudflare: (.+)$","Cloudflare'ga ulanib bo'lmadi: $1"],["^Couldn't reach the server: (.+)$","Serverga ulanib bo'lmadi: $1"],["^The server is starting up or unavailable \\(HTTP (\\d+)\\)\\. Try again in a minute\\.$","Server ishga tushmoqda yoki mavjud emas (HTTP $1). Bir daqiqadan keyin qayta urinib ko'ring."],["^Replay failed: (.+)$","Qayta yuborish amalga oshmadi: $1"],["^Tunnel limit reached \\((\\d+) for (\\w+) plan\\)\\. Upgrade to Pro in Settings to run more tunnels at once\\.$","Tunnel limiti tugadi ($2 tarifida $1 ta). Bir vaqtda ko'proq tunnel ishga tushirish uchun Sozlamalarda Pro'ga o'ting."],["^localhost:(\\d+) · just started$","localhost:$1 · hozirgina ishga tushdi"],["^localhost:(\\d+)$","localhost:$1"],["^:(\\d+) — (.+)$",":$1 — $2"],["^Port (\\d+) · ALTB address$","Port $1 · ALTB manzili"],["^Port (\\d+) · random URL$","Port $1 · tasodifiy havola"],["^Port (\\d+) · (.+)$","Port $1 · $2"],["^(\\d+)s ago$","$1 soniya oldin"],["^(\\d+)m ago$","$1 daqiqa oldin"]];</script>
+<script>
+/* ALTB i18n engine — DOM'dagi barcha matnni (va placeholder/title/aria-label) tarjima qiladi.
+   Inglizcha matn manba hisoblanadi; tilni almashtirganda asl matn aynan tiklanadi.
+   Dinamik qo'shilgan/o'zgargan matnlar MutationObserver orqali ham tarjima qilinadi. */
+(function () {
+  "use strict";
+  var KEY = "altb_lang";
+  var DICT = window.ALTB_DICT || {};
+  var KEEP = new Set(window.ALTB_KEEP || []);
+  var PATTERNS = (window.ALTB_PATTERNS || []).map(function (p) { return [new RegExp(p[0]), p[1]]; });
+  var SKIP = { SCRIPT: 1, STYLE: 1, CODE: 1, PRE: 1, TEXTAREA: 1, NOSCRIPT: 1, SVG: 1 };
+  var ATTRS = ["placeholder", "title", "aria-label", "alt"];
+  var lang = "en";
+  var textState = new WeakMap(), attrState = new WeakMap();
+  var missing = new Set();
+
+  var REV = Object.create(null);                       // o'zbekcha -> inglizcha (kod tarjima qilingan matnni saqlab, qayta qo'ysa)
+  Object.keys(DICT).forEach(function (en) { var uz = DICT[en]; if (!(uz in REV)) REV[uz] = en; });
+
+  function norm(s) { return s.replace(/\s+/g, " ").trim(); }
+  function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+
+  function lookup(en) {
+    var k = norm(en);
+    if (!k) return null;
+    if (has(DICT, k)) return DICT[k];
+    for (var i = 0; i < PATTERNS.length; i++) {
+      var m = k.match(PATTERNS[i][0]);
+      if (m) return k.replace(PATTERNS[i][0], PATTERNS[i][1]);
+    }
+    return null;
+  }
+
+  function translateKeepingSpace(en) {                  // chekkadagi bo'shliqlarni saqlaydi
+    var uz = lookup(en);
+    if (uz == null) return null;
+    return en.match(/^\s*/)[0] + uz + en.match(/\s*$/)[0];
+  }
+
+  function original(cur) {                              // joriy qiymat allaqachon tarjima bo'lsa, inglizchasini topamiz
+    var back = REV[norm(cur)];
+    return back ? cur.match(/^\s*/)[0] + back + cur.match(/\s*$/)[0] : cur;
+  }
+
+  // Tarjima qilinmagan matnlar hisoboti (audit uchun). Trafik ma'lumotiga o'xshash qatorlar
+  // (metod, davomiylik, yo'l, URL, header nomi, MIME turi, bosh harflar) interfeys matni emas.
+  function dataLike(k) {
+    return /^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)$/.test(k) || /^\d+\s?ms$/.test(k) ||
+           /^[A-Z]{2}$/.test(k) || /^[a-z0-9.\-_\/:+;=*,()%?&#@]+$/.test(k);
+  }
+  function note(en) {
+    var k = norm(en);
+    if (lang === "uz" && /[A-Za-z]{2}/.test(k) && !KEEP.has(k) && !dataLike(k)) missing.add(k);
+  }
+
+  function skipped(el) { return !el || (el.closest && el.closest("[data-no-i18n]")); }
+
+  function applyText(node) {
+    var parent = node.parentNode;
+    if (!parent || (parent.nodeType === 1 && (SKIP[parent.tagName.toUpperCase()] || skipped(parent)))) return;
+    var cur = node.nodeValue, st = textState.get(node);
+    if (!st || (cur !== st.en && cur !== st.applied)) { st = { en: original(cur), applied: cur }; textState.set(node, st); }
+    var target = st.en;
+    if (lang === "uz") { var t = translateKeepingSpace(st.en); if (t != null) target = t; else note(st.en); }
+    if (cur !== target) node.nodeValue = target;
+    st.applied = target;
+  }
+
+  function applyAttrs(el) {
+    if (skipped(el)) return;
+    var map = attrState.get(el);
+    for (var i = 0; i < ATTRS.length; i++) {
+      var a = ATTRS[i];
+      if (!el.hasAttribute(a)) continue;
+      var cur = el.getAttribute(a), st = map && map[a];
+      if (!st || (cur !== st.en && cur !== st.applied)) {
+        map = map || {}; st = map[a] = { en: original(cur), applied: cur }; attrState.set(el, map);
+      }
+      var target = st.en;
+      if (lang === "uz") { var t = translateKeepingSpace(st.en); if (t != null) target = t; else note(st.en); }
+      if (cur !== target) el.setAttribute(a, target);
+      st.applied = target;
+    }
+  }
+
+  function walk(root) {
+    if (root.nodeType === 3) { applyText(root); return; }
+    if (root.nodeType === 1) { if (SKIP[root.tagName.toUpperCase()]) return; applyAttrs(root); }
+    if (root.nodeType !== 1 && root.nodeType !== 9 && root.nodeType !== 11) return;
+    var tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+      acceptNode: function (n) { return n.nodeType === 1 && SKIP[n.tagName.toUpperCase()] ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT; }
+    });
+    var n;
+    while ((n = tw.nextNode())) { if (n.nodeType === 3) applyText(n); else applyAttrs(n); }
+  }
+
+  function paintToggles() {
+    document.querySelectorAll("[data-lang-toggle]").forEach(function (b) {
+      b.textContent = lang === "uz" ? "\uD83C\uDF10 EN" : "\uD83C\uDF10 UZ";
+      b.setAttribute("aria-label", lang === "uz" ? "Switch to English" : "O'zbek tiliga o'tish");
+    });
+    document.querySelectorAll("[data-lang-select]").forEach(function (s) { s.value = lang; });
+  }
+
+  function setLang(next) {
+    lang = next === "uz" ? "uz" : "en";
+    try { localStorage.setItem(KEY, lang); } catch (e) {}
+    document.documentElement.setAttribute("lang", lang);
+    walk(document.documentElement);
+    paintToggles();
+    document.dispatchEvent(new CustomEvent("altb-lang", { detail: lang }));
+  }
+
+  function initialLang() {
+    var saved = null;
+    try { saved = localStorage.getItem(KEY); } catch (e) {}
+    if (saved === "uz" || saved === "en") return saved;
+    return (navigator.language || "").toLowerCase().indexOf("uz") === 0 ? "uz" : "en";
+  }
+
+  var observer = new MutationObserver(function (muts) {
+    if (lang !== "uz") return;                          // inglizcha foydalanuvchi uchun hech qanday yuk yo'q
+    muts.forEach(function (m) {
+      if (m.type === "characterData") applyText(m.target);
+      else if (m.type === "attributes") applyAttrs(m.target);
+      else m.addedNodes.forEach(walk);
+    });
+  });
+
+  function start() {
+    observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+    document.addEventListener("click", function (e) {
+      var t = e.target.closest && e.target.closest("[data-lang-toggle]");
+      if (t) setLang(lang === "uz" ? "en" : "uz");
+    });
+    document.addEventListener("change", function (e) {
+      if (e.target.matches && e.target.matches("[data-lang-select]")) setLang(e.target.value);
+    });
+    var first = initialLang();
+    if (first === "uz") setLang("uz"); else { document.documentElement.setAttribute("lang", "en"); paintToggles(); }
+  }
+
+  window.ALTB_I18N = {
+    setLang: setLang,
+    get lang() { return lang; },
+    t: function (en) { var s = String(en); if (lang !== "uz") return s; var t = translateKeepingSpace(s); return t == null ? s : t; },
+    untranslated: function () { return Array.from(missing); }
+  };
+
+  var nativeAlert = window.alert;
+  window.alert = function (m) { return nativeAlert.call(window, window.ALTB_I18N.t(m)); };
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+})();
+</script>
+<!-- ALTB-I18N-END -->
+</body></html>
