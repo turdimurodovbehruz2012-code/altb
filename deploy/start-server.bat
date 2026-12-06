@@ -1,4 +1,4 @@
 @echo off
 rem ALTB backend + tunnelni ishga tushirish (oyna ko'rinmaydi)
-start "" /min powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "C:\Users\behruz\altb-server\altb-daemon.ps1"
+start "" "C:\Users\behruz\Desktop\jprq-full-project\backend-auth\.venv\Scripts\pythonw.exe" "C:\Users\behruz\altb-server\keepalive.py"
 exit
