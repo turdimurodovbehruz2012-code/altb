@@ -1,5 +1,5 @@
-﻿{
-    "api_base":  "https://cincinnati-recall-been-tiffany.trycloudflare.com/api",
-    "updated_at":  "2026-12-07T10:28:55Z",
-    "note":  "Backend manzili. Tunnel URL o\u0027zgarsa, keepalive.py shu faylni avtomatik yangilaydi."
+{
+  "api_base": "https://cincinnati-recall-been-tiffany.trycloudflare.com/api",
+  "updated_at": "2026-12-07T10:29:22Z",
+  "note": "Backend manzili. Tunnel URL o'zgarsa, keepalive.py shu faylni avtomatik yangilaydi."
 }
