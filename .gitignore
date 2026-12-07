@@ -14,3 +14,5 @@ dist-final/
 dist-*/
 .env.*
 !.env.example
+# Google OAuth kalitlari (build ichiga kiradi, repo'ga emas)
+google-config.json

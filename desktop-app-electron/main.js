@@ -71,7 +71,7 @@ let mainWindow;
 // tunnel URL o'zgarsa ilovani qayta build qilish shart emas.
 // Ishlab chiqishda muhit o'zgaruvchisi bilan almashtirish mumkin:
 //   ALTB_API_BASE=http://localhost:8000/api
-const DEFAULT_API_BASE = "https://geology-charm-samuel-poison.trycloudflare.com/api";
+const DEFAULT_API_BASE = "https://ahead-extremely-fairfield-lounge.trycloudflare.com/api";
 const REMOTE_CONFIG_URL = "https://raw.githubusercontent.com/turdimurodovbehruz2012-code/altb/main/site-config.json";
 let remoteApiBase = null;
 function apiBase() {
@@ -186,12 +186,18 @@ handle("activate-license", async (event, { key }) => {
 // -----------------------------------------------------------------
 // GOOGLE ORQALI KIRISH — PKCE bilan, tizim brauzeri orqali (ilova ichida emas)
 // -----------------------------------------------------------------
-// Google Cloud Console'da "OAuth client ID" -> "Desktop app" turini
-// yaratib, shu yerga qo'ying: https://console.cloud.google.com/apis/credentials
-const GOOGLE_CLIENT_ID = "YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com";
-// Google'ning "Desktop app" turida bu maxfiy hisoblanmaydi, lekin Google ba'zan baribir
-// talab qiladi ("client_secret is missing" xatosi). Shunda shu yerga yozing.
-const GOOGLE_CLIENT_SECRET = "";
+// Kalitlar repo'ga commit qilinmaydi (GitHub push protection bloklaydi).
+// Build vaqtida `google-config.json` ilova ichiga (asar'ga) qo'shiladi;
+// muhit o'zgaruvchilari bilan ham almashtirish mumkin.
+let GOOGLE_CLIENT_ID = "YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com";
+let GOOGLE_CLIENT_SECRET = "";
+try {
+  const googleCfg = JSON.parse(fs.readFileSync(path.join(__dirname, "google-config.json"), "utf8"));
+  if (googleCfg.client_id) GOOGLE_CLIENT_ID = googleCfg.client_id;
+  if (googleCfg.client_secret) GOOGLE_CLIENT_SECRET = googleCfg.client_secret;
+} catch (_) { /* google-config.json yo'q — Google kirish o'chirilgan */ }
+if (process.env.ALTB_GOOGLE_CLIENT_ID) GOOGLE_CLIENT_ID = process.env.ALTB_GOOGLE_CLIENT_ID;
+if (process.env.ALTB_GOOGLE_CLIENT_SECRET) GOOGLE_CLIENT_SECRET = process.env.ALTB_GOOGLE_CLIENT_SECRET;
 
 function base64url(buf) {
   return buf.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");

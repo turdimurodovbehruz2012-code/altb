@@ -13,11 +13,15 @@
 | Windows installer | https://github.com/turdimurodovbehruz2012-code/altb/releases/latest/download/ALTB-Setup.exe |
 | Manba kodi | https://github.com/turdimurodovbehruz2012-code/altb |
 
+- **Google bilan kirish (v1.0.3):** OAuth Client ID ulandi (Google loyihasi `banded-oven-517001-i8`,
+  project number `778279795173`). Ilovadagi **Continue with Google** tugmasi endi sozlangan; backend
+  tokenni `aud` bo'yicha tekshiradi. OAuth consent screen'da ilova "Testing" bo'lsa, faqat Test users
+  ro'yxatidagi hisoblar kira oladi — hammaga ochish uchun **Publish app** qiling.
 - **Ilova ishga tushmasligi tuzatildi (v1.0.2):** `main.js`da takroriy IPC handlerlar olib tashlandi;
   endi o'rnatgandan keyin ilova darhol ochiladi. IPC ro'yxatdan o'tkazish ham xavfsiz qilindi.
 - **Portable versiya:** yuklab olib, ustiga ikki marta bosish kifoya — o'rnatish shart emas.
   Agar eski ALTB jarayonlari qotib qolgan bo'lsa, aynan shu variant ishlaydi.
-- **Installer:** `desktop-app-electron/dist-final/ALTB-Setup.exe` (GitHub Release `v1.0.2`, one-click).
+- **Installer:** `desktop-app-electron/dist-final/ALTB-Setup.exe` (GitHub Release `v1.0.3`, one-click).
   Eski qotib qolgan ALTB jarayonlari bo'lsa, avval kompyuterni qayta yoqing.
 - **Backend:** Django + waitress, Cloudflare quick tunnel orqali ochiladi. Tunnel manzili repo'dagi
   `site-config.json`da saqlanadi; sayt va ilova ishga tushganda shu fayldan o'qiydi.
