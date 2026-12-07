@@ -10,5 +10,7 @@ node_modules/
 *.sqlite3
 staticfiles/
 dist/
+dist-final/
+dist-*/
 .env.*
 !.env.example

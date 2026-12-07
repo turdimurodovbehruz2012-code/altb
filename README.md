@@ -2,16 +2,23 @@
 
 > Bu fayl faqat **joriy holatni** tasvirlaydi. Eski bosqichlar yozuvi `docs/HISTORY.md`da (ba'zi joylari eskirgan, unga tayanmang).
 
-## 🚀 Jonli deployment (2026-12-06)
+## 🚀 Jonli deployment (2026-12-07)
 
 | Nima | Manzil |
 | --- | --- |
 | Sayt | https://altb-project.vercel.app |
 | Kirish / taklif | https://altb-project.vercel.app/join.html |
 | Shikoyat | https://altb-project.vercel.app/abuse.html |
+| Windows (portable, o'rnatishsiz) | https://github.com/turdimurodovbehruz2012-code/altb/releases/latest/download/ALTB-Portable.exe |
 | Windows installer | https://github.com/turdimurodovbehruz2012-code/altb/releases/latest/download/ALTB-Setup.exe |
 | Manba kodi | https://github.com/turdimurodovbehruz2012-code/altb |
 
+- **Ilova ishga tushmasligi tuzatildi (v1.0.2):** `main.js`da takroriy IPC handlerlar olib tashlandi;
+  endi o'rnatgandan keyin ilova darhol ochiladi. IPC ro'yxatdan o'tkazish ham xavfsiz qilindi.
+- **Portable versiya:** yuklab olib, ustiga ikki marta bosish kifoya — o'rnatish shart emas.
+  Agar eski ALTB jarayonlari qotib qolgan bo'lsa, aynan shu variant ishlaydi.
+- **Installer:** `desktop-app-electron/dist-final/ALTB-Setup.exe` (GitHub Release `v1.0.2`, one-click).
+  Eski qotib qolgan ALTB jarayonlari bo'lsa, avval kompyuterni qayta yoqing.
 - **Backend:** Django + waitress, Cloudflare quick tunnel orqali ochiladi. Tunnel manzili repo'dagi
   `site-config.json`da saqlanadi; sayt va ilova ishga tushganda shu fayldan o'qiydi.
 - **Kompyuter qayta yoqilganda:** Desktop'dagi **`ALTB Server.bat`** faylini ishga tushiring. U backend va
@@ -19,7 +26,6 @@
   (Windows bu kompyuterda Startup papkasi va Task Scheduler'ga yozishga ruxsat bermadi.)
 - **Email:** hozircha demo rejim (`ALTB_DEMO_CODE=true`) — tasdiqlash kodi API javobida ham qaytadi va
   sayt/ilova uni ko'rsatadi. Gmail app password qo'shilgach, `ALTB_DEMO_CODE=false` qilish kifoya.
-- **Installer:** `desktop-app-electron/dist/ALTB-Setup.exe` (GitHub Release `v1.0.0`).
 
 ```
 jprq-full-project/
