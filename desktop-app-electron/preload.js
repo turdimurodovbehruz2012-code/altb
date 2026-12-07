@@ -72,8 +72,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
   exportRequests: () => ipcRenderer.invoke("export-requests"),
   getRequestDetail: (requestId) => ipcRenderer.invoke("get-request-detail", { requestId }),
   replayRequest: (requestId) => ipcRenderer.invoke("replay-request", { requestId }),
-  getRequestDetail: (requestId) => ipcRenderer.invoke("get-request-detail", { requestId }),
-  replayRequest: (requestId) => ipcRenderer.invoke("replay-request", { requestId }),
 
   // ALTB Relay (*.altb.dev)
   getRelayConfig: () => ipcRenderer.invoke("get-relay-config"),

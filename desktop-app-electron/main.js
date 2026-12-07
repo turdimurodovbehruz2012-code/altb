@@ -20,6 +20,17 @@ const { autoUpdater } = require("electron-updater");
 const store = new Store();
 
 // -----------------------------------------------------------------
+// IPC XAVFSIZ RO'YXATDAN O'TKAZISH
+// Bir xil kanal ikki marta ro'yxatdan o'tkazilsa, Electron butun ilovani
+// ishga tushirmay qo'yadi ("Attempted to register a second handler").
+// Shu sabab avval eski handlerni olib tashlab, keyin yangisini qo'shamiz.
+// -----------------------------------------------------------------
+function handle(channel, listener) {
+  try { ipcMain.removeHandler(channel); } catch (e) { /* handler yo'q edi */ }
+  ipcMain.handle(channel, listener);
+}
+
+// -----------------------------------------------------------------
 // XATO JURNALI (crash reporting) — mahalliy fayl, foydalanuvchi maxfiyligi
 // buzilmasin deb, hech narsa avtomatik tashqariga yuborilmaydi. Muammo
 // bo'lganda foydalanuvchi shu faylni sizga yuborishi mumkin.
@@ -143,9 +154,9 @@ function httpPostJson(urlStr, bodyObj, timeoutMs = 75000) {
   });
 }
 
-ipcMain.handle("get-license-status", () => getLicenseState());
+handle("get-license-status", () => getLicenseState());
 
-ipcMain.handle("activate-license", async (event, { key }) => {
+handle("activate-license", async (event, { key }) => {
   const deviceId = getDeviceId();
 
   try {
@@ -186,7 +197,7 @@ function base64url(buf) {
   return buf.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-ipcMain.handle("google-login", async () => {
+handle("google-login", async () => {
   if (GOOGLE_CLIENT_ID.startsWith("YOUR_")) {
     throw new Error("Google sign-in isn't configured yet. Add GOOGLE_CLIENT_ID in main.js (see README).");
   }
@@ -338,7 +349,7 @@ async function syncLicenseFromAccount() {
   return { synced: true, plan: after.plan, changed: before.plan !== after.plan || before.key !== after.key };
 }
 
-ipcMain.handle("sync-license", () => syncLicenseFromAccount());
+handle("sync-license", () => syncLicenseFromAccount());
 
 // -----------------------------------------------------------------
 // SOZLAMALAR — haqiqatan ishlaydigan ikkita tugma
@@ -362,22 +373,22 @@ function setPref(key, value) {
   return false;                                         // noma'lum kalit: hech narsa saqlanmaydi
 }
 
-ipcMain.handle("get-prefs", () => getPrefs());
-ipcMain.handle("set-pref", (event, { key, value }) => setPref(key, value));
+handle("get-prefs", () => getPrefs());
+handle("set-pref", (event, { key, value }) => setPref(key, value));
 
-ipcMain.handle("get-account", () => ({
+handle("get-account", () => ({
   email: store.get("accountEmail", null),
   name: store.get("accountName", ""),
   picture: store.get("accountPicture", ""),
 }));
 
-ipcMain.handle("sign-out", () => {
+handle("sign-out", () => {
   signOutLocal();
   return true;
 });
 
 // EMAIL + KOD orqali kirish — Google'siz muqobil yo'l
-ipcMain.handle("send-login-code", async (event, { email }) => {
+handle("send-login-code", async (event, { email }) => {
   try {
     const { status, body } = await httpPostJson(`${apiBase()}/auth/send-code/`, { email });
     if (status !== 200) return { ok: false, error: body.error || "Couldn't send code." };
@@ -387,7 +398,7 @@ ipcMain.handle("send-login-code", async (event, { email }) => {
   }
 });
 
-ipcMain.handle("verify-login-code", async (event, { email, code }) => {
+handle("verify-login-code", async (event, { email, code }) => {
   try {
     const { status, body } = await httpPostJson(`${apiBase()}/auth/verify-code/`, {
       email, code, referral_code: store.get("pendingReferralCode", ""),
@@ -401,7 +412,7 @@ ipcMain.handle("verify-login-code", async (event, { email, code }) => {
   }
 });
 
-ipcMain.handle("deactivate-license", async () => {
+handle("deactivate-license", async () => {
   const lic = store.get("license");
   // Kalitni serverda ham bo'shatamiz, aks holda uni boshqa qurilmada faollashtirib bo'lmaydi.
   // Tarmoq bo'lmasa lokal o'chirish baribir bajariladi (server tomoni bog'langan holda qoladi).
@@ -416,31 +427,9 @@ ipcMain.handle("deactivate-license", async () => {
 // -----------------------------------------------------------------
 // TAKLIF QILISH TIZIMI (Referral) — ilova ichida ko'rsatish
 // -----------------------------------------------------------------
-ipcMain.handle("get-referral-email", () => store.get("referralEmail", null));
+handle("get-referral-email", () => store.get("referralEmail", null));
 
-ipcMain.handle("get-referral-status", async (event, { email }) => {
-  const targetEmail = email || store.get("referralEmail");
-  if (!targetEmail) return { error: "No email set yet." };
-
-  try {
-    const { status, body } = await httpPostJson(`${apiBase()}/referral/status/`, {
-      email: targetEmail,
-    });
-    if (status !== 200) return { error: body.error || "Couldn't load referral status." };
-
-    store.set("referralEmail", targetEmail); // keyingi safar qayta so'ramaslik uchun eslab qolamiz
-    return { ok: true, ...body, email: targetEmail };
-  } catch (err) {
-    return { error: "Couldn't reach the server: " + err.message };
-  }
-});
-
-// -----------------------------------------------------------------
-// TAKLIF QILISH TIZIMI (Referral) — ilova ichida ko'rsatish
-// -----------------------------------------------------------------
-ipcMain.handle("get-referral-email", () => store.get("referralEmail", null));
-
-ipcMain.handle("get-referral-status", async (event, { email }) => {
+handle("get-referral-status", async (event, { email }) => {
   const targetEmail = email || store.get("referralEmail");
   if (!targetEmail) return { error: "No email set yet." };
 
@@ -473,12 +462,12 @@ try {
   WebSocket = null; // 'ws' hali o'rnatilmagan bo'lsa, relay xususiyati sokin o'chirilgan bo'ladi
 }
 
-ipcMain.handle("get-relay-config", () => ({
+handle("get-relay-config", () => ({
   relayUrl: store.get("relayUrl", RELAY_URL),
   relayDomain: store.get("relayDomain", RELAY_PUBLIC_DOMAIN),
 }));
 
-ipcMain.handle("set-relay-config", (event, { relayUrl, relayDomain }) => {
+handle("set-relay-config", (event, { relayUrl, relayDomain }) => {
   if (relayUrl) store.set("relayUrl", relayUrl);
   if (relayDomain) store.set("relayDomain", relayDomain);
   return true;
@@ -912,24 +901,24 @@ function setupAutoUpdater() {
   setInterval(maybeCheck, 4 * 60 * 60 * 1000);
 }
 
-ipcMain.handle("install-update-now", () => {
+handle("install-update-now", () => {
   autoUpdater.quitAndInstall();
 });
 
 // -----------------------------------------------------------------
 // XATO JURNALINI KO'RSATISH / RENDERER'DAN XATOLARNI QABUL QILISH
 // -----------------------------------------------------------------
-ipcMain.handle("log-renderer-error", (event, { message, stack }) => {
+handle("log-renderer-error", (event, { message, stack }) => {
   logError("renderer-js-error", stack || message);
 });
 
-ipcMain.handle("open-log-folder", () => {
+handle("open-log-folder", () => {
   const logsDir = path.join(app.getPath("userData"), "logs");
   fs.mkdirSync(logsDir, { recursive: true });
   shell.openPath(logsDir);
 });
 
-ipcMain.handle("get-log-file-size", () => {
+handle("get-log-file-size", () => {
   try {
     const stats = fs.statSync(getLogFilePath());
     return { exists: true, sizeKb: Math.round(stats.size / 1024) };
@@ -1007,7 +996,7 @@ async function ensureCloudflared() {
 // IPC: tizim ruxsatini tekshirish (birinchi tunnel yaratishdan oldin)
 // -----------------------------------------------------------------
 
-ipcMain.handle("request-system-access", async () => {
+handle("request-system-access", async () => {
   try {
     const binPath = await ensureCloudflared();
     // cloudflared borligini va ishga tushirish mumkinligini tekshiramiz
@@ -1024,7 +1013,7 @@ ipcMain.handle("request-system-access", async () => {
   }
 });
 
-ipcMain.handle("get-system-access-status", () => {
+handle("get-system-access-status", () => {
   return store.get("systemAccessGranted", false);
 });
 
@@ -1070,11 +1059,11 @@ function saveToRecentTunnels(config) {
   store.set("recentTunnels", filtered.slice(0, 6)); // faqat oxirgi 6 tasi
 }
 
-ipcMain.handle("get-recent-tunnels", () => store.get("recentTunnels", []));
+handle("get-recent-tunnels", () => store.get("recentTunnels", []));
 
-ipcMain.handle("clear-recent-tunnels", () => { store.set("recentTunnels", []); return true; });
+handle("clear-recent-tunnels", () => { store.set("recentTunnels", []); return true; });
 
-ipcMain.handle("start-tunnel", async (event, { port, domain, protection, useRelay, relaySubdomain, ownDomain }) => {
+handle("start-tunnel", async (event, { port, domain, protection, useRelay, relaySubdomain, ownDomain }) => {
   // PRO XUSUSIYAT: bir vaqtda nechta tunnel ochish mumkinligi litsenziyaga bog'liq
   const license = getLicenseState();
   const limit = license.tunnelLimit || PLAN_LIMITS.free;
@@ -1248,9 +1237,9 @@ function isCloudflareLoggedIn() {
   return fs.existsSync(certPath);
 }
 
-ipcMain.handle("check-cloudflare-login", () => isCloudflareLoggedIn());
+handle("check-cloudflare-login", () => isCloudflareLoggedIn());
 
-ipcMain.handle("cloudflare-login", async () => {
+handle("cloudflare-login", async () => {
   const binPath = await ensureCloudflared();
   const configDir = getCloudflaredConfigDir();
 
@@ -1341,7 +1330,7 @@ function startNamedTunnel(binPath, port, proxyPort, hostname, tunnelId, proxySer
   })();
 }
 
-ipcMain.handle("stop-tunnel", async (event, { tunnelId }) => {
+handle("stop-tunnel", async (event, { tunnelId }) => {
   const tunnel = runningTunnels.get(tunnelId);
   if (!tunnel) return { stopped: false };
   tunnel.proc.kill();
@@ -1351,7 +1340,7 @@ ipcMain.handle("stop-tunnel", async (event, { tunnelId }) => {
   return { stopped: true };
 });
 
-ipcMain.handle("list-tunnels", () => {
+handle("list-tunnels", () => {
   return Array.from(runningTunnels.entries()).map(([id, t]) => ({
     tunnelId: id,
     port: t.port,
@@ -1363,7 +1352,7 @@ ipcMain.handle("list-tunnels", () => {
 // -----------------------------------------------------------------
 // PRO XUSUSIYAT: so'rovlar tarixini CSV sifatida eksport qilish
 // -----------------------------------------------------------------
-ipcMain.handle("export-requests", async () => {
+handle("export-requests", async () => {
   const license = getLicenseState();
   if (license.plan === "free") {
     throw new Error("Exporting request history is a Pro feature. Upgrade in Settings.");
@@ -1408,7 +1397,7 @@ function findRequestEntry(requestId) {
   return null;
 }
 
-ipcMain.handle("get-request-detail", (event, { requestId }) => {
+handle("get-request-detail", (event, { requestId }) => {
   const found = findRequestEntry(requestId);
   if (!found) return null;
   const { entry } = found;
@@ -1434,7 +1423,7 @@ function safeDecodeBody(base64Body, headers) {
 // -----------------------------------------------------------------
 // PRO XUSUSIYAT: WEBHOOK REPLAY — so'rovni xuddi shundayligicha qayta yuborish
 // -----------------------------------------------------------------
-ipcMain.handle("replay-request", async (event, { requestId }) => {
+handle("replay-request", async (event, { requestId }) => {
   const license = getLicenseState();
   if (license.plan === "free") {
     throw new Error("Replaying requests is a Pro feature. Upgrade in Settings.");
@@ -1475,85 +1464,14 @@ ipcMain.handle("replay-request", async (event, { requestId }) => {
   });
 });
 
-// -----------------------------------------------------------------
-// PRO XUSUSIYAT: Webhook Replay — so'rov tafsilotlarini ko'rish va qayta yuborish
-// -----------------------------------------------------------------
-function findRequestEntry(requestId) {
-  for (const [, tunnel] of runningTunnels) {
-    if (!tunnel.requestLog) continue;
-    const entry = tunnel.requestLog.find((r) => r.requestId === requestId);
-    if (entry) return { entry, tunnel };
-  }
-  return null;
-}
-
-ipcMain.handle("get-request-detail", (event, { requestId }) => {
-  const found = findRequestEntry(requestId);
-  if (!found) throw new Error("Request not found (it may have been trimmed from history).");
-
-  const { entry } = found;
-  return {
-    requestId: entry.requestId,
-    method: entry.method,
-    path: entry.path,
-    status: entry.status,
-    duration: entry.duration,
-    timestamp: entry.timestamp,
-    requestHeaders: entry.requestHeaders,
-    requestBody: Buffer.from(entry.requestBody || "", "base64").toString("utf-8"),
-    responseHeaders: entry.responseHeaders,
-    responseBody: Buffer.from(entry.responseBody || "", "base64").toString("utf-8"),
-  };
-});
-
-ipcMain.handle("replay-request", async (event, { requestId }) => {
-  const license = getLicenseState();
-  if (license.plan === "free") {
-    throw new Error("Replaying requests is a Pro feature. Upgrade in Settings.");
-  }
-
-  const found = findRequestEntry(requestId);
-  if (!found) throw new Error("Request not found (it may have been trimmed from history).");
-
-  const { entry, tunnel } = found;
-  if (!tunnel.proxyPort) throw new Error("This tunnel's local proxy is no longer available.");
-
-  const bodyBuffer = Buffer.from(entry.requestBody || "", "base64");
-
-  return new Promise((resolve, reject) => {
-    const req = http.request(
-      {
-        hostname: "127.0.0.1",
-        port: tunnel.proxyPort,
-        path: entry.path,
-        method: entry.method,
-        headers: entry.requestHeaders,
-      },
-      (res) => {
-        const chunks = [];
-        res.on("data", (c) => chunks.push(c));
-        res.on("end", () => {
-          resolve({
-            status: res.statusCode,
-            body: Buffer.concat(chunks).toString("utf-8"),
-          });
-        });
-      }
-    );
-    req.on("error", (err) => reject(new Error("Replay failed: " + err.message)));
-    req.write(bodyBuffer);
-    req.end();
-  });
-});
-
-ipcMain.handle("open-external", (event, url) => {
+handle("open-external", (event, url) => {
   shell.openExternal(url);
 });
 
-ipcMain.handle("get-app-version", () => app.getVersion());
+handle("get-app-version", () => app.getVersion());
 
-ipcMain.handle("get-onboarding-seen", () => store.get("onboardingSeen", false));
-ipcMain.handle("mark-onboarding-seen", () => { store.set("onboardingSeen", true); return true; });
+handle("get-onboarding-seen", () => store.get("onboardingSeen", false));
+handle("mark-onboarding-seen", () => { store.set("onboardingSeen", true); return true; });
 
 // -----------------------------------------------------------------
 // PORTNI AVTOMATIK ANIQLASH — foydalanuvchi port raqamini bilishi shart emas
@@ -1595,7 +1513,7 @@ function checkPortOpen(port, timeoutMs = 200) {
   });
 }
 
-ipcMain.handle("scan-local-ports", async () => {
+handle("scan-local-ports", async () => {
   const results = await Promise.all(
     COMMON_DEV_PORTS.map(async ({ port, label }) => ({
       port, label, open: await checkPortOpen(port),
