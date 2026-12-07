@@ -326,20 +326,24 @@ kimni kiritmaydi (fail-closed). Token URL'da emas, POST body/header'da yuborilad
 Birinchi haqiqiy urinishda xato chiqishi mumkin. Eng ehtimoli:
 `client_secret is missing` — pastdagi 4-qadamga qarang.
 
-### 🔴 Sizdan kerak (Google kalitlari, ~10 daqiqa)
-1. https://console.cloud.google.com → yangi loyiha yarating
-2. **APIs & Services → OAuth consent screen** → External → ilova nomi "ALTB"
-   → **Test users** ro'yxatiga o'z Gmail'ingizni qo'shing
-   (Testing holatida faqat shu ro'yxatdagilar kira oladi; hammaga ochish
-   uchun keyin "Publish app" bosiladi)
-3. **Credentials → Create credentials → OAuth client ID → Application type:
-   Desktop app** → Client ID'ni nusxalang
-4. `desktop-app-electron/main.js` ichida `GOOGLE_CLIENT_ID` ga yozing. Agar
-   Google "client_secret is missing" desa — `GOOGLE_CLIENT_SECRET` ni ham
-   yozing (Desktop turida bu maxfiy hisoblanmaydi)
-5. Backend `settings.py`ga: `GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID")`
-   va `.env`ga: `GOOGLE_CLIENT_ID=<xuddi shu Client ID>`
-6. Backend'ni qayta ishga tushiring. Model o'zgarmagan — migratsiya kerak emas
+### 🔴 Sizdan kerak (Google kalitlari, ~5 daqiqa)
+
+**Loyiha allaqachon bor:** `banded-oven-517001-i8` (project number `778279795173`).
+Bu ikki qiymat loyihani bildiradi, lekin Google tugmasi uchun yana bitta narsa —
+**OAuth Client ID** — kerak. Usiz Google "qaysi ilova?" ekanini bilmaydi.
+
+1. https://console.cloud.google.com/apis/credentials/consent?project=banded-oven-517001-i8
+   → "Get started" → App name: `ALTB`, support email: o'z Gmail'ingiz,
+   Audience: **External**, contact email: o'zingiz → Create.
+2. https://console.cloud.google.com/auth/clients/create?project=banded-oven-517001-i8
+   → Application type: **Desktop app** → Name: `ALTB Desktop` → Create.
+3. Chiqqan **Client ID**'ni (`...apps.googleusercontent.com`) nusxalab, shu chatga yuboring.
+   Desktop turida Client Secret shart emas.
+4. Men uni `main.js` + backend `.env`ga yozib, yangi build (`v1.0.3`) chiqaraman va saytga qo'yaman.
+
+Eslatma: agar loyihada allaqachon "Desktop" turidagi OAuth client bo'lsa, 2-qadamni
+o'tkazib yuborib, o'sha Client ID'ni yuboring. Web turidagi client bo'lsa, Client Secret
+ham kerak bo'ladi.
 
 ---
 
