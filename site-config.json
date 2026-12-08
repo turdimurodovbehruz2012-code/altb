@@ -1,5 +1,5 @@
 {
-  "api_base": "https://success-award-liverpool-globe.trycloudflare.com/api",
-  "updated_at": "2026-12-08T02:37:28Z",
+  "api_base": "https://sql-keeps-rebel-goat.trycloudflare.com/api",
+  "updated_at": "2026-12-08T07:29:42Z",
   "note": "Backend manzili. Tunnel URL o'zgarsa, keepalive.py shu faylni avtomatik yangilaydi."
 }
