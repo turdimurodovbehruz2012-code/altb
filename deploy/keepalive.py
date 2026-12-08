@@ -4,6 +4,11 @@ Har 60 soniyada holatni tekshiradi, kerak bo'lsa waitress va cloudflared'ni
 qayta ishga tushiradi. Tunnel URL o'zgarsa, repo'dagi site-config.json'ni
 yangilab GitHub'ga push qiladi.
 
+Tunnel "Unauthorized: Tunnel not found" holatiga tushib qolsa (Cloudflare
+quick tunnel'ni bekor qilganda), cloudflared jarayoni tirik bo'lsa ham
+ulanish tiklanmaydi. Shuning uchun ketma-ket muvaffaqiyatsiz tekshiruvdan
+keyin cloudflared majburan qayta ishga tushiriladi.
+
 Ishga tushirish: Desktop'dagi "ALTB Server.bat" yoki:
     pythonw.exe C:\\Users\\behruz\\altb-server\\keepalive.py
 """
@@ -26,6 +31,7 @@ TUNNEL_LOG = os.path.join(SERVER, "tunnel.log")
 START_LOG = os.path.join(SERVER, "start.log")
 HEALTH = "http://127.0.0.1:8000/api/health/"
 CREATE_NO_WINDOW = 0x08000000
+MAX_TUNNEL_FAILURES = 2
 
 
 def log(msg):
@@ -56,6 +62,17 @@ def process_running(image):
         return image.lower() in out.lower()
     except Exception:
         return False
+
+
+def kill_cloudflared():
+    try:
+        subprocess.run(
+            ["taskkill", "/F", "/IM", "cloudflared.exe"],
+            capture_output=True, text=True, timeout=20,
+            creationflags=CREATE_NO_WINDOW,
+        )
+    except Exception as exc:
+        log("cloudflared kill failed: %s" % exc)
 
 
 def spawn(cmd, cwd):
@@ -137,6 +154,7 @@ def main():
         return
 
     log("keepalive started")
+    tunnel_failures = 0
     while True:
         try:
             if not healthy(HEALTH):
@@ -156,11 +174,31 @@ def main():
 
             url = tunnel_url()
             if url and healthy(url + "/api/health/", 10):
+                tunnel_failures = 0
                 update_config(url)
             elif url:
-                log("tunnel health check failed: %s" % url)
+                tunnel_failures += 1
+                log("tunnel health check failed (%d/%d): %s"
+                    % (tunnel_failures, MAX_TUNNEL_FAILURES, url))
+                if tunnel_failures >= MAX_TUNNEL_FAILURES:
+                    log("restarting cloudflared after repeated tunnel failures")
+                    kill_cloudflared()
+                    time.sleep(3)
+                    spawn([CLOUDFLARED, "tunnel", "--url", "http://127.0.0.1:8000",
+                           "--no-autoupdate", "--logfile", TUNNEL_LOG], SERVER)
+                    tunnel_failures = 0
+                    time.sleep(12)
             else:
-                log("tunnel URL not found yet")
+                tunnel_failures += 1
+                log("tunnel URL not found yet (%d/%d)" % (tunnel_failures, MAX_TUNNEL_FAILURES))
+                if tunnel_failures >= MAX_TUNNEL_FAILURES:
+                    log("restarting cloudflared: no tunnel URL")
+                    kill_cloudflared()
+                    time.sleep(3)
+                    spawn([CLOUDFLARED, "tunnel", "--url", "http://127.0.0.1:8000",
+                           "--no-autoupdate", "--logfile", TUNNEL_LOG], SERVER)
+                    tunnel_failures = 0
+                    time.sleep(12)
         except Exception as exc:
             log("loop error: %s" % exc)
 
