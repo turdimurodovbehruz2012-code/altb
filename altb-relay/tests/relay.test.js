@@ -75,6 +75,23 @@ function get(port, host, path = "/") {
   ok(res.headers["x-altb-report-abuse"], "javobda shikoyat havolasi bor");
   ok(!res.headers["transfer-encoding"] && res.headers["content-length"] === String(res.body.length), "hop-by-hop sarlavhalar tozalanadi, content-length to'g'ri");
 
+  // Cloudflare Worker Host header'ni o'zgartira olmaydi, shuning uchun asl host X-Altb-Host da keladi.
+  const viaEdge = await new Promise((resolve, reject) => {
+    http.get({ host: "127.0.0.1", port, path: "/edge", headers: { Host: "altb-relay.onrender.com", "X-Altb-Host": "behruz.altb.dev" } }, (res) => {
+      let b = ""; res.on("data", (c) => (b += c)); res.on("end", () => resolve({ status: res.statusCode, body: b }));
+    }).on("error", reject);
+  });
+  ok(viaEdge.status === 200 && viaEdge.body === "hello /edge https", "X-Altb-Host orqali wildcard edge routing ishlaydi");
+
+  const pong = await new Promise((resolve, reject) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/connect`);
+    ws.on("open", () => ws.send(JSON.stringify({ type: "ping" })));
+    ws.on("message", (raw) => { const m = JSON.parse(raw); if (m.type === "pong") { ws.close(); resolve(true); } });
+    ws.on("error", reject);
+    setTimeout(() => reject(new Error("pong timeout")), 3000);
+  }).catch(() => false);
+  ok(pong === true, "ping -> pong (bulutdagi relay uxlab qolmaydi)");
+
   ok((await get(port, "nobody.altb.dev")).status === 404, "noma'lum nom -> 404");
   ok((await get(port, "a.b.altb.dev")).status === 404, "ichki subdomen (a.b.altb.dev) -> 404");
 

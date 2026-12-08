@@ -74,6 +74,8 @@ let mainWindow;
 const DEFAULT_API_BASE = "https://ahead-extremely-fairfield-lounge.trycloudflare.com/api";
 const REMOTE_CONFIG_URL = "https://raw.githubusercontent.com/turdimurodovbehruz2012-code/altb/main/site-config.json";
 let remoteApiBase = null;
+let remoteRelayUrl = null;
+let remoteRelayDomain = null;
 function apiBase() {
   return (process.env.ALTB_API_BASE || remoteApiBase || store.get("apiBaseCache", "") || DEFAULT_API_BASE).replace(/\/+$/, "");
 }
@@ -88,6 +90,13 @@ async function loadRemoteConfig() {
     if (j && typeof j.api_base === "string" && /^https:\/\//.test(j.api_base)) {
       remoteApiBase = j.api_base.replace(/\/+$/, "");
       store.set("apiBaseCache", remoteApiBase);
+    }
+    // Relay manzilini build qilmasdan almashtirish imkoniyati (bulutga ko'chganda kerak).
+    if (j && typeof j.relay_url === "string" && /^wss:\/\/[^\s]+$/i.test(j.relay_url)) {
+      remoteRelayUrl = j.relay_url;
+    }
+    if (j && typeof j.relay_domain === "string" && /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?\.[a-z]{2,}$/i.test(j.relay_domain)) {
+      remoteRelayDomain = j.relay_domain.toLowerCase();
     }
   } catch (e) { /* offline: cache yoki default ishlatiladi */ }
 }
@@ -458,8 +467,16 @@ handle("get-referral-status", async (event, { email }) => {
 // Bu ngrok/jprq.io qanday ishlaganining aynan o'zi: bitta domen
 // (masalan altb.dev), bitta markaziy server orqali. Domen sotib
 // olinib, relay-server joylashtirilgach, shu manzilni yangilang:
-const RELAY_URL = store.get("relayUrl", "ws://localhost:4000/connect");
-const RELAY_PUBLIC_DOMAIN = store.get("relayDomain", "jprq.run");
+const DEFAULT_RELAY_URL = "ws://localhost:4000/connect";
+const DEFAULT_RELAY_DOMAIN = "jprq.run";
+
+// Ustuvorlik: muhit o'zgaruvchisi -> foydalanuvchi sozlamasi -> remote config -> build default.
+function relayUrl() {
+  return process.env.ALTB_RELAY_URL || store.get("relayUrl", "") || remoteRelayUrl || DEFAULT_RELAY_URL;
+}
+function relayDomainDefault() {
+  return store.get("relayDomain", "") || remoteRelayDomain || DEFAULT_RELAY_DOMAIN;
+}
 
 let WebSocket;
 try {
@@ -469,8 +486,8 @@ try {
 }
 
 handle("get-relay-config", () => ({
-  relayUrl: store.get("relayUrl", RELAY_URL),
-  relayDomain: store.get("relayDomain", RELAY_PUBLIC_DOMAIN),
+  relayUrl: relayUrl(),
+  relayDomain: relayDomainDefault(),
 }));
 
 handle("set-relay-config", (event, { relayUrl, relayDomain }) => {
@@ -493,11 +510,12 @@ function startRelayTunnel(proxyPort, tunnelId, requestedSubdomain, customDomain,
       return;
     }
 
-    const url = store.get("relayUrl", RELAY_URL);
-    const domain = relayDomain || store.get("relayDomain", RELAY_PUBLIC_DOMAIN);
+    const url = relayUrl();
+    const domain = relayDomain || relayDomainDefault();
     const ws = new WebSocket(url);
     let settled = false;
-    const fail = (err) => { if (settled) return; settled = true; clearTimeout(timeout); try { ws.close(); } catch (e) {} reject(err); };
+    let pingTimer = null;
+    const fail = (err) => { if (settled) return; settled = true; if (pingTimer) { clearInterval(pingTimer); pingTimer = null; } clearTimeout(timeout); try { ws.close(); } catch (e) {} reject(err); };
 
     // Ulanish 15 s ichida ochilmasa — relay ishlamayapti. Backend uyg'onishi uchun esa 80 s kutamiz.
     let timeout = setTimeout(() => {
@@ -536,6 +554,11 @@ function startRelayTunnel(proxyPort, tunnelId, requestedSubdomain, customDomain,
           ? `https://${msg.subdomain}`
           : `https://${msg.subdomain}.${msg.domain || domain}`);
         runningTunnels.set(tunnelId, { proc: { kill: () => ws.close() }, port: null, url: publicUrl, proxyServer: null, relayWs: ws });
+        // Bulutdagi relay (Render/Cloudflare) bo'sh ulanishni uzmasligi uchun 25 s da ping.
+        if (pingTimer) clearInterval(pingTimer);
+        pingTimer = setInterval(() => {
+          try { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "ping" })); } catch (e) {}
+        }, 25000);
         resolve({ tunnelId, url: publicUrl, plan: msg.plan || "free", trialEndsAt: msg.trialEndsAt || null });
         return;
       }
@@ -580,6 +603,7 @@ function startRelayTunnel(proxyPort, tunnelId, requestedSubdomain, customDomain,
     ws.on("error", (err) => fail(err));
 
     ws.on("close", () => {
+      if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
       if (!settled) { fail(new Error("The ALTB relay closed the connection.")); return; }
       if (!runningTunnels.has(tunnelId)) return;
       if (mainWindow) mainWindow.webContents.send("tunnel-closed", { tunnelId });

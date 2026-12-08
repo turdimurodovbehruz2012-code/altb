@@ -146,7 +146,9 @@ function createRelay(opts = {}) {
       return plain(res, connections.has(domain) && !blocked.has(domain) ? 200 : 403, connections.has(domain) ? "ok" : "unknown domain");
     }
 
-    const key = keyFromHost(req.headers.host);
+    // Cloudflare Worker orqali kelganda Host header relay hostiga o'zgaradi.
+    // Shuning uchun asl host X-Altb-Host / X-Forwarded-Host da keladi.
+    const key = keyFromHost(req.headers["x-altb-host"] || req.headers["x-forwarded-host"] || req.headers.host);
     if (key && blocked.has(key)) return plain(res, 451, "This address was suspended for violating the ALTB acceptable use policy.");
     const conn = key ? connections.get(key) : null;
     if (!conn) return plain(res, 404, `No active tunnel for "${key || ""}". Is the ALTB app running?\n\nReport abuse: ${cfg.abuseUrl}`);
@@ -196,6 +198,13 @@ function createRelay(opts = {}) {
     ws.on("message", async (raw) => {
       let msg;
       try { msg = JSON.parse(raw.toString()); } catch (e) { return; }
+
+      if (msg.type === "ping") {
+        // Render bepul xizmati 15 daqiqa trafiksiz uxlaydi, Cloudflare esa bo'sh
+        // WebSocket'ni 100 soniyada uzadi. Ilova har 25 s da ping yuboradi.
+        try { ws.send(JSON.stringify({ type: "pong", t: Date.now() })); } catch (e) {}
+        return;
+      }
 
       if (msg.type === "register") {
         if (boundName || registering) return;

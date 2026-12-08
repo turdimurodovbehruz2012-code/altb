@@ -1,0 +1,17 @@
+name = "altb-wildcard"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+PUBLIC_DOMAIN = "altb.dev"
+RELAY_HOST = "altb-relay.onrender.com"
+BACKEND_HOST = "altb-backend.onrender.com"
+LANDING_URL = "https://altb-project.vercel.app"
+
+[[routes]]
+pattern = "altb.dev/*"
+zone_name = "altb.dev"
+
+[[routes]]
+pattern = "*.altb.dev/*"
+zone_name = "altb.dev"

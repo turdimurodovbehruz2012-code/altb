@@ -241,6 +241,18 @@ Bepul web servis 15 daqiqa trafiksiz qolsa uxlaydi, uyg'onishi ~30–60 soniya, 
 soat limiti ham bor. Uxlamasligi uchun pullik Starter (taxminan $7/oy, Render sahifasida
 tekshiring) kerak. Hozircha ilova bu kutishni foydalanuvchiga tushuntiradi.
 
+### Bepul bulut rejasi (0 so'm)
+
+To'liq bepul zanjir tayyorlandi: Student Pack domeni (`altb.dev` / `altb.me`) +
+Cloudflare (DNS/SSL/wildcard Worker) + Render (backend va relay) + Neon (baza).
+Qadamlar: [`deploy/FREE-CLOUD.md`](deploy/FREE-CLOUD.md), wildcard Worker:
+[`deploy/cloudflare-worker`](deploy/cloudflare-worker).
+
+Muhim: relay bepul tarifda uxlab qolmasligi uchun ilova tunnel ochiq turganda
+har 25 soniyada `{"type":"ping"}` yuboradi; Cloudflare'ning 100 soniyalik bo'sh
+WebSocket uzilishi ham shu bilan yopiladi. Relay manzili endi `site-config.json`
+dagi `relay_url` orqali build qilmasdan ham almashadi.
+
 ### Qadamlar (tartib bilan)
 0. **Gmail App Password'ni almashtiring.** Tekshiruv paytida uning qiymati mening tool
    natijamda chiqib qoldi. Yangisi 1 daqiqa: https://myaccount.google.com/apppasswords
