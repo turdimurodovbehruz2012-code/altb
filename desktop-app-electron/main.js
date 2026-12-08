@@ -459,7 +459,7 @@ handle("get-referral-status", async (event, { email }) => {
 // (masalan altb.dev), bitta markaziy server orqali. Domen sotib
 // olinib, relay-server joylashtirilgach, shu manzilni yangilang:
 const RELAY_URL = store.get("relayUrl", "ws://localhost:4000/connect");
-const RELAY_PUBLIC_DOMAIN = store.get("relayDomain", "altb.dev");
+const RELAY_PUBLIC_DOMAIN = store.get("relayDomain", "jprq.run");
 
 let WebSocket;
 try {
@@ -479,7 +479,7 @@ handle("set-relay-config", (event, { relayUrl, relayDomain }) => {
   return true;
 });
 
-function startRelayTunnel(proxyPort, tunnelId, requestedSubdomain, customDomain) {
+function startRelayTunnel(proxyPort, tunnelId, requestedSubdomain, customDomain, relayDomain) {
   return new Promise((resolve, reject) => {
     if (!WebSocket) {
       reject(new Error("Relay support isn't installed. Run: npm install ws"));
@@ -494,7 +494,7 @@ function startRelayTunnel(proxyPort, tunnelId, requestedSubdomain, customDomain)
     }
 
     const url = store.get("relayUrl", RELAY_URL);
-    const domain = store.get("relayDomain", RELAY_PUBLIC_DOMAIN);
+    const domain = relayDomain || store.get("relayDomain", RELAY_PUBLIC_DOMAIN);
     const ws = new WebSocket(url);
     let settled = false;
     const fail = (err) => { if (settled) return; settled = true; clearTimeout(timeout); try { ws.close(); } catch (e) {} reject(err); };
@@ -506,7 +506,7 @@ function startRelayTunnel(proxyPort, tunnelId, requestedSubdomain, customDomain)
     }, 15000);
 
     ws.on("open", () => {
-      ws.send(JSON.stringify({ type: "register", token, subdomain: requestedSubdomain || "", customDomain: customDomain || "" }));
+      ws.send(JSON.stringify({ type: "register", token, subdomain: requestedSubdomain || "", customDomain: customDomain || "", domain }));
     });
 
     ws.on("message", (raw) => {
@@ -532,9 +532,9 @@ function startRelayTunnel(proxyPort, tunnelId, requestedSubdomain, customDomain)
       if (msg.type === "registered") {
         settled = true;
         clearTimeout(timeout);
-        const publicUrl = msg.isCustomDomain
+        const publicUrl = msg.url || (msg.isCustomDomain
           ? `https://${msg.subdomain}`
-          : `https://${msg.subdomain}.${domain}`;
+          : `https://${msg.subdomain}.${msg.domain || domain}`);
         runningTunnels.set(tunnelId, { proc: { kill: () => ws.close() }, port: null, url: publicUrl, proxyServer: null, relayWs: ws });
         resolve({ tunnelId, url: publicUrl, plan: msg.plan || "free", trialEndsAt: msg.trialEndsAt || null });
         return;
@@ -1069,7 +1069,7 @@ handle("get-recent-tunnels", () => store.get("recentTunnels", []));
 
 handle("clear-recent-tunnels", () => { store.set("recentTunnels", []); return true; });
 
-handle("start-tunnel", async (event, { port, domain, protection, useRelay, relaySubdomain, ownDomain }) => {
+handle("start-tunnel", async (event, { port, domain, protection, useRelay, relaySubdomain, ownDomain, relayDomain }) => {
   // PRO XUSUSIYAT: bir vaqtda nechta tunnel ochish mumkinligi litsenziyaga bog'liq
   const license = getLicenseState();
   const limit = license.tunnelLimit || PLAN_LIMITS.free;
@@ -1085,13 +1085,13 @@ handle("start-tunnel", async (event, { port, domain, protection, useRelay, relay
   const tunnelId = `${port}-${Date.now()}`;
   const detectedName = await detectProjectName(port); // orqa fonda sahifa nomini o'qishga urinamiz
 
-  saveToRecentTunnels({ port, domain: domain || "", useRelay: !!useRelay, name: detectedName });
+  saveToRecentTunnels({ port, domain: domain || "", useRelay: !!useRelay, name: detectedName, relayDomain: relayDomain || "" });
 
   // YO'L 1: ALTB Relay — markazlashtirilgan *.altb.dev subdomen (domen sozlangach ishlaydi)
   if (useRelay) {
     const { server: proxyServer, proxyPort, requestLog } = await createLocalProxy(port, tunnelId, effectiveProtection);
     try {
-      const result = await startRelayTunnel(proxyPort, tunnelId, relaySubdomain, ownDomain);
+      const result = await startRelayTunnel(proxyPort, tunnelId, relaySubdomain, ownDomain, relayDomain);
       const stored = runningTunnels.get(tunnelId);
       if (stored) {
         stored.requestLog = requestLog;

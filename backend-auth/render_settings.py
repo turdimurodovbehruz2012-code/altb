@@ -9,10 +9,13 @@ if _ON_RENDER:
     DEBUG = False
     SECRET_KEY = _os.environ["SECRET_KEY"]                 # yo'q bo'lsa — ochiq xato
     ADMIN_API_KEY = _os.environ.get("ADMIN_API_KEY")
+    ADMIN_PASSWORD = _os.environ.get("ADMIN_PASSWORD", "")
+    ADMIN_SESSION_MAX_AGE = int(_os.environ.get("ADMIN_SESSION_MAX_AGE", "43200"))
     GOOGLE_CLIENT_ID = _os.environ.get("GOOGLE_CLIENT_ID")
     # Relay server (altb-relay) shu kalit bilan /api/tunnel/* ga murojaat qiladi. Ikkala serverda bir xil.
     RELAY_API_KEY = _os.environ.get("RELAY_API_KEY")
     ALTB_PUBLIC_DOMAIN = _os.environ.get("ALTB_PUBLIC_DOMAIN", "altb.dev")
+    ALTB_PUBLIC_DOMAINS = _os.environ.get("ALTB_PUBLIC_DOMAINS", "")
 
     _host = _os.environ.get("RENDER_EXTERNAL_HOSTNAME")
     ALLOWED_HOSTS = ([_host] if _host else []) + [

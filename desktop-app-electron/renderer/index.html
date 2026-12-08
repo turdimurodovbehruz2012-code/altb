@@ -896,10 +896,10 @@
         <div class="settings-row">
           <div style="flex:1;">
             <div class="settings-label">ALTB relay server (advanced)</div>
-            <div class="settings-desc">Powers *.altb.dev addresses. Only change this if you're the developer testing a different relay.</div>
+            <div class="settings-desc">Powers yourname.jprq.run / yourname.altb.live addresses. Only change this if you're the developer testing a different relay.</div>
             <div style="display:flex; gap:8px; margin-top:10px;">
               <input type="text" id="relayUrlInput" placeholder="ws://localhost:4000/connect" style="flex:1; background:rgba(255,255,255,0.04); border:1px solid var(--border); border-radius:8px; padding:9px 12px; font-size:12.5px; color:var(--text); font-family:'SF Mono',Menlo,monospace;">
-              <input type="text" id="relayDomainInput" placeholder="altb.dev" style="width:120px; background:rgba(255,255,255,0.04); border:1px solid var(--border); border-radius:8px; padding:9px 12px; font-size:12.5px; color:var(--text); font-family:'SF Mono',Menlo,monospace;">
+              <input type="text" id="relayDomainInput" placeholder="jprq.run" style="width:120px; background:rgba(255,255,255,0.04); border:1px solid var(--border); border-radius:8px; padding:9px 12px; font-size:12.5px; color:var(--text); font-family:'SF Mono',Menlo,monospace;">
               <button class="btn-secondary" id="saveRelayConfigBtn" style="width:auto; flex:none; padding:8px 14px;">Save</button>
             </div>
           </div>
@@ -957,9 +957,15 @@
         <label style="margin-bottom:0;">Use an ALTB address</label>
         <button class="toggle" id="relayToggle"></button>
       </div>
-      <div class="hint">Get <span id="relayDomainHint">yourname.altb.dev</span> instead of a random trycloudflare.com link. Free for 7 days after you sign in, Pro keeps it.</div>
+      <div class="hint">Get <span id="relayDomainHint">yourname.jprq.run</span> instead of a random trycloudflare.com link. 7 free addresses when you sign in (jprq.run or altb.live).</div>
       <div id="relaySubdomainFields" style="display:none; margin-top:10px;">
-        <input type="text" id="relaySubdomainInput" aria-label="ALTB address name" placeholder="yourname (optional)" style="width:100%; background:rgba(255,255,255,0.04); border:1px solid var(--border); border-radius:8px; padding:10px 12px; font-size:13.5px; color:var(--text); font-family:inherit;">
+        <div style="display:flex; gap:8px;">
+          <input type="text" id="relaySubdomainInput" aria-label="ALTB address name" placeholder="yourname (optional)" style="flex:1; min-width:0; background:rgba(255,255,255,0.04); border:1px solid var(--border); border-radius:8px; padding:10px 12px; font-size:13.5px; color:var(--text); font-family:inherit;">
+          <select id="relayDomainSelect" aria-label="ALTB address suffix" style="width:140px; flex:none; background:rgba(255,255,255,0.04); border:1px solid var(--border); border-radius:8px; padding:10px 8px; font-size:13px; color:var(--text); font-family:'SF Mono',Menlo,monospace;">
+            <option value="jprq.run">.jprq.run</option>
+            <option value="altb.live">.altb.live</option>
+          </select>
+        </div>
         <div id="relayNameMsg" class="hint" role="status" aria-live="polite" style="display:none; color:var(--amber, #F5A524);"></div>
         <div id="relayNameSuggestions" style="display:none; flex-wrap:wrap; gap:6px; margin-top:8px;"></div>
 
@@ -1341,8 +1347,8 @@ function parseRelayError(message) {
 }
 
 function relayPublicDomain() {
-  const hint = document.getElementById("relayDomainHint").textContent || "yourname.altb.dev";
-  return hint.slice(hint.indexOf(".") + 1);
+  const sel = document.getElementById("relayDomainSelect");
+  return (sel && sel.value) || "jprq.run";
 }
 
 function clearRelaySuggestions() {
@@ -1472,6 +1478,7 @@ document.getElementById("confirmTunnelBtn").addEventListener("click", async () =
   const useOwnDomain = document.getElementById("useOwnDomainToggle").checked;
   const ownDomain = useOwnDomain ? document.getElementById("ownDomainInput").value.trim() : "";
   const relaySubdomain = useOwnDomain ? "" : document.getElementById("relaySubdomainInput").value.trim();
+  const relayDomain = relayPublicDomain();
 
   let ok = true;
   if (!validPort(port)) { portField.classList.add("invalid"); ok = false; }
@@ -1501,10 +1508,10 @@ document.getElementById("confirmTunnelBtn").addEventListener("click", async () =
 
   const granted = await window.electronAPI.getSystemAccessStatus();
   if (!granted) {
-    pendingTunnelRequest = { port, domain, protection, useRelay, relaySubdomain, ownDomain };
+    pendingTunnelRequest = { port, domain, protection, useRelay, relaySubdomain, ownDomain, relayDomain };
     permissionModal.classList.add("show");
   } else {
-    await launchTunnel(port, domain, protection, useRelay, relaySubdomain, ownDomain);
+    await launchTunnel(port, domain, protection, useRelay, relaySubdomain, ownDomain, relayDomain);
   }
 });
 
@@ -1527,7 +1534,8 @@ document.getElementById("allowPermissionBtn").addEventListener("click", async ()
   if (granted && pendingTunnelRequest) {
     await launchTunnel(
       pendingTunnelRequest.port, pendingTunnelRequest.domain, pendingTunnelRequest.protection,
-      pendingTunnelRequest.useRelay, pendingTunnelRequest.relaySubdomain, pendingTunnelRequest.ownDomain
+      pendingTunnelRequest.useRelay, pendingTunnelRequest.relaySubdomain, pendingTunnelRequest.ownDomain,
+      pendingTunnelRequest.relayDomain
     );
     pendingTunnelRequest = null;
   } else if (!granted) {
@@ -1535,12 +1543,12 @@ document.getElementById("allowPermissionBtn").addEventListener("click", async ()
   }
 });
 
-async function launchTunnel(port, domain, protection, useRelay, relaySubdomain, ownDomain) {
+async function launchTunnel(port, domain, protection, useRelay, relaySubdomain, ownDomain, relayDomain) {
   toastText.textContent = useRelay ? "Connecting to ALTB relay… (the first connection can take up to a minute)" : `Detecting local server on port ${port}…`;
   toast.classList.add("show");
 
   try {
-    const result = await window.electronAPI.startTunnel(port, domain, protection, useRelay, relaySubdomain, ownDomain);
+    const result = await window.electronAPI.startTunnel(port, domain, protection, useRelay, relaySubdomain, ownDomain, relayDomain);
     addTunnelCard(result.tunnelId, result.port, result.url, result.protected, result.name);
     refreshRecentTunnels();
     if (useRelay && result.trialEndsAt) {
@@ -1600,7 +1608,7 @@ async function refreshRecentTunnels() {
     const item = document.createElement("div");
     item.className = "recent-item";
     const label = r.name || `localhost:${r.port}`;
-    const sub = r.domain ? r.domain : (r.useRelay ? "ALTB address" : "random URL");
+    const sub = r.domain ? r.domain : (r.useRelay ? ("ALTB address" + (r.relayDomain ? " (" + r.relayDomain + ")" : "")) : "random URL");
     item.innerHTML = `
       <div class="recent-icon">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h8l-1 8 10-12h-8l1-8z"/></svg>
@@ -1612,7 +1620,7 @@ async function refreshRecentTunnels() {
       <span class="recent-relaunch">Relaunch</span>
     `;
     item.addEventListener("click", async () => {
-      await launchTunnel(String(r.port), r.domain || "", null, !!r.useRelay, "");
+      await launchTunnel(String(r.port), r.domain || "", null, !!r.useRelay, "", "", r.relayDomain || undefined);
       refreshRecentTunnels();
     });
     list.appendChild(item);
@@ -1834,9 +1842,15 @@ async function refreshRelayConfig() {
   const config = await window.electronAPI.getRelayConfig();
   document.getElementById("relayUrlInput").value = config.relayUrl;
   document.getElementById("relayDomainInput").value = config.relayDomain;
-  document.getElementById("relayDomainHint").textContent = `yourname.${config.relayDomain}`;
+  const sel = document.getElementById("relayDomainSelect");
+  if (sel && ["jprq.run", "altb.live"].includes(config.relayDomain)) sel.value = config.relayDomain;
+  document.getElementById("relayDomainHint").textContent = `yourname.${relayPublicDomain()}`;
 }
 refreshRelayConfig();
+
+document.getElementById("relayDomainSelect").addEventListener("change", () => {
+  document.getElementById("relayDomainHint").textContent = `yourname.${relayPublicDomain()}`;
+});
 
 document.getElementById("saveRelayConfigBtn").addEventListener("click", async () => {
   const relayUrl = document.getElementById("relayUrlInput").value.trim();

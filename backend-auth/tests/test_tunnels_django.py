@@ -17,7 +17,9 @@ settings.configure(
     SECRET_KEY="test-secret",
     RELAY_API_KEY="relay-key",
     ADMIN_API_KEY="admin-key",
+    ADMIN_PASSWORD="salom12@",
     ALTB_PUBLIC_DOMAIN="altb.dev",
+    ALTB_PUBLIC_DOMAINS="jprq.run,altb.live",
     ALLOWED_HOSTS=["testserver"],
     ROOT_URLCONF=__name__,
     INSTALLED_APPS=["django.contrib.auth", "django.contrib.contenttypes", "django.contrib.sessions", "accounts"],
@@ -97,20 +99,27 @@ for bad, code in [("paypal-login", "blocked"), ("my-bank", "blocked"), ("admin",
 r = claim("ali@x.uz", "paypal-login")
 check(all("paypal" not in s for s in r.json()["suggestions"]), "taqiqlangan nomdan taklif yasalmaydi")
 
-# --- Free: 1 ta nom, yangisi eskisini almashtiradi
-claim("ali@x.uz", "ali-new")
-check(not Subdomain.objects.filter(name="ali-dev").exists() and Subdomain.objects.filter(name="ali-new").exists(), "Free: yangi nom eskisini almashtiradi")
+# --- Free: 7 tagacha nom, 8-nom eng eskisini almashtiradi
+free_email = "limit@x.uz"
+for i in range(1, 8):
+    r = claim(free_email, f"limit-{i}")
+    check(r.status_code == 200, f"Free: {i}-manzil beriladi")
+check(Subdomain.objects.filter(owner_email=free_email, kind="altb").count() == 7, "Free: 7 ta manzil limiti ishlaydi")
+r = claim(free_email, "limit-8")
+check(r.status_code == 200 and Subdomain.objects.filter(owner_email=free_email).count() == 7, "Free: 8-nom eng eskisini almashtiradi")
+check(not Subdomain.objects.filter(name="limit-1").exists(), "Free: eng eski nom o'chirildi")
 
-# --- sinov tugashi
-acct = TunnelAccount.objects.get(email="ali@x.uz")
-acct.trial_started_at = timezone.now() - timedelta(days=8)
-acct.save()
-r = claim("ali@x.uz", "ali-new")
-check(r.status_code == 402 and r.json()["code"] == "trial_ended", "7 kundan keyin Free -> 402 trial_ended")
+# --- suffix tanlash (jprq.run / altb.live)
+d = claim("ali@x.uz", "ali-dev", domain="jprq.run").json()
+check(d.get("domain") == "jprq.run" and d.get("url") == "https://ali-dev.jprq.run", "suffix jprq.run tanlanadi")
+d = claim("ali@x.uz", "ali-dev", domain="altb.live").json()
+check(d.get("domain") == "altb.live" and d.get("url") == "https://ali-dev.altb.live", "suffix altb.live tanlanadi")
+r = claim("ali@x.uz", "ali-dev", domain="evil.tld")
+check(r.status_code == 400 and r.json()["code"] == "invalid_suffix", "begona suffix rad etiladi")
+claim("ali@x.uz", "ali-dev", domain="jprq.run")
 
-# --- Pro bo'lsa muddatsiz va 5 ta nom
+# --- Pro: 5 ta nom (bonussiz)
 License.create_license("ali@x.uz", plan="pro", days=30)
-check(claim("ali@x.uz", "ali-new").json()["plan"] == "pro", "Pro litsenziya bilan sinov tugagani to'siq emas")
 for n in ["ali-a", "ali-b", "ali-c", "ali-d"]:
     claim("ali@x.uz", n)
 r = claim("ali@x.uz", "ali-e")
@@ -162,5 +171,21 @@ post("/api/admin/abuse/resolve/", {"id": reports[0]["id"], "status": "resolved"}
 check(AbuseReport.objects.get(id=reports[0]["id"]).status == "resolved", "admin: shikoyatni yopish")
 post("/api/admin/tunnels/action/", {"action": "reset_trial", "email": "gulnora@x.uz"}, **A)
 check(TunnelAccount.objects.get(email="gulnora@x.uz").trial_started_at is None, "admin: sinovni qayta boshlash")
+
+# --- admin: parol bilan kirish
+r = post("/api/admin/login/", {"password": "salom12@"})
+check(r.status_code == 200 and r.json().get("token"), "admin: parol bilan sessiya tokeni olinadi")
+sess = r.json()["token"]
+check(c.get("/api/admin/overview/", HTTP_X_ADMIN_SESSION=sess).status_code == 200, "admin: sessiya tokeni ishlaydi")
+check(post("/api/admin/login/", {"password": "wrong"}).status_code == 403, "admin: noto'g'ri parol rad etiladi")
+
+# --- admin: foydalanuvchiga +7 tagacha bonus manzil
+r = post("/api/admin/users/extra/", {"email": "limit@x.uz", "bonus": 7}, **A)
+check(r.status_code == 200 and r.json()["name_limit"] == 14, "admin: 7 ta bonus manzil beriladi")
+check(post("/api/admin/users/extra/", {"email": "limit@x.uz", "bonus": 8}, **A).status_code == 400, "admin: 7 tadan ortiq bonus rad etiladi")
+d = c.get("/api/admin/users/", **A).json()
+row = next(u for u in d["users"] if u["email"] == "limit@x.uz")
+check(row["bonus_names"] == 7 and row["name_limit"] == 14 and row["names_used"] == 7, "admin: manzillar, limit va bonus ko'rinadi")
+check(any(a["domain"] in ("jprq.run", "altb.live", "altb.dev") for a in row["addresses"]), "admin: manzil suffixi bilan qaytadi")
 
 print(f"\n{passed} ta tekshiruv o'tdi")

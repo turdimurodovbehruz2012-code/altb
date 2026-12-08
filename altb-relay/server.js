@@ -30,8 +30,13 @@ const BACKEND_TIMEOUT_MS = 75000;                 // bepul Render backend uyg'on
 const HOP_BY_HOP = ["connection", "keep-alive", "transfer-encoding", "upgrade", "proxy-connection", "te", "trailer", "content-length"];
 
 function createRelay(opts = {}) {
+  const baseDomain = (opts.publicDomain || process.env.PUBLIC_DOMAIN || "jprq.run").toLowerCase();
+  const extraDomains = String(opts.publicDomains || process.env.PUBLIC_DOMAINS || "")
+    .split(",").map((d) => d.trim().toLowerCase()).filter(Boolean);
+  const publicDomains = [baseDomain, ...extraDomains.filter((d) => d !== baseDomain)];
   const cfg = {
-    publicDomain: (opts.publicDomain || process.env.PUBLIC_DOMAIN || "altb.dev").toLowerCase(),
+    publicDomain: baseDomain,
+    publicDomains,
     backendApi: (opts.backendApi || process.env.BACKEND_API || "").replace(/\/+$/, ""),
     relayKey: opts.relayKey || process.env.RELAY_API_KEY || "",
     abuseUrl: opts.abuseUrl || process.env.ABUSE_URL || "https://jprq-frontend.vercel.app/abuse.html",
@@ -66,7 +71,7 @@ function createRelay(opts = {}) {
     try {
       const { status, data } = await backend("/tunnel/claim/", {
         method: "POST",
-        body: { token: msg.token, name: msg.subdomain || "", custom_domain: msg.customDomain || "", ip },
+        body: { token: msg.token, name: msg.subdomain || "", custom_domain: msg.customDomain || "", domain: msg.domain || "", ip },
       });
       if (status === 200 && data && data.ok) return data;
       if (data && data.code) return data;
@@ -98,10 +103,12 @@ function createRelay(opts = {}) {
 
   function keyFromHost(hostHeader) {
     const host = String(hostHeader || "").toLowerCase().replace(/:\d+$/, "");
-    const suffix = "." + cfg.publicDomain;
-    if (host.endsWith(suffix)) {
-      const label = host.slice(0, -suffix.length);
-      return label.includes(".") ? null : label;
+    for (const pd of cfg.publicDomains) {
+      const suffix = "." + pd;
+      if (host.endsWith(suffix)) {
+        const label = host.slice(0, -suffix.length);
+        return label.includes(".") ? null : label;
+      }
     }
     return host || null;
   }
@@ -210,6 +217,7 @@ function createRelay(opts = {}) {
         connections.set(name, { ws, connectedAt: Date.now(), email: result.email, requests: 0, windowStart: Date.now(), windowCount: 0 });
         ws.send(JSON.stringify({
           type: "registered", subdomain: name, isCustomDomain: result.kind === "custom",
+          domain: result.domain || "", url: result.url || "",
           plan: result.plan || "free", trialEndsAt: result.trial_ends_at || null,
         }));
         console.log(`[connect] ${name} ${result.email} (${connections.size} active)`);

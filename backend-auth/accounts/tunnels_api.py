@@ -1,24 +1,24 @@
 """
-ALTB manzillar (nom.altb.dev) — relay serverni backend bilan bog'laydi.
+ALTB manzillar (nom.jprq.run / nom.altb.live) — relay serverni backend bilan bog'laydi.
 
 RELAY uchun (sarlavha X-Relay-Key = settings.RELAY_API_KEY, kalitsiz HECH KIM kira olmaydi):
-  POST /api/tunnel/claim/      { token, name?, custom_domain?, ip? }
-       -> 200 { ok, name, kind, plan, email, trial_ends_at }
+  POST /api/tunnel/claim/      { token, name?, domain?, custom_domain?, ip? }
+       -> 200 { ok, name, kind, plan, email, domain, url, trial_ends_at, name_limit, bonus_names }
        -> 4xx { error, code, suggestions? }   code: invalid_token | banned | trial_ended |
                                               invalid_name | reserved | blocked | taken |
-                                              suspended | name_limit | invalid_domain
+                                              suspended | name_limit | invalid_domain | invalid_suffix
   POST /api/tunnel/release/    { name, requests }
   GET  /api/tunnel/blocklist/  -> { names: [...] }  (to'xtatilgan nomlar + bloklangan egalar)
 
 OMMAVIY:
   POST /api/abuse/report/      { url, reason, details?, contact_email? }
 
-ADMIN (X-Admin-Key): /api/admin/tunnels/, /api/admin/abuse/ va ularning amallari.
+ADMIN (X-Admin-Key yoki sessiya tokeni): /api/admin/tunnels/, /api/admin/abuse/ va ularning amallari.
 
 Qoidalar:
   - Faqat tizimga kirgan foydalanuvchi (imzolangan token) ALTB manzil oladi.
-  - Free: birinchi ALTB manzildan boshlab 7 kun, 1 ta nom (yangi nom eskisini almashtiradi).
-    Pro: 5 ta nom, Team: 20 ta, muddatsiz (litsenziya amal qilguncha).
+  - Free: 7 ta nom bepul (muddatsiz). Admin har bir foydalanuvchiga +7 tagacha bonus beradi.
+    Pro: 5 ta nom, Team: 20 ta (bonus bilan birga).
   - Band nom so'ralsa -> 409 + o'xshash bo'sh nomlar.
   - 30 kun ishlatilmagan nom boshqaga o'tishi mumkin.
   - 24 soatda 3 xil IP'dan shikoyat kelsa nom avtomatik to'xtatiladi (admin qaytarishi mumkin).
@@ -37,9 +37,10 @@ from django.views.decorators.csrf import csrf_exempt
 
 from . import subdomains, tokens
 from .admin_api import admin_endpoint, _body, _iso
-from .models import AbuseReport, License, Subdomain, TunnelAccount
+from .models import (
+    AbuseReport, License, MAX_BONUS_NAMES, PLAN_NAME_LIMITS, Subdomain, TunnelAccount,
+)
 
-NAME_LIMITS = {"free": 1, "pro": 5, "team": 20}
 AUTO_SUSPEND_REPORTS = 3
 REPORTS_PER_IP_HOUR = 5
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -55,11 +56,28 @@ MESSAGES = {
     "suspended": "This address was suspended after abuse reports. Contact support.",
     "name_limit": "You've reached the number of ALTB names for your plan. Release one in the admin or upgrade.",
     "invalid_domain": "Enter a valid domain you own, for example mysite.com.",
+    "invalid_suffix": "Choose one of the available ALTB addresses (for example jprq.run or altb.live).",
 }
 
 
 def _public_domain():
     return getattr(settings, "ALTB_PUBLIC_DOMAIN", "altb.dev") or "altb.dev"
+
+
+def public_domains():
+    """Ruxsat etilgan suffixlar ro'yxati. ALTB_PUBLIC_DOMAIN doim birinchi bo'lib qo'shiladi."""
+    raw = getattr(settings, "ALTB_PUBLIC_DOMAINS", "") or ""
+    items = [d.strip().lower() for d in str(raw).split(",") if d.strip()]
+    base = _public_domain().strip().lower()
+    if base and base not in items:
+        items.insert(0, base)
+    return items or [base]
+
+
+def name_limit_for(acct, plan):
+    """Reja limiti + admin bergan bonus (0..7)."""
+    extra = max(0, min(int(getattr(acct, "bonus_names", 0) or 0), MAX_BONUS_NAMES))
+    return PLAN_NAME_LIMITS.get(plan, 1) + extra
 
 
 def _fail(code, status, **extra):
@@ -123,13 +141,15 @@ def claim(request):
         return _fail("suspended", 403)
 
     plan = plan_for(email, now)
-    if plan == "free" and acct.trial_started_at and now >= acct.trial_ends_at():
-        return _fail("trial_ended", 402, trial_ends_at=_iso(acct.trial_ends_at()))
 
     is_taken = _is_taken_for(email, now)
     custom = subdomains.normalize_domain(data.get("custom_domain"))
+    chosen_domain = ""
     if custom:
         ok, code = subdomains.check_custom_domain(custom, _public_domain())
+        for pd in public_domains():
+            if custom == pd or custom.endswith("." + pd):
+                ok, code = False, "invalid_domain"
         if not ok:
             return _fail(code, 400)
         name, kind = custom, "custom"
@@ -137,6 +157,10 @@ def claim(request):
             return _fail("taken", 409, suggestions=[])
     else:
         kind = "altb"
+        allowed_domains = public_domains()
+        chosen_domain = (data.get("domain") or "").strip().lower() or allowed_domains[0]
+        if chosen_domain not in allowed_domains:
+            return _fail("invalid_suffix", 400, domains=allowed_domains)
         requested = subdomains.normalize(data.get("name"))
         if requested:
             ok, code = subdomains.check_name(requested)
@@ -159,13 +183,15 @@ def claim(request):
                 sub = None
             if sub is None:
                 owned = list(Subdomain.objects.filter(owner_email=email, kind=kind).order_by("last_seen_at"))
-                limit = NAME_LIMITS.get(plan, 1)
+                limit = name_limit_for(acct, plan)
                 if len(owned) >= limit:
                     if plan != "free":
                         return _fail("name_limit", 409, owned=[o.name for o in owned])
                     for old in owned[: len(owned) - limit + 1]:   # Free: yangi nom eskisini almashtiradi
                         old.delete()
-                sub = Subdomain.objects.create(name=name, kind=kind, owner_email=email)
+                sub = Subdomain.objects.create(name=name, kind=kind, owner_email=email, domain=chosen_domain)
+            elif kind == "altb":
+                sub.domain = chosen_domain                   # egasi suffixni almashtirsa, manzil ham ko'chadi
             sub.is_online = True
             sub.last_seen_at = now
             sub.save()
@@ -180,9 +206,12 @@ def claim(request):
         pass
     acct.save()
 
+    url = f"https://{sub.name}" if kind == "custom" else f"https://{sub.name}.{sub.domain or _public_domain()}"
     return JsonResponse({
         "ok": True, "name": sub.name, "kind": kind, "plan": plan, "email": email,
+        "domain": sub.domain or "", "url": url,
         "trial_ends_at": _iso(acct.trial_ends_at()) if plan == "free" else None,
+        "name_limit": name_limit_for(acct, plan), "bonus_names": acct.bonus_names,
     })
 
 
@@ -224,9 +253,9 @@ def subdomain_from_url(url):
     if "://" not in raw:
         raw = "https://" + raw
     host = (urlparse(raw).hostname or "").lower()
-    pd = _public_domain()
-    if host.endswith("." + pd):
-        return host[: -len(pd) - 1].split(".")[-1]
+    for pd in sorted(public_domains(), key=len, reverse=True):
+        if host.endswith("." + pd):
+            return host[: -len(pd) - 1].split(".")[-1]
     return host
 
 
@@ -277,7 +306,8 @@ def _sub_json(s, accounts, now):
     plan = plan_for(s.owner_email, now)
     trial_end = acct.trial_ends_at() if acct else None
     return {
-        "name": s.name, "kind": s.kind, "url": f"https://{s.name}.{_public_domain()}" if s.kind == "altb" else f"https://{s.name}",
+        "name": s.name, "kind": s.kind, "domain": s.domain or (_public_domain() if s.kind == "altb" else ""),
+        "url": f"https://{s.name}.{s.domain or _public_domain()}" if s.kind == "altb" else f"https://{s.name}",
         "owner_email": s.owner_email, "plan": plan, "created_at": _iso(s.created_at), "last_seen_at": _iso(s.last_seen_at),
         "is_online": s.is_online, "requests_total": s.requests_total or 0,
         "is_suspended": s.is_suspended, "suspend_reason": s.suspend_reason or "",

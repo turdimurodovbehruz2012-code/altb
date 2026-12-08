@@ -12,8 +12,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
   requestSystemAccess: () => ipcRenderer.invoke("request-system-access"),
   getSystemAccessStatus: () => ipcRenderer.invoke("get-system-access-status"),
 
-  startTunnel: (port, domain, protection, useRelay, relaySubdomain, ownDomain) =>
-    ipcRenderer.invoke("start-tunnel", { port, domain, protection, useRelay, relaySubdomain, ownDomain }),
+  startTunnel: (port, domain, protection, useRelay, relaySubdomain, ownDomain, relayDomain) =>
+    ipcRenderer.invoke("start-tunnel", { port, domain, protection, useRelay, relaySubdomain, ownDomain, relayDomain }),
   stopTunnel: (tunnelId) => ipcRenderer.invoke("stop-tunnel", { tunnelId }),
   listTunnels: () => ipcRenderer.invoke("list-tunnels"),
 

@@ -118,9 +118,13 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # ------------------------------------------------------------------ ALTB
 ADMIN_API_KEY = os.environ.get("ADMIN_API_KEY")
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
+ADMIN_SESSION_MAX_AGE = int(os.environ.get("ADMIN_SESSION_MAX_AGE", "43200"))   # 12 soat
 RELAY_API_KEY = os.environ.get("RELAY_API_KEY")
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID")
 ALTB_PUBLIC_DOMAIN = os.environ.get("ALTB_PUBLIC_DOMAIN", "altb.dev")
+# Foydalanuvchi tanlashi mumkin bo'lgan suffixlar (vergul bilan). Birinchisi sukut bo'yicha.
+ALTB_PUBLIC_DOMAINS = os.environ.get("ALTB_PUBLIC_DOMAINS", "")
 
 
 # ------------------------------------------------------------------ email
@@ -171,10 +175,13 @@ if _ON_RENDER:
     DEBUG = False
     SECRET_KEY = _os.environ["SECRET_KEY"]                 # yo'q bo'lsa — ochiq xato
     ADMIN_API_KEY = _os.environ.get("ADMIN_API_KEY")
+    ADMIN_PASSWORD = _os.environ.get("ADMIN_PASSWORD", "")
+    ADMIN_SESSION_MAX_AGE = int(_os.environ.get("ADMIN_SESSION_MAX_AGE", "43200"))
     GOOGLE_CLIENT_ID = _os.environ.get("GOOGLE_CLIENT_ID")
     # Relay server (altb-relay) shu kalit bilan /api/tunnel/* ga murojaat qiladi. Ikkala serverda bir xil.
     RELAY_API_KEY = _os.environ.get("RELAY_API_KEY")
     ALTB_PUBLIC_DOMAIN = _os.environ.get("ALTB_PUBLIC_DOMAIN", "altb.dev")
+    ALTB_PUBLIC_DOMAINS = _os.environ.get("ALTB_PUBLIC_DOMAINS", "")
 
     _host = _os.environ.get("RENDER_EXTERNAL_HOSTNAME")
     ALLOWED_HOSTS = ([_host] if _host else []) + [

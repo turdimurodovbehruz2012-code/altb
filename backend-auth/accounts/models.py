@@ -11,6 +11,10 @@ from django.db import models
 from django.utils import timezone
 from datetime import timedelta
 
+# Rejadagi bepul manzillar soni (admin bunga +7 tagacha qo'sha oladi).
+PLAN_NAME_LIMITS = {"free": 7, "pro": 5, "team": 20}
+MAX_BONUS_NAMES = 7
+
 
 class EmailVerificationCode(models.Model):
     email = models.EmailField(db_index=True)
@@ -167,9 +171,11 @@ class ReferredUser(models.Model):
 
 class TunnelAccount(models.Model):
     """
-    Har bir email uchun ALTB manzil (nom.altb.dev) holati.
-    trial_started_at: birinchi marta ALTB manzil olingan vaqt. Pro/Team bo'lmasa
-    shundan 7 kun o'tgach yangi ALTB tunnel ochilmaydi (tasodifiy trycloudflare havola qoladi).
+    Har bir email uchun ALTB manzil holati.
+
+    Free tarifda 7 ta manzil bepul (muddatsiz). Admin har bir foydalanuvchiga
+    yana 7 tagacha qo'shimcha (bonus) manzil bera oladi.
+    trial_started_at faqat statistika uchun saqlanadi.
     """
     TRIAL_DAYS = 7
 
@@ -179,6 +185,8 @@ class TunnelAccount(models.Model):
     is_banned = models.BooleanField(default=False)
     ban_reason = models.CharField(max_length=255, blank=True)
     last_ip = models.GenericIPAddressField(null=True, blank=True)
+    # Admin panel orqali beriladigan qo'shimcha bepul manzillar (0..7)
+    bonus_names = models.PositiveSmallIntegerField(default=0)
 
     def trial_ends_at(self):
         return self.trial_started_at + timedelta(days=self.TRIAL_DAYS) if self.trial_started_at else None
@@ -188,11 +196,13 @@ class TunnelAccount(models.Model):
 
 
 class Subdomain(models.Model):
-    """Egasi bor nom: altb turi uchun "behruz" (=> behruz.altb.dev), custom uchun to'liq domen."""
+    """Egasi bor nom: altb turi uchun "behruz" (=> behruz.jprq.run yoki behruz.altb.live),
+    custom uchun to'liq domen. `domain` bo'sh bo'lsa, ALTB_PUBLIC_DOMAIN ishlatiladi."""
     KIND_CHOICES = [("altb", "ALTB subdomain"), ("custom", "Custom domain")]
 
     name = models.CharField(max_length=253, unique=True, db_index=True)
     kind = models.CharField(max_length=10, choices=KIND_CHOICES, default="altb")
+    domain = models.CharField(max_length=253, blank=True, default="")
     owner_email = models.EmailField(db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     last_seen_at = models.DateTimeField(default=timezone.now)

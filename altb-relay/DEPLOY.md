@@ -57,14 +57,14 @@ serveringizga boradi.
 
 ```javascript
 const RELAY_URL = store.get("relayUrl", "ws://localhost:4000/connect");
-const RELAY_PUBLIC_DOMAIN = store.get("relayDomain", "altb.dev");
+const RELAY_PUBLIC_DOMAIN = store.get("relayDomain", "jprq.run");
 ```
 
 Bu qatorlarni **production** manzilingizga moslang:
 
 ```javascript
 const RELAY_URL = store.get("relayUrl", "wss://altb-relay.onrender.com/connect");
-const RELAY_PUBLIC_DOMAIN = store.get("relayDomain", "altb.dev");
+const RELAY_PUBLIC_DOMAIN = store.get("relayDomain", "jprq.run");
 ```
 
 (Diqqat: `ws://` emas, `wss://` — chunki Render HTTPS orqali ishlaydi)

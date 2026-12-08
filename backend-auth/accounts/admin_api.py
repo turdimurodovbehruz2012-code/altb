@@ -1,9 +1,9 @@
 """
-ALTB admin API: litsenziyalarni qo'lda boshqarish (hozirgi to'lov oqimi: karta o'tkazmasi).
+ALTB admin API: litsenziyalar, foydalanuvchilar va ALTB manzillarni boshqarish.
 
-Hamma endpoint X-Admin-Key talab qiladi. Kalit sozlanmagan bo'lsa HECH KIM kira olmaydi (fail-closed).
-So'rovlar ataylab oddiy (all / filter / order_by / count / bitta get), javob Python'da yig'iladi:
-admin hajmida (yuzlab, minglab qator) yetarli. Katta hajmga o'tilsa, agregatsiyani bazaga ko'chirish kerak.
+Panel parol bilan ochiladi (POST /api/admin/login/ -> imzolangan sessiya tokeni).
+Master kalit (X-Admin-Key) ham API uchun ishlaydi. Kalit ham, parol ham sozlanmagan
+bo'lsa HECH KIM kira olmaydi (fail-closed).
 """
 import hmac
 import json
@@ -13,27 +13,68 @@ from datetime import timedelta, timezone as dt_timezone
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core import signing
 from django.core.mail import send_mail
 from django.http import HttpResponse, JsonResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 
-from .models import License, ReferredUser
+from .models import (
+    License, MAX_BONUS_NAMES, PLAN_NAME_LIMITS, ReferredUser, Subdomain, TunnelAccount,
+)
 
 MAX_DAYS = 366
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 PANEL_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "admin_panel", "index.html")
+ADMIN_SALT = "altb-admin-session-v1"
+DEFAULT_NAME_LIMIT = PLAN_NAME_LIMITS["free"]
 
 
 # ----------------------------------------------------------------- helpers
+def _default_domain():
+    return getattr(settings, "ALTB_PUBLIC_DOMAIN", "altb.dev") or "altb.dev"
+
+
 def _denied(request):
-    expected = getattr(settings, "ADMIN_API_KEY", None)
+    expected_key = getattr(settings, "ADMIN_API_KEY", None)
+    given_key = request.headers.get("X-Admin-Key", "")
+    if expected_key and hmac.compare_digest(given_key.encode("utf-8"), expected_key.encode("utf-8")):
+        return None
+
+    session = request.headers.get("X-Admin-Session", "")
+    if session:
+        try:
+            payload = signing.loads(
+                session, salt=ADMIN_SALT,
+                max_age=int(getattr(settings, "ADMIN_SESSION_MAX_AGE", 43200)),
+            )
+            if payload.get("scope") == "admin":
+                return None
+        except (signing.BadSignature, signing.SignatureExpired, ValueError, TypeError):
+            pass
+
+    if not expected_key and not getattr(settings, "ADMIN_PASSWORD", None):
+        return JsonResponse({"error": "Server misconfigured: ADMIN_PASSWORD / ADMIN_API_KEY not set."}, status=500)
+    return JsonResponse({"error": "Forbidden - invalid or missing admin credentials."}, status=403)
+
+
+@csrf_exempt
+def login(request):
+    """Parolni tekshirib, 12 soatlik imzolangan sessiya tokenini qaytaradi."""
+    if request.method != "POST":
+        return JsonResponse({"error": "Method not allowed"}, status=405)
+    data = _body(request)
+    if data is None:
+        return JsonResponse({"error": "Invalid request"}, status=400)
+    expected = getattr(settings, "ADMIN_PASSWORD", None)
     if not expected:
-        return JsonResponse({"error": "Server misconfigured: ADMIN_API_KEY not set."}, status=500)
-    given = request.headers.get("X-Admin-Key", "")
-    if not hmac.compare_digest(given.encode("utf-8"), expected.encode("utf-8")):
-        return JsonResponse({"error": "Forbidden — invalid or missing admin key."}, status=403)
-    return None
+        return JsonResponse({"error": "Server misconfigured: ADMIN_PASSWORD not set."}, status=500)
+    given = str(data.get("password") or "")
+    if not hmac.compare_digest(given.encode("utf-8"), str(expected).encode("utf-8")):
+        return JsonResponse({"error": "Parol noto'g'ri."}, status=403)
+    token = signing.dumps({"scope": "admin"}, salt=ADMIN_SALT, compress=True)
+    return JsonResponse({"ok": True, "token": token,
+                         "expires_in": int(getattr(settings, "ADMIN_SESSION_MAX_AGE", 43200))})
 
 
 def admin_endpoint(*methods):
@@ -166,18 +207,80 @@ def overview(request):
 
 @admin_endpoint("GET")
 def users_list(request):
+    """Foydalanuvchilar + ularning ALTB manzillari va bonus limiti."""
     now = timezone.now()
     q = (request.GET.get("q") or "").strip().lower()
     best = _best_by_email(now)
+    accounts = {a.email.lower(): a for a in TunnelAccount.objects.all()}
+    subs_by_email = {}
+    for s in Subdomain.objects.all().order_by("-last_seen_at"):
+        subs_by_email.setdefault(s.owner_email.lower(), []).append(s)
+    users = {u.email.lower(): u for u in _all_users()}
+    joined = {k: v.date_joined for k, v in users.items()}
+
     rows = []
-    for u in _all_users():
-        email = (u.email or "")
-        if q and q not in email.lower():
+    for email_l in set(joined) | set(accounts) | set(subs_by_email):
+        if q and q not in email_l:
             continue
-        l = best.get(email.lower())
-        rows.append({"email": email, "joined": _iso(u.date_joined),
-                     "plan": l.plan if l else "free", "expires_at": _iso(l.expires_at) if l else None})
+        acct = accounts.get(email_l)
+        l = best.get(email_l)
+        plan = l.plan if l else "free"
+        bonus = max(0, min(int(acct.bonus_names if acct else 0), MAX_BONUS_NAMES))
+        limit = PLAN_NAME_LIMITS.get(plan, DEFAULT_NAME_LIMIT) + bonus
+        addresses = []
+        for s in subs_by_email.get(email_l, [])[:200]:
+            domain = s.domain or _default_domain()
+            addresses.append({
+                "name": s.name,
+                "kind": s.kind,
+                "domain": domain if s.kind == "altb" else "",
+                "url": f"https://{s.name}" if s.kind == "custom" else f"https://{s.name}.{domain}",
+                "is_online": s.is_online,
+                "is_suspended": s.is_suspended,
+            })
+        rows.append({
+            "email": users[email_l].email if email_l in users else (acct.email if acct else email_l),
+            "joined": _iso(joined.get(email_l) or (acct.created_at if acct else None)),
+            "plan": plan,
+            "expires_at": _iso(l.expires_at) if l else None,
+            "bonus_names": bonus,
+            "name_limit": limit,
+            "names_used": len(addresses),
+            "addresses": addresses,
+            "is_banned": bool(acct and acct.is_banned),
+        })
+    rows.sort(key=lambda r: (r["joined"] or ""), reverse=True)
     return JsonResponse({"users": rows[:100], "total_matching": len(rows), "truncated": len(rows) > 100})
+
+
+@admin_endpoint("POST")
+def users_extra(request):
+    """Foydalanuvchiga bepul qo'shimcha manzil berish: bonus 0..7."""
+    data = _body(request)
+    if data is None:
+        return JsonResponse({"error": "Invalid request"}, status=400)
+    email = (data.get("email") or "").strip().lower()
+    if not EMAIL_RE.match(email):
+        return JsonResponse({"error": "Enter a valid email address."}, status=400)
+    bonus = data.get("bonus")
+    if isinstance(bonus, bool):
+        bonus = None
+    elif isinstance(bonus, str) and bonus.strip().isdigit():
+        bonus = int(bonus.strip())
+    elif isinstance(bonus, float) and bonus.is_integer():
+        bonus = int(bonus)
+    if not isinstance(bonus, int) or not 0 <= bonus <= MAX_BONUS_NAMES:
+        return JsonResponse({"error": f"Bonus must be a whole number from 0 to {MAX_BONUS_NAMES}."}, status=400)
+
+    acct, _ = TunnelAccount.objects.get_or_create(email=email)
+    acct.bonus_names = bonus
+    acct.save(update_fields=["bonus_names"])
+    lic = _best_by_email(timezone.now()).get(email)
+    plan = lic.plan if lic else "free"
+    return JsonResponse({
+        "ok": True, "email": email, "bonus_names": bonus,
+        "name_limit": PLAN_NAME_LIMITS.get(plan, DEFAULT_NAME_LIMIT) + bonus,
+    })
 
 
 @admin_endpoint("GET")

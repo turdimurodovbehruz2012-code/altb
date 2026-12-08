@@ -79,7 +79,9 @@ def load_views():
     pkg = types.ModuleType("accounts"); pkg.__path__ = [os.path.join(BACKEND, "accounts")]
     sys.modules["accounts"] = pkg
     models = types.ModuleType("accounts.models")
-    for n in ("EmailVerificationCode", "License", "ReferredUser"): setattr(models, n, mock.MagicMock())
+    for n in ("EmailVerificationCode", "License", "ReferredUser", "Subdomain", "TunnelAccount"): setattr(models, n, mock.MagicMock())
     models.Referral = Referral
+    models.PLAN_NAME_LIMITS = {"free": 7, "pro": 5, "team": 20}
+    models.MAX_BONUS_NAMES = 7
     sys.modules["accounts.models"] = models
     return importlib.import_module("accounts.views")

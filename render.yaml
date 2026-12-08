@@ -19,6 +19,8 @@ services:
         generateValue: true
       - key: ADMIN_API_KEY
         generateValue: true
+      - key: ADMIN_PASSWORD
+        sync: false
       - key: DATABASE_URL
         sync: false
       - key: EMAIL_HOST_USER
@@ -32,6 +34,8 @@ services:
         generateValue: true
       - key: ALTB_PUBLIC_DOMAIN
         value: altb.dev
+      - key: ALTB_PUBLIC_DOMAINS
+        value: jprq.run,altb.live
       - key: CORS_ORIGINS
         value: https://jprq-frontend.vercel.app,https://altb-project.vercel.app,https://turdimurodovbehruz2012-code.github.io
       - key: ALTB_DEMO_CODE
@@ -50,6 +54,8 @@ services:
     envVars:
       - key: PUBLIC_DOMAIN
         value: altb.dev
+      - key: PUBLIC_DOMAINS
+        value: jprq.run,altb.live
       - key: BACKEND_API
         sync: false          # masalan https://altb-backend.onrender.com/api
       - key: ABUSE_URL

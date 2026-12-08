@@ -107,10 +107,10 @@
 <section class="gate" id="gate" hidden>
   <form class="gate-box" id="gateForm">
     <h1>ALTB Admin</h1>
-    <p id="gateMsg">Enter your admin key. It is kept only in this browser tab and is cleared when you close it.</p>
+    <p id="gateMsg">Admin panelga kirish uchun parolni kiriting (Gmail emas). Parol shu brauzer sessiyasida saqlanadi.</p>
     <div class="err" id="gateErr" hidden></div>
-    <div class="field"><label for="keyInput">Admin key</label><input id="keyInput" type="password" autocomplete="off" spellcheck="false"></div>
-    <button class="btn" id="gateBtn" style="width:100%;">Open</button>
+    <div class="field"><label for="keyInput">Parol</label><input id="keyInput" type="password" autocomplete="current-password" spellcheck="false"></div>
+    <button class="btn" id="gateBtn" style="width:100%;">Kirish</button>
   </form>
 </section>
 
@@ -132,8 +132,8 @@
 (function () {
   "use strict";
   const BASE = location.pathname.replace(/\/+$/, "");                  // masalan /api/admin
-  const SS = "altb_admin_key";
-  let KEY = "";
+  const SS = "altb_admin_session";
+  let SESS = "";
   const $ = (s) => document.querySelector(s);
 
   // ---- xavfsiz DOM yasash: HECH QACHON innerHTML emas (email/izoh foydalanuvchidan keladi)
@@ -167,12 +167,12 @@
     try {
       res = await fetch(BASE + path + (opts.params ? "?" + new URLSearchParams(opts.params) : ""), {
         method: opts.method || "GET",
-        headers: Object.assign({ "X-Admin-Key": KEY }, opts.body ? { "Content-Type": "application/json" } : {}),
+        headers: Object.assign({ "X-Admin-Session": SESS }, opts.body ? { "Content-Type": "application/json" } : {}),
         body: opts.body ? JSON.stringify(opts.body) : undefined,
       });
     } catch (e) { throw new ApiError("Couldn't reach the server. Check your connection and try again.", 0); }
     let data = null; try { data = await res.json(); } catch (e) {}
-    if (res.status === 403) { signOut("The admin key was rejected."); throw new ApiError("Forbidden", 403); }
+    if (res.status === 403) { signOut("Parol yoki sessiya eskirgan. Qaytadan kiring."); throw new ApiError("Forbidden", 403); }
     if (!res.ok) throw new ApiError((data && data.error) || "Server error (" + res.status + ").", res.status);
     return data;
   }
@@ -200,24 +200,43 @@
     const err = $("#gateErr"); err.hidden = !msg; err.textContent = msg || "";
     $("#gateBtn").disabled = false; $("#keyInput").value = ""; $("#keyInput").focus();
   }
-  function signOut(msg) { sessionStorage.removeItem(SS); KEY = ""; closeModal(); showGate(msg); }
-  async function enter(key) {
-    KEY = key;
+  function signOut(msg) { sessionStorage.removeItem(SS); SESS = ""; closeModal(); showGate(msg); }
+  async function enter(password) {
+    $("#gateBtn").disabled = true;
+    try {
+      const r = await fetch(BASE + "/login/", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
+      });
+      let data = null; try { data = await r.json(); } catch (e) {}
+      if (!r.ok) throw new ApiError((data && data.error) || "Kirish rad etildi.", r.status);
+      SESS = data.token;
+      sessionStorage.setItem(SS, SESS);
+      $("#gate").hidden = true; $("#shell").hidden = false; render();
+    } catch (e) {
+      SESS = "";
+      $("#gateBtn").disabled = false;
+      showGate(e.status === 500 ? "Serverda ADMIN_PASSWORD sozlanmagan. .env faylga qo'shing." : e.message);
+    }
+  }
+  async function resume(saved) {
+    SESS = saved;
     try { await api("/overview/"); }
     catch (e) {
-      if (e.status === 403) return;                                  // api() allaqachon gate'ni ko'rsatdi
-      KEY = ""; showGate(e.status === 500 ? "The server has no ADMIN_API_KEY set. Add it to the server environment first." : e.message); return;
+      if (e.status === 403) return;                       // api() gate'ni o'zi ko'rsatdi
+      SESS = ""; sessionStorage.removeItem(SS);
+      showGate(e.status === 500 ? "Serverda ADMIN_PASSWORD sozlanmagan." : e.message);
+      return;
     }
-    sessionStorage.setItem(SS, key);
     $("#gate").hidden = true; $("#shell").hidden = false; render();
   }
   $("#gateForm").addEventListener("submit", (e) => {
-    e.preventDefault(); const k = $("#keyInput").value.trim(); if (!k) return;
-    $("#gateBtn").disabled = true; enter(k);
+    e.preventDefault(); const k = $("#keyInput").value; if (!k) return;
+    enter(k);
   });
   $("#signOut").addEventListener("click", () => signOut(""));
   document.querySelectorAll("[data-route]").forEach((b) => b.addEventListener("click", () => { location.hash = b.dataset.route; }));
-  window.addEventListener("hashchange", () => { if (KEY) render(); });
+  window.addEventListener("hashchange", () => { if (SESS) render(); });
 
   // ---- shared pieces
   const chip = (cls, text) => h("span", { class: "chip " + cls }, text);
@@ -358,19 +377,47 @@
     await load();
   }
 
+  function openBonus(u) {
+    const bonus = h("input", { id: "bonusInput", type: "number", min: "0", max: "7", value: String(u.bonus_names || 0) });
+    const msg = h("div", { class: "err", hidden: true });
+    const go = h("button", { class: "btn", onclick: async () => {
+      go.disabled = true; msg.hidden = true;
+      try {
+        await api("/users/extra/", { method: "POST", body: { email: u.email, bonus: Number(bonus.value) } });
+        closeModal(); toast("Qo'shimcha manzillar yangilandi"); render();
+      } catch (e) { msg.textContent = e.message; msg.hidden = false; go.disabled = false; }
+    } }, "Saqlash");
+    openModal("Qo'shimcha bepul manzillar",
+      h("p", { class: "sub", style: "margin:-6px 0 14px" }, u.email + " — joriy limit: " + u.name_limit + " ta manzil."),
+      msg,
+      h("div", { class: "field" }, h("label", { for: "bonusInput" }, "Bonus manzillar (0–7)"), bonus),
+      h("p", { class: "sub", style: "margin:-4px 0 16px" }, "Har bir foydalanuvchiga ko'pi bilan 7 ta qo'shimcha bepul manzil berish mumkin."),
+      h("div", { class: "row" }, go, h("button", { class: "btn ghost", onclick: closeModal }, "Bekor qilish")));
+  }
+
   async function viewUsers(root) {
     const q = h("input", { id: "userQ", type: "search", placeholder: "Search email", "aria-label": "Search users" });
     const box = h("div", null, loading());
-    root.replaceChildren(head("Users", "People who signed in at least once."), h("div", { class: "toolbar" }, q), box);
+    root.replaceChildren(head("Users", "Foydalanuvchilar, ularning ALTB manzillari va bepul limitlari."), h("div", { class: "toolbar" }, q), box);
     let t;
     async function load() {
       const d = await api("/users/", { params: { q: q.value.trim() } });
       box.replaceChildren(
         h("p", { class: "sub", style: "margin:0 0 10px", id: "userCount" }, d.total_matching + " user" + (d.total_matching === 1 ? "" : "s") + (d.truncated ? " · showing the first 100" : "")),
         d.users.length ? h("div", { class: "tablewrap" }, h("table", null,
-          h("thead", null, h("tr", null, ["Email", "Joined", "Plan", "Plan expires", ""].map((x) => h("th", null, x)))),
-          h("tbody", null, d.users.map((u) => h("tr", null, h("td", null, u.email), h("td", null, fmtDate(u.joined)), h("td", null, chip(u.plan, u.plan)), h("td", null, u.expires_at ? fmtDate(u.expires_at) : "-"),
-            h("td", { class: "actions" }, h("button", { class: "btn ghost sm", onclick: () => openGrant(u.email) }, "Grant plan")))))))
+          h("thead", null, h("tr", null, ["Email", "Joined", "Plan", "Manzillar", "Limit", ""].map((x) => h("th", null, x)))),
+          h("tbody", null, d.users.map((u) => h("tr", null,
+            h("td", null, u.email, u.is_banned ? h("div", null, chip("revoked", "banned")) : null),
+            h("td", null, fmtDate(u.joined)),
+            h("td", null, chip(u.plan, u.plan)),
+            h("td", null,
+              h("div", { class: "mono" }, (u.names_used || 0) + " ta"),
+              (u.addresses || []).slice(0, 3).map((a) => h("div", { class: "sub", style: "margin:2px 0 0;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap", title: a.url }, a.name + (a.domain ? "." + a.domain : ""))),
+              (u.addresses || []).length > 3 ? h("div", { class: "sub" }, "+" + ((u.addresses || []).length - 3) + " more") : null),
+            h("td", null, String(u.name_limit || 0), u.bonus_names ? h("div", null, chip("pro", "+" + u.bonus_names + " bonus")) : null),
+            h("td", { class: "actions" },
+              h("button", { class: "btn ghost sm", onclick: () => openGrant(u.email) }, "Grant plan"),
+              h("button", { class: "btn ghost sm", onclick: () => openBonus(u) }, "+ Domains")))))))
         : h("div", { class: "card empty" }, "No users match."));
     }
     const reload = () => load().catch((e) => box.replaceChildren(h("div", { class: "card empty" }, e.message)));
@@ -386,7 +433,7 @@
   async function viewTunnels(root) {
     const q = h("input", { id: "tunQ", type: "search", placeholder: "Search name or email", "aria-label": "Search ALTB addresses" });
     const box = h("div", null, loading());
-    root.replaceChildren(head("ALTB addresses", "Who holds which yourname.altb.dev address, the 7-day free period, and abuse controls."), h("div", { class: "toolbar" }, q), box);
+    root.replaceChildren(head("ALTB addresses", "Who holds which yourname.jprq.run / yourname.altb.live address, free limits, and abuse controls."), h("div", { class: "toolbar" }, q), box);
     let t;
     async function load() {
       const d = await api("/tunnels/", { params: { q: q.value.trim() } });
@@ -463,7 +510,7 @@
     $("#gateBtn").disabled = true;
   } else {
     const saved = sessionStorage.getItem(SS);
-    if (saved) enter(saved); else showGate("");
+    if (saved) resume(saved); else showGate("");
   }
 })();
 </script>

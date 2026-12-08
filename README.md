@@ -16,12 +16,18 @@
 - **Google bilan kirish (v1.0.3):** OAuth Client ID ulandi (Google loyihasi `banded-oven-517001-i8`,
   project number `778279795173`). Ilovadagi **Continue with Google** tugmasi endi sozlangan; backend
   tokenni `aud` bo'yicha tekshiradi. OAuth consent screen'da ilova "Testing" bo'lsa, faqat Test users
-  ro'yxatidagi hisoblar kira oladi — hammaga ochish uchun **Publish app** qiling.
+  ro'yxatidagi hisoblar kira oladi - hammaga ochish uchun **Publish app** qiling.
+  Kalitlar repo'ga commit qilinmaydi: build paytida `desktop-app-electron/google-config.json`
+  (`client_id`, `client_secret`) ilova ichiga qo'shiladi va `.gitignore`da turadi.
+- **7 ta bepul manzil + suffix tanlovi (v1.0.4):** Har bir hisob 7 ta manzil oladi (muddatsiz).
+  Ilovada `yourname.jprq.run` yoki `yourname.altb.live` tanlanadi. Admin panelda har bir
+  foydalanuvchiga yana 7 tagacha bonus manzil berish mumkin. Admin panel: `https://<backend>/api/admin/`,
+  parol server `.env` faylidagi `ADMIN_PASSWORD` orqali (repo'da saqlanmaydi).
 - **Ilova ishga tushmasligi tuzatildi (v1.0.2):** `main.js`da takroriy IPC handlerlar olib tashlandi;
   endi o'rnatgandan keyin ilova darhol ochiladi. IPC ro'yxatdan o'tkazish ham xavfsiz qilindi.
 - **Portable versiya:** yuklab olib, ustiga ikki marta bosish kifoya — o'rnatish shart emas.
   Agar eski ALTB jarayonlari qotib qolgan bo'lsa, aynan shu variant ishlaydi.
-- **Installer:** `desktop-app-electron/dist-final/ALTB-Setup.exe` (GitHub Release `v1.0.3`, one-click).
+- **Installer:** `desktop-app-electron/dist-final/ALTB-Setup.exe` (GitHub Release `v1.0.4`, one-click).
   Eski qotib qolgan ALTB jarayonlari bo'lsa, avval kompyuterni qayta yoqing.
 - **Backend:** Django + waitress, Cloudflare quick tunnel orqali ochiladi. Tunnel manzili repo'dagi
   `site-config.json`da saqlanadi; sayt va ilova ishga tushganda shu fayldan o'qiydi.
@@ -55,12 +61,12 @@ Avvalgi panel soxta ma'lumot ko'rsatardi, "Security/2FA/Audit log" bo'limlari es
 emas edi. **U o'chirildi** (eski `admin-panel/` papkangiz bo'lsa, qo'lda o'chiring). Yangisi backend bilan birga keladi.
 
 - **Ochish:** `python manage.py runserver` → http://localhost:8000/api/admin/ · Render: `https://<nom>.onrender.com/api/admin/`.
-  Kirish kaliti = serverdagi `ADMIN_API_KEY`. Panelni backend o'zi beradi (bir manzil), shuning uchun CORS sozlash kerak emas.
+  Kirish paroli = serverdagi `ADMIN_PASSWORD` (Gmail emas). `X-Admin-Key` (`ADMIN_API_KEY`) ham API uchun ishlaydi. Panelni backend o'zi beradi (bir manzil), shuning uchun CORS sozlash kerak emas.
 - **Overview:** haqiqiy sonlar (foydalanuvchilar, 14 kunlik o'sish, faol Pro/Team, manba: pullik/sinov/taklif mukofoti),
   7 kunda muddati tugaydiganlar (`+30 days` tugmasi bilan), **eslatma xatlari** (Preview va Send now).
 - **Licenses:** qidirish (email/kalit), holat filtri, **Extend**, **Revoke/Restore**, kalitni nusxalash, **Grant license**
   (email, plan, kun, izoh, "email orqali xabar ber", "free 1-month trial" tugmasi).
-- **Users:** qidirish, joriy tarif, qatordan to'g'ridan-to'g'ri Grant.
+- **Users:** qidirish, joriy tarif, manzillar/limit va **+ Domains** (har bir foydalanuvchiga 0–7 ta bonus manzil), qatordan to'g'ridan-to'g'ri Grant.
 - **Kundalik oqim:** foydalanuvchi karta orqali to'laydi → siz **Grant** (uning email'i bilan) → u ilovaga shu email bilan
   kiradi → Pro o'zi yoqiladi. Keyingi oy: **Extend**.
 - **Eslatmalar:** `POST /api/admin/reminders/` (sarlavha `X-Admin-Key`) kuniga **bir marta** chaqirilsin, masalan bepul
@@ -95,7 +101,7 @@ xuddi shu: siz bitta domen olasiz (masalan `altb.dev`, yiliga taxminan $10–15)
   manzil avtomatik to'xtatiladi**, to'xtatilgan/bloklangan manzillar relay'da 60 soniya ichida uziladi.
   Bu kontentni o'qib tekshirmaydi (tunnel trafigini skanerlash maxfiylik va texnik jihatdan to'g'ri emas):
   himoya — egasi ma'lumligi + tez shikoyat + bloklash.
-- **Admin panel:** yangi **ALTB addresses** (kim, qaysi manzil, onlayn, sinov muddati, so'rovlar, shikoyatlar;
+- **Admin panel:** yangi **ALTB addresses** (kim, qaysi manzil, onlayn, 7 ta bepul manzil limiti, so'rovlar, shikoyatlar;
   Suspend / Ban owner / Restart trial / Release) va **Abuse reports** (Resolve / Dismiss / Suspend) bo'limlari.
 
 **Ishga tushirish tartibi:**
@@ -252,7 +258,7 @@ tekshiring) kerak. Hozircha ilova bu kutishni foydalanuvchiga tushuntiradi.
 5. `git add . && git commit -m "deploy" && git push`
 6. Render: **New → Blueprint** → repozitoriy. So'ralganda `DATABASE_URL`,
    `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `GOOGLE_CLIENT_ID` ni kiriting.
-   `SECRET_KEY` va `ADMIN_API_KEY` ni Render o'zi yaratadi (Environment bo'limida ko'rasiz). `ADMIN_API_KEY` = admin panelga kirish kaliti.
+   `SECRET_KEY` ni Render o'zi yaratadi. `ADMIN_API_KEY` (master API kaliti) va `ADMIN_PASSWORD` (panel paroli) ni Environment bo'limiga qo'shing.
 7. Deploy tugagach `https://<nom>.onrender.com/api/health/` ochilsa `{"ok": true}` chiqishi kerak. Admin panel: `https://<nom>.onrender.com/api/admin/`
 8. Olingan manzilni **2 joyga** yozing:
    - `desktop-app-electron/main.js` → `DEFAULT_API_BASE` = `https://<nom>.onrender.com/api`
@@ -343,7 +349,7 @@ Bu ikki qiymat loyihani bildiradi, lekin Google tugmasi uchun yana bitta narsa �
    → Application type: **Desktop app** → Name: `ALTB Desktop` → Create.
 3. Chiqqan **Client ID**'ni (`...apps.googleusercontent.com`) nusxalab, shu chatga yuboring.
    Desktop turida Client Secret shart emas.
-4. Men uni `main.js` + backend `.env`ga yozib, yangi build (`v1.0.3`) chiqaraman va saytga qo'yaman.
+4. Men uni `main.js` + backend `.env`ga yozib, yangi build (`v1.0.4`) chiqaraman va saytga qo'yaman.
 
 Eslatma: agar loyihada allaqachon "Desktop" turidagi OAuth client bo'lsa, 2-qadamni
 o'tkazib yuborib, o'sha Client ID'ni yuboring. Web turidagi client bo'lsa, Client Secret
