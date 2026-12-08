@@ -1,5 +1,5 @@
 {
-  "api_base": "https://plumbing-usgs-durham-victor.trycloudflare.com/api",
-  "updated_at": "2026-12-08T09:58:57Z",
+  "api_base": "https://cave-treated-camel-nationally.trycloudflare.com/api",
+  "updated_at": "2026-12-08T10:39:24Z",
   "note": "Backend manzili. Tunnel URL o'zgarsa, keepalive.py shu faylni avtomatik yangilaydi."
 }
