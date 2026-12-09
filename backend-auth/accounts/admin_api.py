@@ -61,11 +61,11 @@ def _denied(request):
     return JsonResponse({"error": "Forbidden - invalid or missing admin credentials."}, status=403)
 
 
-@csrf_exempt
 def _client_ip(request):
     return client_ip(request)
 
 
+@csrf_exempt
 def login(request):
     """Parolni tekshirib, 12 soatlik imzolangan sessiya tokenini qaytaradi.
 

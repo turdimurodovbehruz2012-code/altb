@@ -197,6 +197,14 @@ for i in range(5):
 check(r.status_code == 403, "admin: XFF soxta birinchi qism bilan 5 xato 403")
 check(post("/api/admin/login/", {"password": "salom12@"}, HTTP_X_FORWARDED_FOR="8.8.8.8, 10.9.9.20").status_code == 429, "admin: XFF oxirgi IP bo'yicha bloklanadi")
 
+# --- CSRF: login haqiqiy CSRF tekshiruvi bilan ham ishlaydi (csrf_exempt joyida)
+import json as _json  # noqa: E402
+from django.test import Client as _Strict  # noqa: E402
+_strict = _Strict(enforce_csrf_checks=True)
+r = _strict.post("/api/admin/login/", _json.dumps({"password": "salom12@"}),
+                 content_type="application/json", REMOTE_ADDR="10.9.9.30")
+check(r.status_code == 200, "admin: CSRF tekshiruvi login'ni to'smaydi")
+
 # --- demo kod faqat allowlist'dagi emailga qaytadi
 r = post("/api/auth/send-code/", {"email": "demo@x.uz"})
 check(r.status_code == 200 and r.json().get("dev_code"), "demo kod allowlist'dagi emailga qaytadi")
