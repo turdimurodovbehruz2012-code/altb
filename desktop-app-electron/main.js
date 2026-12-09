@@ -71,7 +71,7 @@ let mainWindow;
 // tunnel URL o'zgarsa ilovani qayta build qilish shart emas.
 // Ishlab chiqishda muhit o'zgaruvchisi bilan almashtirish mumkin:
 //   ALTB_API_BASE=http://localhost:8000/api
-const DEFAULT_API_BASE = "https://ahead-extremely-fairfield-lounge.trycloudflare.com/api";
+const DEFAULT_API_BASE = "https://internship-taught-affairs-attorneys.trycloudflare.com/api";
 const REMOTE_CONFIG_URL = "https://raw.githubusercontent.com/turdimurodovbehruz2012-code/altb/main/site-config.json";
 let remoteApiBase = null;
 let remoteRelayUrl = null;
