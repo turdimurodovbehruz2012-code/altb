@@ -28,6 +28,8 @@ settings.configure(
     USE_TZ=True,
     DEFAULT_AUTO_FIELD="django.db.models.BigAutoField",
     EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    ALTB_DEMO_CODE=True,
+    ALTB_DEMO_EMAILS=["demo@x.uz"],
 )
 django.setup()
 
@@ -178,6 +180,21 @@ check(r.status_code == 200 and r.json().get("token"), "admin: parol bilan sessiy
 sess = r.json()["token"]
 check(c.get("/api/admin/overview/", HTTP_X_ADMIN_SESSION=sess).status_code == 200, "admin: sessiya tokeni ishlaydi")
 check(post("/api/admin/login/", {"password": "wrong"}).status_code == 403, "admin: noto'g'ri parol rad etiladi")
+
+# --- admin: brute-force himoyasi (IP bo'yicha 5 xato -> 429)
+from django.core.cache import cache as _cache  # noqa: E402
+_cache.clear()
+for i in range(5):
+    r = post("/api/admin/login/", {"password": "wrong"}, REMOTE_ADDR="10.9.9.9")
+check(r.status_code == 403, "admin: 5 ta xato urinish 403 qaytaradi")
+check(post("/api/admin/login/", {"password": "salom12@"}, REMOTE_ADDR="10.9.9.9").status_code == 429, "admin: 5 xatodan keyin IP vaqtincha bloklanadi")
+check(post("/api/admin/login/", {"password": "salom12@"}, REMOTE_ADDR="10.9.9.10").status_code == 200, "admin: boshqa IP bloklanmaydi")
+
+# --- demo kod faqat allowlist'dagi emailga qaytadi
+r = post("/api/auth/send-code/", {"email": "demo@x.uz"})
+check(r.status_code == 200 and r.json().get("dev_code"), "demo kod allowlist'dagi emailga qaytadi")
+r = post("/api/auth/send-code/", {"email": "stranger@x.uz"})
+check(r.status_code == 200 and not r.json().get("dev_code"), "demo kod begona emailga qaytmaydi")
 
 # --- admin: foydalanuvchiga +7 tagacha bonus manzil
 r = post("/api/admin/users/extra/", {"email": "limit@x.uz", "bonus": 7}, **A)

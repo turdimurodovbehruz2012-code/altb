@@ -9,11 +9,13 @@ import hmac
 import json
 import os
 import re
+import time
 from datetime import timedelta, timezone as dt_timezone
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core import signing
+from django.core.cache import cache
 from django.core.mail import send_mail
 from django.http import HttpResponse, JsonResponse
 from django.utils import timezone
@@ -59,10 +61,33 @@ def _denied(request):
 
 
 @csrf_exempt
+def _client_ip(request):
+    fwd = request.META.get("HTTP_X_FORWARDED_FOR")
+    return (fwd.split(",")[0].strip() if fwd else request.META.get("REMOTE_ADDR")) or "unknown"
+
+
 def login(request):
-    """Parolni tekshirib, 12 soatlik imzolangan sessiya tokenini qaytaradi."""
+    """Parolni tekshirib, 12 soatlik imzolangan sessiya tokenini qaytaradi.
+
+    XAVFSIZLIK: bitta IP dan 15 daqiqada 5 martadan ko'p noto'g'ri urinish
+    bo'lsa, 429 qaytariladi (parolni cheksiz terib ko'rishning oldini oladi).
+    """
     if request.method != "POST":
         return JsonResponse({"error": "Method not allowed"}, status=405)
+
+    ip = _client_ip(request)
+    cache_key = f"altb:admin-login-fail:{ip}"
+    max_fails = int(getattr(settings, "ADMIN_LOGIN_MAX_FAILS", 5) or 5)
+    window = int(getattr(settings, "ADMIN_LOGIN_WINDOW_SECONDS", 900) or 900)
+    fails = int(cache.get(cache_key, 0) or 0)
+    if fails >= max_fails:
+        resp = JsonResponse(
+            {"error": "Juda ko'p noto'g'ri urinish. 15 daqiqadan keyin qayta urinib ko'ring."},
+            status=429,
+        )
+        resp["Retry-After"] = str(window)
+        return resp
+
     data = _body(request)
     if data is None:
         return JsonResponse({"error": "Invalid request"}, status=400)
@@ -71,7 +96,18 @@ def login(request):
         return JsonResponse({"error": "Server misconfigured: ADMIN_PASSWORD not set."}, status=500)
     given = str(data.get("password") or "")
     if not hmac.compare_digest(given.encode("utf-8"), str(expected).encode("utf-8")):
+        # atomik bo'lmagan oddiy hisoblagich: bitta instansiyada ishonchli.
+        try:
+            cache.set(cache_key, fails + 1, timeout=window)
+        except Exception:
+            pass
+        time.sleep(0.35)  # brute-force'ni sekinlashtirish
         return JsonResponse({"error": "Parol noto'g'ri."}, status=403)
+
+    try:
+        cache.delete(cache_key)
+    except Exception:
+        pass
     token = signing.dumps({"scope": "admin"}, salt=ADMIN_SALT, compress=True)
     return JsonResponse({"ok": True, "token": token,
                          "expires_in": int(getattr(settings, "ADMIN_SESSION_MAX_AGE", 43200))})

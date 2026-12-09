@@ -143,8 +143,18 @@ else:
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
 # Demo rejimi: SMTP sozlanmagan bo'lsa, tasdiqlash kodini API javobida qaytarish.
-# Faqat namoyish uchun! Gmail app password qo'shilgach, ALTB_DEMO_CODE=false qilinadi.
+# XAVFSIZLIK: kod faqat ALTB_DEMO_EMAILS ro'yxatidagi emaillarga qaytariladi.
+# Ro'yxat bo'sh bo'lsa — hech kimga qaytarilmaydi (fail-closed).
 ALTB_DEMO_CODE = os.environ.get("ALTB_DEMO_CODE", "false").lower() == "true"
+ALTB_DEMO_EMAILS = [
+    e.strip().lower()
+    for e in os.environ.get("ALTB_DEMO_EMAILS", "").split(",")
+    if e.strip()
+]
+# Admin panelga noto'g'ri parol urinishlari limiti (IP bo'yicha).
+ADMIN_LOGIN_MAX_FAILS = int(os.environ.get("ADMIN_LOGIN_MAX_FAILS", "5"))
+ADMIN_LOGIN_WINDOW_SECONDS = int(os.environ.get("ADMIN_LOGIN_WINDOW_SECONDS", "900"))
+SECURE_CONTENT_TYPE_NOSNIFF = True
 
 
 # ------------------------------------------------------------------ CORS
@@ -182,6 +192,13 @@ if _ON_RENDER:
     RELAY_API_KEY = _os.environ.get("RELAY_API_KEY")
     ALTB_PUBLIC_DOMAIN = _os.environ.get("ALTB_PUBLIC_DOMAIN", "altb.bbroot.com")
     ALTB_PUBLIC_DOMAINS = _os.environ.get("ALTB_PUBLIC_DOMAINS", "")
+    ALTB_DEMO_EMAILS = [
+        e.strip().lower()
+        for e in _os.environ.get("ALTB_DEMO_EMAILS", "").split(",")
+        if e.strip()
+    ]
+    ADMIN_LOGIN_MAX_FAILS = int(_os.environ.get("ADMIN_LOGIN_MAX_FAILS", "5"))
+    ADMIN_LOGIN_WINDOW_SECONDS = int(_os.environ.get("ADMIN_LOGIN_WINDOW_SECONDS", "900"))
 
     _host = _os.environ.get("RENDER_EXTERNAL_HOSTNAME")
     ALLOWED_HOSTS = ([_host] if _host else []) + [
@@ -229,6 +246,9 @@ if _ON_RENDER:
     SECURE_REDIRECT_EXEMPT = [r"^api/health/$"]
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
-    # HSTS ataylab o'chiq (qaytarish qiyin). Hammasi ishlagach yoqing: SECURE_HSTS_SECONDS=31536000
-    SECURE_HSTS_SECONDS = int(_os.environ.get("SECURE_HSTS_SECONDS", "0"))
+    # HSTS: bir yil, subdomenlar bilan. Preload'ga qo'shilmagan (qaytarish osonroq).
+    SECURE_HSTS_SECONDS = int(_os.environ.get("SECURE_HSTS_SECONDS", "31536000"))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = False
+    SECURE_CONTENT_TYPE_NOSNIFF = True
 # <<< ALTB-PRODUCTION-BLOCK <<<

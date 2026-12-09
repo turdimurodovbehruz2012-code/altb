@@ -40,6 +40,14 @@ services:
         value: https://altb-project.vercel.app,https://jprq-frontend.vercel.app,https://turdimurodovbehruz2012-code.github.io
       - key: ALTB_DEMO_CODE
         value: "true"
+      # Demo kod faqat shu emaillarga qaytariladi (aks holda begona odam
+      # istalgan email manzillarini egallashi mumkin edi).
+      - key: ALTB_DEMO_EMAILS
+        value: turdimurodovbehruz2012@gmail.com
+      - key: ADMIN_LOGIN_MAX_FAILS
+        value: "5"
+      - key: ADMIN_LOGIN_WINDOW_SECONDS
+        value: "900"
       - key: DB_SSL_REQUIRE
         value: "true"
 

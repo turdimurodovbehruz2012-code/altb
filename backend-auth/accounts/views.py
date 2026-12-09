@@ -88,8 +88,14 @@ def send_code(request):
     )
 
     payload = {"status": "sent"}
-    # SMTP sozlanmagan demo rejimida kodni javobda qaytaramiz (veb-sayt va ilova ko'rsatadi).
-    if getattr(settings, "ALTB_DEMO_CODE", False) and not settings.EMAIL_HOST_USER:
+    # XAVFSIZLIK: kodni javobda faqat allowlist'dagi (ALTB_DEMO_EMAILS) emaillarga
+    # qaytaramiz. Aks holda istalgan odam istalgan email bilan kirib olardi.
+    demo_emails = getattr(settings, "ALTB_DEMO_EMAILS", []) or []
+    if (
+        getattr(settings, "ALTB_DEMO_CODE", False)
+        and not settings.EMAIL_HOST_USER
+        and email in demo_emails
+    ):
         payload["dev_code"] = verification.code
     return JsonResponse(payload)
 
