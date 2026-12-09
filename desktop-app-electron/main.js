@@ -71,7 +71,7 @@ let mainWindow;
 // tunnel URL o'zgarsa ilovani qayta build qilish shart emas.
 // Ishlab chiqishda muhit o'zgaruvchisi bilan almashtirish mumkin:
 //   ALTB_API_BASE=http://localhost:8000/api
-const DEFAULT_API_BASE = "https://workers-nhs-oval-belong.trycloudflare.com/api";
+const DEFAULT_API_BASE = "https://altb-backend.onrender.com/api";
 const REMOTE_CONFIG_URL = "https://raw.githubusercontent.com/turdimurodovbehruz2012-code/altb/main/site-config.json";
 let remoteApiBase = null;
 let remoteRelayUrl = null;
@@ -467,8 +467,8 @@ handle("get-referral-status", async (event, { email }) => {
 // Bu ngrok/jprq.io qanday ishlaganining aynan o'zi: bitta domen
 // (masalan altb.dev), bitta markaziy server orqali. Domen sotib
 // olinib, relay-server joylashtirilgach, shu manzilni yangilang:
-const DEFAULT_RELAY_URL = "ws://localhost:4000/connect";
-const DEFAULT_RELAY_DOMAIN = "jprq.run";
+const DEFAULT_RELAY_URL = "wss://altb-relay.onrender.com/connect";
+const DEFAULT_RELAY_DOMAIN = "altb.bbroot.com";
 
 // Ustuvorlik: muhit o'zgaruvchisi -> foydalanuvchi sozlamasi -> remote config -> build default.
 function relayUrl() {

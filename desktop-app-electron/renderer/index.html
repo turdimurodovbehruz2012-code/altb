@@ -896,10 +896,10 @@
         <div class="settings-row">
           <div style="flex:1;">
             <div class="settings-label">ALTB relay server (advanced)</div>
-            <div class="settings-desc">Powers yourname.jprq.run / yourname.altb.live addresses. Only change this if you're the developer testing a different relay.</div>
+            <div class="settings-desc">Powers yourname.altb.bbroot.com addresses. Only change this if you're the developer testing a different relay.</div>
             <div style="display:flex; gap:8px; margin-top:10px;">
               <input type="text" id="relayUrlInput" placeholder="ws://localhost:4000/connect" style="flex:1; background:rgba(255,255,255,0.04); border:1px solid var(--border); border-radius:8px; padding:9px 12px; font-size:12.5px; color:var(--text); font-family:'SF Mono',Menlo,monospace;">
-              <input type="text" id="relayDomainInput" placeholder="jprq.run" style="width:120px; background:rgba(255,255,255,0.04); border:1px solid var(--border); border-radius:8px; padding:9px 12px; font-size:12.5px; color:var(--text); font-family:'SF Mono',Menlo,monospace;">
+              <input type="text" id="relayDomainInput" placeholder="altb.bbroot.com" style="width:160px; background:rgba(255,255,255,0.04); border:1px solid var(--border); border-radius:8px; padding:9px 12px; font-size:12.5px; color:var(--text); font-family:'SF Mono',Menlo,monospace;">
               <button class="btn-secondary" id="saveRelayConfigBtn" style="width:auto; flex:none; padding:8px 14px;">Save</button>
             </div>
           </div>
@@ -957,13 +957,12 @@
         <label style="margin-bottom:0;">Use an ALTB address</label>
         <button class="toggle" id="relayToggle"></button>
       </div>
-      <div class="hint">Get <span id="relayDomainHint">yourname.jprq.run</span> instead of a random trycloudflare.com link. 7 free addresses when you sign in (jprq.run or altb.live).</div>
+      <div class="hint">Get <span id="relayDomainHint">yourname.altb.bbroot.com</span> instead of a random trycloudflare.com link. 7 free addresses when you sign in.</div>
       <div id="relaySubdomainFields" style="display:none; margin-top:10px;">
         <div style="display:flex; gap:8px;">
           <input type="text" id="relaySubdomainInput" aria-label="ALTB address name" placeholder="yourname (optional)" style="flex:1; min-width:0; background:rgba(255,255,255,0.04); border:1px solid var(--border); border-radius:8px; padding:10px 12px; font-size:13.5px; color:var(--text); font-family:inherit;">
-          <select id="relayDomainSelect" aria-label="ALTB address suffix" style="width:140px; flex:none; background:rgba(255,255,255,0.04); border:1px solid var(--border); border-radius:8px; padding:10px 8px; font-size:13px; color:var(--text); font-family:'SF Mono',Menlo,monospace;">
-            <option value="jprq.run">.jprq.run</option>
-            <option value="altb.live">.altb.live</option>
+          <select id="relayDomainSelect" aria-label="ALTB address suffix" style="width:170px; flex:none; background:rgba(255,255,255,0.04); border:1px solid var(--border); border-radius:8px; padding:10px 8px; font-size:13px; color:var(--text); font-family:'SF Mono',Menlo,monospace;">
+            <option value="altb.bbroot.com">.altb.bbroot.com</option>
           </select>
         </div>
         <div id="relayNameMsg" class="hint" role="status" aria-live="polite" style="display:none; color:var(--amber, #F5A524);"></div>
@@ -1348,7 +1347,7 @@ function parseRelayError(message) {
 
 function relayPublicDomain() {
   const sel = document.getElementById("relayDomainSelect");
-  return (sel && sel.value) || "jprq.run";
+  return (sel && sel.value) || "altb.bbroot.com";
 }
 
 function clearRelaySuggestions() {
@@ -1843,7 +1842,7 @@ async function refreshRelayConfig() {
   document.getElementById("relayUrlInput").value = config.relayUrl;
   document.getElementById("relayDomainInput").value = config.relayDomain;
   const sel = document.getElementById("relayDomainSelect");
-  if (sel && ["jprq.run", "altb.live"].includes(config.relayDomain)) sel.value = config.relayDomain;
+  if (sel && ["altb.bbroot.com", "jprq.run", "altb.live"].includes(config.relayDomain)) sel.value = config.relayDomain;
   document.getElementById("relayDomainHint").textContent = `yourname.${relayPublicDomain()}`;
 }
 refreshRelayConfig();

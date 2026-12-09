@@ -1,5 +1,7 @@
 {
-  "api_base": "https://workers-nhs-oval-belong.trycloudflare.com/api",
-  "updated_at": "2026-12-09T11:10:00Z",
-  "note": "Backend manzili. Tunnel URL o'zgarsa, keepalive.py shu faylni avtomatik yangilaydi."
+  "api_base": "https://altb-backend.onrender.com/api",
+  "relay_url": "wss://altb-relay.onrender.com/connect",
+  "relay_domain": "altb.bbroot.com",
+  "updated_at": "2026-12-09T11:55:00Z",
+  "note": "Bulutdagi backend va relay. Render bepul tarifi 15 daqiqadan keyin uxlaydi, birinchi ulanish ~1 daqiqa."
 }
