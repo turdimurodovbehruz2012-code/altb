@@ -1,5 +1,5 @@
 {
-  "api_base": "https://internship-taught-affairs-attorneys.trycloudflare.com/api",
-  "updated_at": "2026-12-09T00:00:00Z",
+  "api_base": "https://workers-nhs-oval-belong.trycloudflare.com/api",
+  "updated_at": "2026-12-09T11:10:00Z",
   "note": "Backend manzili. Tunnel URL o'zgarsa, keepalive.py shu faylni avtomatik yangilaydi."
 }
