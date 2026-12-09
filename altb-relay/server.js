@@ -29,6 +29,16 @@ const MAX_BODY_BYTES = 10 * 1024 * 1024;
 const BACKEND_TIMEOUT_MS = 75000;                 // bepul Render backend uyg'onishi ~60 s
 const HOP_BY_HOP = ["connection", "keep-alive", "transfer-encoding", "upgrade", "proxy-connection", "te", "trailer", "content-length"];
 
+// Render Blueprint `fromService.property: host` faqat hostname beradi (sxema yo'q).
+// Shu sababli https:// va /api ni o'zimiz qo'shamiz.
+function normalizeBackendUrl(raw) {
+  let v = String(raw || "").trim().replace(/\/+$/, "");
+  if (!v) return "";
+  if (!/^https?:\/\//i.test(v)) v = "https://" + v;
+  if (!/\/api$/i.test(v)) v += "/api";
+  return v;
+}
+
 function createRelay(opts = {}) {
   const baseDomain = (opts.publicDomain || process.env.PUBLIC_DOMAIN || "jprq.run").toLowerCase();
   const extraDomains = String(opts.publicDomains || process.env.PUBLIC_DOMAINS || "")
@@ -37,7 +47,7 @@ function createRelay(opts = {}) {
   const cfg = {
     publicDomain: baseDomain,
     publicDomains,
-    backendApi: (opts.backendApi || process.env.BACKEND_API || "").replace(/\/+$/, ""),
+    backendApi: normalizeBackendUrl(opts.backendApi || process.env.BACKEND_API),
     relayKey: opts.relayKey || process.env.RELAY_API_KEY || "",
     abuseUrl: opts.abuseUrl || process.env.ABUSE_URL || "https://jprq-frontend.vercel.app/abuse.html",
     allowAnon: opts.allowAnon ?? process.env.ALLOW_ANON === "1",       // FAQAT lokal sinov uchun
