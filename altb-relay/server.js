@@ -40,7 +40,7 @@ function normalizeBackendUrl(raw) {
 }
 
 function createRelay(opts = {}) {
-  const baseDomain = (opts.publicDomain || process.env.PUBLIC_DOMAIN || "jprq.run").toLowerCase();
+  const baseDomain = (opts.publicDomain || process.env.PUBLIC_DOMAIN || "altb.bbroot.com").toLowerCase();
   const extraDomains = String(opts.publicDomains || process.env.PUBLIC_DOMAINS || "")
     .split(",").map((d) => d.trim().toLowerCase()).filter(Boolean);
   const publicDomains = [baseDomain, ...extraDomains.filter((d) => d !== baseDomain)];

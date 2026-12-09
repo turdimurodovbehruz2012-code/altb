@@ -56,12 +56,12 @@ MESSAGES = {
     "suspended": "This address was suspended after abuse reports. Contact support.",
     "name_limit": "You've reached the number of ALTB names for your plan. Release one in the admin or upgrade.",
     "invalid_domain": "Enter a valid domain you own, for example mysite.com.",
-    "invalid_suffix": "Choose one of the available ALTB addresses (for example jprq.run or altb.live).",
+    "invalid_suffix": "Choose one of the available ALTB addresses (for example altb.bbroot.com).",
 }
 
 
 def _public_domain():
-    return getattr(settings, "ALTB_PUBLIC_DOMAIN", "altb.dev") or "altb.dev"
+    return getattr(settings, "ALTB_PUBLIC_DOMAIN", "altb.bbroot.com") or "altb.bbroot.com"
 
 
 def public_domains():

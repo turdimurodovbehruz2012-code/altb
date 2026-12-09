@@ -32,7 +32,7 @@ DEFAULT_NAME_LIMIT = PLAN_NAME_LIMITS["free"]
 
 # ----------------------------------------------------------------- helpers
 def _default_domain():
-    return getattr(settings, "ALTB_PUBLIC_DOMAIN", "altb.dev") or "altb.dev"
+    return getattr(settings, "ALTB_PUBLIC_DOMAIN", "altb.bbroot.com") or "altb.bbroot.com"
 
 
 def _denied(request):

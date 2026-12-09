@@ -122,7 +122,7 @@ ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
 ADMIN_SESSION_MAX_AGE = int(os.environ.get("ADMIN_SESSION_MAX_AGE", "43200"))   # 12 soat
 RELAY_API_KEY = os.environ.get("RELAY_API_KEY")
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID")
-ALTB_PUBLIC_DOMAIN = os.environ.get("ALTB_PUBLIC_DOMAIN", "altb.dev")
+ALTB_PUBLIC_DOMAIN = os.environ.get("ALTB_PUBLIC_DOMAIN", "altb.bbroot.com")
 # Foydalanuvchi tanlashi mumkin bo'lgan suffixlar (vergul bilan). Birinchisi sukut bo'yicha.
 ALTB_PUBLIC_DOMAINS = os.environ.get("ALTB_PUBLIC_DOMAINS", "")
 
@@ -180,7 +180,7 @@ if _ON_RENDER:
     GOOGLE_CLIENT_ID = _os.environ.get("GOOGLE_CLIENT_ID")
     # Relay server (altb-relay) shu kalit bilan /api/tunnel/* ga murojaat qiladi. Ikkala serverda bir xil.
     RELAY_API_KEY = _os.environ.get("RELAY_API_KEY")
-    ALTB_PUBLIC_DOMAIN = _os.environ.get("ALTB_PUBLIC_DOMAIN", "altb.dev")
+    ALTB_PUBLIC_DOMAIN = _os.environ.get("ALTB_PUBLIC_DOMAIN", "altb.bbroot.com")
     ALTB_PUBLIC_DOMAINS = _os.environ.get("ALTB_PUBLIC_DOMAINS", "")
 
     _host = _os.environ.get("RENDER_EXTERNAL_HOSTNAME")

@@ -433,7 +433,7 @@
   async function viewTunnels(root) {
     const q = h("input", { id: "tunQ", type: "search", placeholder: "Search name or email", "aria-label": "Search ALTB addresses" });
     const box = h("div", null, loading());
-    root.replaceChildren(head("ALTB addresses", "Who holds which yourname.jprq.run / yourname.altb.live address, free limits, and abuse controls."), h("div", { class: "toolbar" }, q), box);
+    root.replaceChildren(head("ALTB addresses", "Who holds which yourname.altb.bbroot.com address, free limits, and abuse controls."), h("div", { class: "toolbar" }, q), box);
     let t;
     async function load() {
       const d = await api("/tunnels/", { params: { q: q.value.trim() } });
