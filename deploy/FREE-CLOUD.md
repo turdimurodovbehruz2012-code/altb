@@ -143,3 +143,17 @@ ABUSE_URL      = https://altb-project.vercel.app/abuse.html
 - Sirli kalitlar faqat Render env'da; repo'ga commit qilinmaydi.
 - `.env` va `google-config.json` `.gitignore` ichida.
 - Admin sessiyasi 12 soat; noto'g'ri parol rad etiladi.
+- **Admin login brute-force himoyasi:** bitta IP'dan 15 daqiqada 5 ta noto'g'ri
+  urinishdan keyin `429` (env: `ADMIN_LOGIN_MAX_FAILS`, `ADMIN_LOGIN_WINDOW_SECONDS`).
+- **Demo kod faqat allowlist'ga:** `ALTB_DEMO_CODE=true` bo'lsa ham kod API
+  javobida faqat `ALTB_DEMO_EMAILS` dagi emaillarga qaytadi. Ro'yxat bo'sh
+  bo'lsa — hech kimga (fail-closed). SMTP qo'shilgach `ALTB_DEMO_CODE=false`.
+- **Email kod:** 6 xonali, 10 daqiqa amal qiladi, 5 xato urinishdan keyin
+  kuchdan chiqadi; bir email 1 daqiqada 1 marta, kuniga 10 marta.
+- **Google kirish:** `access_token` Google'ning o'zida tekshiriladi — `aud`
+  (bizning client ID), `email_verified` shart.
+- **HSTS:** 1 yil, `includeSubDomains` (preload yo'q).
+- **IP aniqlash:** `CF-Connecting-IP`, keyin `X-Forwarded-For` ning oxirgi
+  qiymati (birinchisini mijoz soxtalashtirishi mumkin).
+- Relay: 10 MB tana limiti, tunnel boshiga daqiqada 600 so'rov.
+

@@ -21,6 +21,7 @@ from django.utils import timezone
 
 from . import tokens
 from .models import EmailVerificationCode, License, Referral, ReferredUser
+from .netutil import client_ip
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -31,10 +32,7 @@ def health(request):
 
 
 def get_client_ip(request):
-    forwarded = request.META.get("HTTP_X_FORWARDED_FOR")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    return request.META.get("REMOTE_ADDR")
+    return client_ip(request)
 
 
 @csrf_exempt  # Real loyihada CSRF'ni to'g'ri sozlash tavsiya etiladi (masalan SPA token orqali)

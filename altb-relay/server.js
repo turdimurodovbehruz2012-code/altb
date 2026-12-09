@@ -138,8 +138,14 @@ function createRelay(opts = {}) {
   }
 
   function clientIp(req) {
-    const fwd = req.headers["cf-connecting-ip"] || (req.headers["x-forwarded-for"] || "").split(",")[0].trim();
-    return fwd || req.socket.remoteAddress || "";
+    const cf = String(req.headers["cf-connecting-ip"] || "").trim();
+    if (cf) return cf;
+    // X-Forwarded-For zanjirining OXIRGI qiymati — proxy qo'shgan, ishonchli.
+    const parts = String(req.headers["x-forwarded-for"] || "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return parts.length ? parts[parts.length - 1] : req.socket.remoteAddress || "";
   }
 
   function plain(res, status, text) {

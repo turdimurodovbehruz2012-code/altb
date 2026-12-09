@@ -190,6 +190,13 @@ check(r.status_code == 403, "admin: 5 ta xato urinish 403 qaytaradi")
 check(post("/api/admin/login/", {"password": "salom12@"}, REMOTE_ADDR="10.9.9.9").status_code == 429, "admin: 5 xatodan keyin IP vaqtincha bloklanadi")
 check(post("/api/admin/login/", {"password": "salom12@"}, REMOTE_ADDR="10.9.9.10").status_code == 200, "admin: boshqa IP bloklanmaydi")
 
+# --- X-Forwarded-For: birinchi (soxta) qism aldamaydi, oxirgisi hisoblanadi
+_cache.clear()
+for i in range(5):
+    r = post("/api/admin/login/", {"password": "wrong"}, HTTP_X_FORWARDED_FOR=f"9.9.9.{i}, 10.9.9.20")
+check(r.status_code == 403, "admin: XFF soxta birinchi qism bilan 5 xato 403")
+check(post("/api/admin/login/", {"password": "salom12@"}, HTTP_X_FORWARDED_FOR="8.8.8.8, 10.9.9.20").status_code == 429, "admin: XFF oxirgi IP bo'yicha bloklanadi")
+
 # --- demo kod faqat allowlist'dagi emailga qaytadi
 r = post("/api/auth/send-code/", {"email": "demo@x.uz"})
 check(r.status_code == 200 and r.json().get("dev_code"), "demo kod allowlist'dagi emailga qaytadi")

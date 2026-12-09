@@ -24,6 +24,7 @@ from django.views.decorators.csrf import csrf_exempt
 from .models import (
     License, MAX_BONUS_NAMES, PLAN_NAME_LIMITS, ReferredUser, Subdomain, TunnelAccount,
 )
+from .netutil import client_ip
 
 MAX_DAYS = 366
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -62,8 +63,7 @@ def _denied(request):
 
 @csrf_exempt
 def _client_ip(request):
-    fwd = request.META.get("HTTP_X_FORWARDED_FOR")
-    return (fwd.split(",")[0].strip() if fwd else request.META.get("REMOTE_ADDR")) or "unknown"
+    return client_ip(request)
 
 
 def login(request):
