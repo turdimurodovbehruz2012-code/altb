@@ -1,175 +1,145 @@
-# ALTB — bepul bulutga joylashtirish (0 so'm, karta kerak emas)
+# ALTB — bepul bulut arxitekturasi (0 so'm, karta kerak emas)
 
-Bu hujjat ALTB'ni **shaxsiy kompyuterdan** bulutga ko'chirish rejasi.
-Kompyuter o'chiq bo'lsa ham panel, baza va domen ishlaydi.
+Bu hujjat **amalda ishlab turgan** tizimni tavsiflaydi.
+Kompyuter o'chiq bo'lsa ham backend, baza va admin panel ishlaydi.
+Tunnel qilingan saytlar esa faqat ALTB ilovasi va kompyuter yoniq turganda ochiladi.
 
 ```
 Foydalanuvchi brauzeri
-        │  https://nom.altb.dev
+        │  https://nom.altb.bbroot.com
         ▼
-Cloudflare (DNS + SSL + wildcard Worker)      ← bepul
+Render edge (Cloudflare, TLS)                  ← bepul
         │
         ▼
-Render: altb-relay  (WebSocket, Node)         ← bepul, 750 soat/oy
+Render: altb-relay (Node + WebSocket)          ← bepul, 750 soat/oy
         │  wss:// (faqat tunnel ochiq turganda)
         ▼
-ALTB desktop ilovasi (sizning kompyuteringiz)
+ALTB desktop ilovasi (foydalanuvchi kompyuteri)
         │
         ▼
-localhost:5173 (sizning saytingiz)
+localhost:5173 (foydalanuvchi sayti)
 ```
 
 Backend alohida ishlaydi:
 
 ```
-https://api.altb.dev  ->  Render: altb-backend (Django)  ->  Neon Postgres
+https://altb-backend.onrender.com  ->  Render: altb-backend (Django)  ->  Neon Postgres
 ```
 
-## 0. Kerakli bepul akkauntlar
+## Tayyor manzillar
 
-| Xizmat | Nima uchun | Karta |
-|---|---|---|
-| GitHub Student Pack | 1 yilga bepul `.me` / `.dev` domen | yo'q |
-| Cloudflare | DNS, SSL, wildcard Worker | yo'q |
-| Render | backend + relay | yo'q |
-| Neon | Postgres baza (muddatsiz) | yo'q |
+| Nima | Manzil |
+|---|---|
+| Backend API | `https://altb-backend.onrender.com/api/` |
+| Relay (WebSocket) | `wss://altb-relay.onrender.com/connect` |
+| Foydalanuvchi manzillari | `https://nom.altb.bbroot.com` |
+| Admin panel | `https://altb-backend.onrender.com/api/admin/` |
+| Sayt | `https://altb-project.vercel.app` |
+| Domen boshqaruvi | DNSHE — `altb.bbroot.com` (2036-yilgacha) |
 
-> Render'ning o'z Postgres'i 30 kundan keyin o'chadi — shuning uchun Neon.
+Admin panel paroli: `salom12@` (Render env `ADMIN_PASSWORD` orqali o'zgartiriladi).
 
-## 1. Domen
+## 1. DNS (DNSHE)
 
-Student Pack tasdiqlangach:
+`altb.bbroot.com` uchun quyidagi yozuvlar **majburiy**:
 
-- **Namecheap** → `altb.me` (1 yil bepul, keyin $4.88/yil), yoki
-- **Name.com** → `altb.dev` (1 yil bepul, keyin ~$12/yil)
-
-`.dev` HSTS zonasi — faqat HTTPS ishlaydi, Cloudflare buni avtomatik beradi.
-
-## 2. Cloudflare zonasи
-
-1. Cloudflare → **Add a site** → `altb.dev` → **Free**.
-2. Registrar'da (Namecheap/Name.com) NS'ni Cloudflare bergan 2 nomga o'zgartirish.
-3. Zone **Active** bo'lgach DNS:
-
-| Type | Name | Value | Proxy |
+| Type | Name | Value | TTL |
 |---|---|---|---|
-| A | `@` | `192.0.2.1` | Proxied |
-| A | `*` | `192.0.2.1` | Proxied |
-| CNAME | `api` | `altb-backend.onrender.com` | Proxied |
-| CNAME | `relay` | `altb-relay.onrender.com` | Proxied |
+| CNAME | `*` | `altb-relay.onrender.com` | 600 |
+| CNAME | `@` | `altb-relay.onrender.com` | 600 |
+| CNAME | `_acme-challenge` | `altb-relay.verify.renderdns.com` | 600 |
+| CNAME | `_cf-custom-hostname` | `altb-relay.hostname.renderdns.com` | 600 |
 
-`192.0.2.1` — ataylab "bo'sh" IP: bu yozuvlar faqat Worker route'ini yoqish uchun.
-Haqiqiy trafik Worker orqali relay'ga ketadi.
+- `_acme-challenge` — wildcard SSL (Let's Encrypt) uchun.
+- `_cf-custom-hostname` — Cloudflare for SaaS egalik tekshiruvi uchun (u `altb-relay.hostname.renderdns.com` orqali TXT qiymat qaytaradi).
+- Render'da ikkala domen ham: `altb.bbroot.com` va `*.altb.bbroot.com`.
 
-## 3. Neon (baza)
-
-Neon → New Project → Postgres 17 → **Connect** → connection string nusxalash:
-
-```
-postgresql://user:pass@ep-xxx.eu-central-1.aws.neon.tech/neondb?sslmode=require
-```
-
-## 4. Render — backend (Django)
-
-New → **Web Service** → GitHub repo `altb`:
+## 2. Render — backend (Django)
 
 | Sozlama | Qiymat |
 |---|---|
+| Service | `altb-backend` (`srv-dccjtjs9v7es73d2gi30`) |
 | Root Directory | `backend-auth` |
-| Runtime | Python |
+| Runtime | Python 3.12 |
 | Build Command | `bash build.sh` |
 | Start Command | `gunicorn jprqbackend.wsgi:application --bind 0.0.0.0:$PORT` |
 | Health Check Path | `/api/health/` |
-| Plan | Free |
+| Plan / Region | Free / Frankfurt |
 
 Env vars:
 
 ```
-DATABASE_URL      = <Neon connection string>
-SECRET_KEY        = <uzun tasodifiy>
-ADMIN_API_KEY     = <uzun tasodifiy>
-RELAY_API_KEY     = <uzun tasodifiy>
-ADMIN_PASSWORD    = salom12@
-GOOGLE_CLIENT_ID  = 778279795173-2tlppnri359nfojs7tcdh7no7fqg9270.apps.googleusercontent.com
-ALTB_PUBLIC_DOMAIN  = altb.dev
-ALTB_PUBLIC_DOMAINS = altb.dev
-EXTRA_ALLOWED_HOSTS = api.altb.dev
-CORS_ORIGINS = https://altb-project.vercel.app,https://jprq-frontend.vercel.app
+DATABASE_URL       = <Neon connection string>
+SECRET_KEY         = <uzun tasodifiy>
+ADMIN_API_KEY      = <uzun tasodifiy>
+RELAY_API_KEY      = HAmxsKzX2Vz_LkiH3sTO6DjNHwFN3t2ln8sE3R0HJaw
+ADMIN_PASSWORD     = salom12@
+ADMIN_SESSION_MAX_AGE = 43200
+GOOGLE_CLIENT_ID   = 778279795173-2tlppnri359nfojs7tcdh7no7fqg9270.apps.googleusercontent.com
+ALTB_PUBLIC_DOMAIN  = altb.bbroot.com
+ALTB_PUBLIC_DOMAINS = altb.bbroot.com
+CORS_ORIGINS = https://altb-project.vercel.app,https://jprq-frontend.vercel.app,https://turdimurodovbehruz2012-code.github.io
 ALTB_DEMO_CODE = true
 DB_SSL_REQUIRE = true
 ```
 
-Keyin Render → Settings → **Custom Domain** → `api.altb.dev`.
-
-## 5. Render — relay (Node)
-
-New → **Web Service** → bir xil repo:
+## 3. Render — relay (Node)
 
 | Sozlama | Qiymat |
 |---|---|
+| Service | `altb-relay` (`srv-dccjto0ae00c739vsiqg`) |
 | Root Directory | `altb-relay` |
 | Runtime | Node |
 | Build Command | `npm install` |
 | Start Command | `npm start` |
 | Health Check Path | `/_health` |
-| Plan | Free |
+| Plan / Region | Free / Frankfurt |
+| Custom domains | `altb.bbroot.com`, `*.altb.bbroot.com` |
 
 Env vars:
 
 ```
-PUBLIC_DOMAIN  = altb.dev
-PUBLIC_DOMAINS = altb.dev
-BACKEND_API    = https://api.altb.dev/api
-RELAY_API_KEY  = <backend bilan bir xil>
+PUBLIC_DOMAIN  = altb.bbroot.com
+PUBLIC_DOMAINS = altb.bbroot.com
+BACKEND_API    = https://altb-backend.onrender.com/api
+RELAY_API_KEY  = HAmxsKzX2Vz_LkiH3sTO6DjNHwFN3t2ln8sE3R0HJaw
 ABUSE_URL      = https://altb-project.vercel.app/abuse.html
 ```
 
-Keyin **Custom Domain** → `relay.altb.dev`.
+> `BACKEND_API` sxemasiz (`altb-backend.onrender.com`) berilsa ham relay
+> o'zi `https://` va `/api` ni qo'shadi.
 
-> Render bepul xizmati 15 daqiqa trafiksiz uxlaydi. Ilova tunnel ochiq
-> turganda har 25 soniyada ping yuboradi (main.js), shuning uchun tunnel
-> ishlayotganda relay uxlamaydi. Tunnel yo'q bo'lsa uxlaydi — bu normal va
-> 750 soat/oy limitini tejaydi.
+## 4. Neon (baza)
 
-## 6. Cloudflare Worker (wildcard)
+- Projekt: `my-first-project`
+- Branch: `br-holy-art-b6d4ru56` (production)
+- PostgreSQL 18.7, `sslmode=require`
+- Bepul: 1 GB, 5 daqiqa trafiksiz "scale to zero"
 
-```bash
-cd deploy/cloudflare-worker
-npx wrangler login
-npx wrangler deploy
-```
+## 5. Bepul tarif cheklovlari
 
-`wrangler.toml` dagi `RELAY_HOST` / `BACKEND_HOST` ni Render bergan
-haqiqiy hostlar bilan almashtirish kerak.
+- Render bepul xizmat **15 daqiqa trafiksiz uxlaydi**; birinchi so'rov ~1 daqiqa.
+- Oyda **750 instance-soat** (ikkala xizmat uchun umumiy).
+- Ilova WebSocket orqali har 25 soniyada `ping` yuboradi — relay uxlab qolmaydi.
+- Tunnel sayt ochiq bo'lishi uchun **ALTB ilovasi va kompyuter yoniq** bo'lishi shart.
 
-## 7. Ilova sozlamalari
+## 6. Yangilash / qayta deploy
 
-`site-config.json` (GitHub raw orqali ilova o'qiydi):
+`main` branch'ga push qilinsa Render avtomatik qayta deploy qiladi
+(`autoDeployTrigger: commit`). Qo'lda: Render Dashboard → service → **Manual Deploy**.
 
-```json
-{ "api_base": "https://api.altb.dev/api", "relay_url": "wss://relay.altb.dev/connect" }
-```
+## 7. Nosozliklarni tuzatish
 
-Desktop ilova:
+| Belgi | Sabab / yechim |
+|---|---|
+| `404 No active tunnel` | Ilova yopilgan yoki boshqa nom bilan ulangan. Ilovani ochib, tunnelni yoqing. |
+| `502` / `504` | Relay uyg'onmoqda yoki lokal server javob bermayapti. 1 daqiqa kutib qayta urinib ko'ring. |
+| SSL xatosi | DNS yozuvlari (`_acme-challenge`, `_cf-custom-hostname`) to'g'riligini tekshiring. |
+| Ilova eski `jprq.run` ko'rsatadi | v1.0.5+ ni o'rnating; eski sozlama avtomatik tozalanadi. |
+| Admin panel 403 | `ADMIN_PASSWORD` env va `X-Admin-Session` tokenini tekshiring. |
 
-- `RELAY_URL` → `wss://relay.altb.dev/connect`
-- `DEFAULT_API_BASE` → `https://api.altb.dev/api`
-- versiya `1.0.5`, yangi release + sayt havolalari
+## 8. Xavfsizlik
 
-## 8. Tekshirish ro'yxati
-
-```bash
-curl https://api.altb.dev/api/health/
-curl https://relay.altb.dev/_health
-curl -I https://altb.dev                     # 302 -> landing
-curl -I https://nom.altb.dev                 # 404 "No active tunnel..." (tunnel yo'q)
-```
-
-Keyin ilovada tunnel ochib `https://nom.altb.dev` ni brauzerda ochish.
-
-## 9. Ma'lum cheklovlar
-
-- Free Render ~1 daqiqada uyg'onadi; birinchi API so'rovi sekin bo'ladi.
-- Cloudflare bepul reja WebSocket'ni 100 s bo'sh turganda uzadi — 25 s ping buni yopadi.
-- 750 soat/oy: relay faqat tunnel ochiq turganda ishlaydi, backend esa so'rov bo'lganda.
-- Render free xizmatni istalgan payt qayta ishga tushirishi mumkin — ilova avtomatik qayta ulanadi.
+- Sirli kalitlar faqat Render env'da; repo'ga commit qilinmaydi.
+- `.env` va `google-config.json` `.gitignore` ichida.
+- Admin sessiyasi 12 soat; noto'g'ri parol rad etiladi.

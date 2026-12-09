@@ -1,4 +1,5 @@
 .env
+.vercel/
 *.pyc
 __pycache__/
 .venv/
