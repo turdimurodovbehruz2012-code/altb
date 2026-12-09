@@ -470,12 +470,19 @@ handle("get-referral-status", async (event, { email }) => {
 const DEFAULT_RELAY_URL = "wss://altb-relay.onrender.com/connect";
 const DEFAULT_RELAY_DOMAIN = "altb.bbroot.com";
 
+// Eski versiyalarda saqlanib qolgan manzillar (jprq.run, localhost, eski tunnel)
+// yangi bulut relay'ga o'tishga xalaqit bermasligi uchun ular e'tiborsiz qoldiriladi.
+const STALE_RELAY_DOMAINS = ["jprq.run", "altb.live", "altb.dev"];
+function usableStoredRelayUrl(value) {
+  return value && !/localhost|127\.0\.0\.1|trycloudflare\.com/i.test(value) ? value : "";
+}
 // Ustuvorlik: muhit o'zgaruvchisi -> foydalanuvchi sozlamasi -> remote config -> build default.
 function relayUrl() {
-  return process.env.ALTB_RELAY_URL || store.get("relayUrl", "") || remoteRelayUrl || DEFAULT_RELAY_URL;
+  return process.env.ALTB_RELAY_URL || usableStoredRelayUrl(store.get("relayUrl", "")) || remoteRelayUrl || DEFAULT_RELAY_URL;
 }
 function relayDomainDefault() {
-  return store.get("relayDomain", "") || remoteRelayDomain || DEFAULT_RELAY_DOMAIN;
+  const stored = String(store.get("relayDomain", "") || "").trim().toLowerCase();
+  return (STALE_RELAY_DOMAINS.includes(stored) ? "" : stored) || remoteRelayDomain || DEFAULT_RELAY_DOMAIN;
 }
 
 let WebSocket;
