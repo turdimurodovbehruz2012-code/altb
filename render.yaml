@@ -43,7 +43,7 @@ services:
       # Demo kod faqat shu emaillarga qaytariladi (aks holda begona odam
       # istalgan email manzillarini egallashi mumkin edi).
       - key: ALTB_DEMO_EMAILS
-        value: turdimurodovbehruz2012@gmail.com
+        value: turdimurodovbehruz2012@gmail.com,turdimurodovbehruz2012+e2e@gmail.com
       - key: ADMIN_LOGIN_MAX_FAILS
         value: "5"
       - key: ADMIN_LOGIN_WINDOW_SECONDS
