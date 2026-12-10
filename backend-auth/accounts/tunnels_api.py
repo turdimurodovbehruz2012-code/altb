@@ -59,6 +59,7 @@ MESSAGES = {
     "invalid_domain": "Enter a valid domain you own, for example mysite.com.",
     "invalid_suffix": "Choose one of the available ALTB addresses (for example altb.bbroot.com).",
     "rate_limited": "Too many attempts. Please wait a bit and try again.",
+    "not_found": "That address isn't on your account.",
 }
 
 
@@ -84,6 +85,20 @@ def name_limit_for(acct, plan):
 
 def _fail(code, status, **extra):
     return JsonResponse({"error": MESSAGES.get(code, code), "code": code, **extra}, status=status)
+
+
+def token_endpoint(*methods):
+    """Ilova to'g'ridan-to'g'ri chaqiradigan endpoint: relay kaliti emas,
+    imzolangan foydalanuvchi tokeni bilan himoyalanadi (csrf_exempt)."""
+    def deco(fn):
+        @csrf_exempt
+        def wrapper(request, *a, **k):
+            if request.method not in methods:
+                return JsonResponse({"error": "Method not allowed"}, status=405)
+            return fn(request, *a, **k)
+        wrapper.__name__ = fn.__name__
+        return wrapper
+    return deco
 
 
 def relay_endpoint(*methods):
@@ -245,6 +260,75 @@ def release(request):
     sub.requests_total = (sub.requests_total or 0) + n
     sub.save()
     return JsonResponse({"ok": True})
+
+
+def _address_json(s):
+    """Bitta manzilni ilova uchun JSON ko'rinishiga aylantiradi."""
+    domain = s.domain or (_public_domain() if s.kind == "altb" else "")
+    url = f"https://{s.name}" if s.kind == "custom" else f"https://{s.name}.{domain}"
+    return {
+        "name": s.name, "kind": s.kind, "domain": domain, "url": url,
+        "is_online": s.is_online, "is_suspended": s.is_suspended,
+        "requests_total": s.requests_total or 0,
+        "created_at": _iso(s.created_at), "last_seen_at": _iso(s.last_seen_at),
+    }
+
+
+def _email_from_request(data):
+    """Token'ni tekshirib email qaytaradi. Xato bo'lsa (None, xato_javobi)."""
+    try:
+        return tokens.read_token((data or {}).get("token") or "", settings.SECRET_KEY), None
+    except tokens.TokenError:
+        return None, _fail("invalid_token", 401)
+
+
+@token_endpoint("POST")
+def mine(request):
+    """Ilovadagi "Mening manzillarim" bo'limi uchun: foydalanuvchining manzillari,
+    tarifi va limiti. Token imzolangan bo'lishi shart."""
+    data = _body(request)
+    if data is None:
+        return JsonResponse({"error": "Invalid request"}, status=400)
+    email, err = _email_from_request(data)
+    if err:
+        return err
+
+    now = timezone.now()
+    acct, _ = TunnelAccount.objects.get_or_create(email=email)
+    plan = plan_for(email, now)
+    rows = list(Subdomain.objects.filter(owner_email=email).order_by("-last_seen_at", "id"))
+    return JsonResponse({
+        "ok": True, "email": email, "plan": plan,
+        "name_limit": name_limit_for(acct, plan),
+        "bonus_names": int(getattr(acct, "bonus_names", 0) or 0),
+        "used": sum(1 for s in rows if s.kind == "altb"),
+        "custom_count": sum(1 for s in rows if s.kind == "custom"),
+        "trial_ends_at": _iso(acct.trial_ends_at()) if plan == "free" else None,
+        "addresses": [_address_json(s) for s in rows],
+    })
+
+
+@token_endpoint("POST")
+def delete_address(request):
+    """Foydalanuvchi o'z manzilini o'chiradi (nom boshqalarga bo'shaydi)."""
+    data = _body(request)
+    if data is None:
+        return JsonResponse({"error": "Invalid request"}, status=400)
+    email, err = _email_from_request(data)
+    if err:
+        return err
+
+    name = (data.get("name") or "").strip().lower()
+    if not name:
+        return _fail("invalid_name", 400)
+    sub = Subdomain.objects.filter(name=name, owner_email=email).first()
+    if sub is None:
+        return _fail("not_found", 404)
+    sub.delete()
+    return JsonResponse({
+        "ok": True, "deleted": name,
+        "remaining": Subdomain.objects.filter(owner_email=email).count(),
+    })
 
 
 @relay_endpoint("GET")

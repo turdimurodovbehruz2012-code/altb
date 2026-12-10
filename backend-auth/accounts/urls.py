@@ -20,6 +20,8 @@ from . import views, admin_api, tunnels_api
 urlpatterns = [
     path("tunnel/claim/", tunnels_api.claim, name="tunnel-claim"),
     path("tunnel/release/", tunnels_api.release, name="tunnel-release"),
+    path("tunnel/mine/", tunnels_api.mine, name="tunnel-mine"),
+    path("tunnel/delete/", tunnels_api.delete_address, name="tunnel-delete"),
     path("tunnel/blocklist/", tunnels_api.blocklist, name="tunnel-blocklist"),
     path("abuse/report/", tunnels_api.report_abuse, name="abuse-report"),
     path("admin/tunnels/", tunnels_api.admin_tunnels, name="admin-tunnels"),

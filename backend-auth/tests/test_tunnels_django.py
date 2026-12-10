@@ -140,6 +140,23 @@ post("/api/tunnel/release/", {"name": "ali-b", "requests": 42}, **R)
 s = Subdomain.objects.get(name="ali-b")
 check(not s.is_online and s.requests_total == 42, "release: oflayn + so'rovlar soni qo'shiladi")
 
+# --- manzillar ro'yxati (ilova) va o'chirish
+r = post("/api/tunnel/mine/", {"token": tok("ali@x.uz")})
+d = r.json()
+check(r.status_code == 200 and d["ok"] and d["email"] == "ali@x.uz", "mine: token bilan manzillar ro'yxati")
+check(any(a["name"] == "ali-b" for a in d["addresses"]), "mine: manzillar va URL ko'rinadi")
+check(all(a["url"].startswith("https://") for a in d["addresses"]), "mine: har bir manzilda https URL")
+d = post("/api/tunnel/mine/", {"token": tok("limit@x.uz")}).json()
+check(d["plan"] == "free" and d["name_limit"] == 7 and d["used"] == 7, "mine: free reja limiti 7, ishlatilgani 7")
+TunnelAccount.objects.filter(email="limit@x.uz").update(bonus_names=7)
+check(post("/api/tunnel/mine/", {"token": tok("limit@x.uz")}).json()["name_limit"] == 14, "mine: 7 bonus manzil limitga qo'shiladi")
+TunnelAccount.objects.filter(email="limit@x.uz").update(bonus_names=0)
+check(post("/api/tunnel/mine/", {"token": "buzuq.token"}).status_code == 401, "mine: yaroqsiz token 401")
+check(post("/api/tunnel/delete/", {"token": tok("gulnora@x.uz"), "name": "ali-b"}).status_code == 404, "delete: begona manzil o'chirilmaydi")
+r = post("/api/tunnel/delete/", {"token": tok("ali@x.uz"), "name": "ali-b"})
+check(r.status_code == 200 and not Subdomain.objects.filter(name="ali-b").exists(), "delete: o'z manzili o'chiriladi")
+check(post("/api/tunnel/delete/", {"token": tok("ali@x.uz"), "name": "ali-b"}).status_code == 404, "delete: o'chirilgan manzil 404")
+
 # --- o'z domeni
 check(claim("ali@x.uz", custom_domain="app.mysite.com").json()["kind"] == "custom", "o'z domeni qabul qilinadi")
 check(claim("vali@x.uz", custom_domain="app.mysite.com").json()["code"] == "taken", "birovning domeni olinmaydi")
