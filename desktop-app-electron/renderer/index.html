@@ -2392,8 +2392,22 @@ renderStarters();
       urlLine.style.cssText = "font-size:11.5px;color:var(--text-faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:'SF Mono',Menlo,monospace;";
       urlLine.textContent = a.url;
 
+      const metaLine = document.createElement("div");
+      metaLine.style.cssText = "font-size:11px;color:var(--text-faint);margin-top:2px;";
+      const parts = [];
+      parts.push(a.is_online ? tr("Online") : tr("Offline"));
+      if (Number(a.requests_total || 0) > 0) parts.push(`${tr("Requests")}: ${a.requests_total}`);
+      if (a.last_seen_at) {
+        try {
+          const d = new Date(a.last_seen_at);
+          if (!Number.isNaN(d.getTime())) parts.push(`${tr("Last used")}: ${d.toLocaleString()}`);
+        } catch (e) {}
+      }
+      metaLine.textContent = parts.join(" · ");
+
       info.appendChild(nameLine);
       info.appendChild(urlLine);
+      info.appendChild(metaLine);
 
       const actions = document.createElement("div");
       actions.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;";
@@ -2403,6 +2417,10 @@ renderStarters();
           await copyText(a.url);
           msg(tr("Address copied."));
         } catch (e) { msg(tr("Couldn't copy the address."), true); }
+      }));
+
+      actions.appendChild(smallButton(tr("Open"), () => {
+        window.electronAPI.openExternal(a.url);
       }));
 
       actions.appendChild(smallButton(tr("QR"), () => showQr(a.url)));
@@ -2490,6 +2508,11 @@ Object.assign(window.ALTB_DICT || (window.ALTB_DICT = {}), {
   "Set default": "Asosiy qilish",
   "Delete": "O'chirish",
   "QR": "QR",
+  "Open": "Ochish",
+  "Online": "Onlayn",
+  "Offline": "Oflayn",
+  "Last used": "Oxirgi ishlatilgan",
+  "Requests": "So'rovlar",
   "Address copied.": "Manzil nusxalandi.",
   "Couldn't copy the address.": "Manzilni nusxalab bo'lmadi.",
   "The next tunnel will use this address.": "Keyingi tunnel shu manzildan foydalanadi.",
@@ -2500,7 +2523,13 @@ Object.assign(window.ALTB_DICT || (window.ALTB_DICT = {}), {
   "Couldn't create the QR code.": "QR kod yaratib bo'lmadi.",
   "QR code isn't available in this build.": "Bu versiyada QR kod mavjud emas.",
   "Scan to open": "Ochish uchun skanerlang",
-  "Close": "Yopish"
+  "Close": "Yopish",
+  "Google sign-in was cancelled or access was denied. If this Google app is still in Testing mode, your Gmail must be added as a Test user in Google Cloud Console.": "Google orqali kirish bekor qilindi yoki ruxsat berilmadi. Agar bu Google ilovasi hali Testing rejimida bo'lsa, Gmail manzilingiz Google Cloud Console'da Test user sifatida qo'shilishi kerak.",
+  "Google sign-in failed: invalid scope.": "Google orqali kirish muvaffaqiyatsiz: scope noto'g'ri.",
+  "Google sign-in failed: Google server error. Please try again.": "Google orqali kirish muvaffaqiyatsiz: Google server xatosi. Qayta urinib ko'ring.",
+  "Google sign-in is temporarily unavailable. Please try again.": "Google orqali kirish vaqtincha ishlamayapti. Qayta urinib ko'ring.",
+  "No code returned from Google.": "Google'dan kod qaytmadi.",
+  "Email login isn't configured yet. Please sign in with Google.": "Email orqali kirish hali sozlanmagan. Iltimos, Google bilan kiring."
 });
 </script>
 <script>
