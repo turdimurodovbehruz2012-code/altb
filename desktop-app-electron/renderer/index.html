@@ -636,6 +636,21 @@
     border: 1px solid var(--border); border-radius: 9px;
     padding: 10px 12px; font-size: 13px; margin-bottom: 14px; line-height: 1.45;
   }
+  .login-status {
+    display: flex; align-items: center; gap: 7px;
+    font-size: 11.5px; color: var(--text-faint); margin: -2px 0 14px;
+  }
+  .login-status .dot {
+    width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none;
+  }
+  .login-status-test {
+    margin-left: auto; background: none; border: none; padding: 0;
+    color: var(--text-dim); font-family: inherit; font-size: 11.5px;
+    cursor: pointer; text-decoration: underline; text-underline-offset: 2px;
+  }
+  .login-status-test:hover { color: var(--text); }
+  .login-status-test:disabled { color: var(--text-faint); cursor: default; text-decoration: none; }
+  #loginStatusTime { color: var(--text-faint); }
   .notice {
     position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 150;
     background: var(--bg-elevated); border: 1px solid var(--accent); color: var(--text);
@@ -673,6 +688,12 @@
 
     <div class="login-error" id="loginError" hidden></div>
     <div class="login-note" id="slowNote" hidden>The server is waking up. The first request can take up to a minute.</div>
+    <div class="login-status" id="loginStatus" hidden>
+      <span class="dot" id="loginStatusDot"></span>
+      <span id="loginStatusText"></span>
+      <span id="loginStatusTime" data-no-i18n hidden></span>
+      <button class="login-status-test" id="loginTestBtn" type="button">Test connection</button>
+    </div>
 
     <button class="google-btn" id="googleLoginBtn">
       <svg viewBox="0 0 48 48" width="18" height="18"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.9 32.6 29.4 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.1 8 3l5.7-5.7C34.5 6.5 29.5 4.5 24 4.5 13 4.5 4.5 13 4.5 24S13 43.5 24 43.5 43.5 35 43.5 24c0-1.2-.1-2.3-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.5 15.9 18.9 13 24 13c3.1 0 5.8 1.1 8 3l5.7-5.7C34.5 7.5 29.5 5.5 24 5.5c-7.7 0-14.3 4.4-17.7 10.8z"/><path fill="#4CAF50" d="M24 43.5c5.3 0 10.1-1.8 13.8-5l-6.4-5.4c-2 1.4-4.6 2.2-7.4 2.2-5.4 0-9.9-3.4-11.5-8.1l-6.6 5C8.5 39 15.6 43.5 24 43.5z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.9 2.6-2.6 4.8-4.8 6.4l6.4 5.4c3.7-3.4 6.6-8.5 6.6-15.8 0-1.2-.1-2.3-.4-3.5z"/></svg>
@@ -2204,6 +2225,48 @@ renderStarters();
     return promise.finally(() => { clearTimeout(t); slowNote.hidden = true; });
   }
 
+  // Login ekranida server holati: startda yuborilgan "warm-up" natijasini ko'rsatamiz.
+  const statusEl = $("loginStatus"), statusText = $("loginStatusText"), statusDot = $("loginStatusDot");
+  const statusTime = $("loginStatusTime"), testBtn = $("loginTestBtn");
+  const t = (s) => (window.ALTB_I18N ? window.ALTB_I18N.t(s) : s);
+
+  function paintStatus(kind, text, ms) {
+    statusEl.hidden = false;
+    statusDot.style.background = kind === "ok" ? "var(--accent)" : kind === "warn" ? "var(--amber)" : "var(--text-faint)";
+    statusText.textContent = t(text);
+    if (ms == null) { statusTime.hidden = true; statusTime.textContent = ""; }
+    else { statusTime.hidden = false; statusTime.textContent = ` (${(ms / 1000).toFixed(1)}s)`; }
+  }
+
+  function paintWarmup(state) {
+    if (!state) return;
+    const b = state.backend, r = state.relay;
+    if (!b) return paintStatus("idle", "Checking the ALTB server…");
+    if (!b.ok) return paintStatus("warn", "Server is asleep or unreachable. The first request can take up to a minute.");
+    if (r && r.ok === false) return paintStatus("warn", "Server is ready, but the relay is offline.", b.ms);
+    if (r && r.ok) return paintStatus("ok", "Server and relay are ready", b.ms);
+    paintStatus("ok", "Server ready", b.ms);
+  }
+
+  window.electronAPI.getWarmupState().then(paintWarmup).catch(() => {});
+  window.electronAPI.onWarmupStatus(paintWarmup);
+
+  testBtn.addEventListener("click", async () => {
+    const label = t("Test connection");
+    testBtn.disabled = true;
+    testBtn.textContent = t("Testing…");
+    paintStatus("idle", "Checking the ALTB server…");
+    try {
+      const r = await window.electronAPI.testConnection();
+      paintWarmup({ backend: r.backend, relay: r.relay });
+    } catch (e) {
+      paintStatus("warn", "Server is asleep or unreachable. The first request can take up to a minute.");
+    } finally {
+      testBtn.disabled = false;
+      testBtn.textContent = label;
+    }
+  });
+
   function paintAccount(acc) {
     const name = acc.name || acc.email.split("@")[0];
     const nameEl = document.querySelector(".sb-account .name");
@@ -2597,7 +2660,14 @@ Object.assign(window.ALTB_DICT || (window.ALTB_DICT = {}), {
   "Google sign-in failed: Google server error. Please try again.": "Google orqali kirish muvaffaqiyatsiz: Google server xatosi. Qayta urinib ko'ring.",
   "Google sign-in is temporarily unavailable. Please try again.": "Google orqali kirish vaqtincha ishlamayapti. Qayta urinib ko'ring.",
   "No code returned from Google.": "Google'dan kod qaytmadi.",
-  "Email login isn't configured yet. Please sign in with Google.": "Email orqali kirish hali sozlanmagan. Iltimos, Google bilan kiring."
+  "Email login isn't configured yet. Please sign in with Google.": "Email orqali kirish hali sozlanmagan. Iltimos, Google bilan kiring.",
+  "Test connection": "Ulanishni tekshirish",
+  "Testing…": "Tekshirilmoqda…",
+  "Checking the ALTB server…": "ALTB serveri tekshirilmoqda…",
+  "Server ready": "Server tayyor",
+  "Server and relay are ready": "Server va relay tayyor",
+  "Server is ready, but the relay is offline.": "Server tayyor, lekin relay oflayn.",
+  "Server is asleep or unreachable. The first request can take up to a minute.": "Server uxlab qolgan yoki mavjud emas. Birinchi so'rov bir daqiqagacha cho'zilishi mumkin."
 });
 </script>
 <script>

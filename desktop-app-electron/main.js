@@ -424,6 +424,25 @@ handle("sign-out", () => {
 // -----------------------------------------------------------------
 // DIAGNOSTIKA — versiya, yangilanishni qo'lda tekshirish, ulanish testi
 // -----------------------------------------------------------------
+async function pingUrl(url, timeoutMs) {
+  const started = Date.now();
+  try {
+    const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
+    return { ok: res.ok, status: res.status, ms: Date.now() - started };
+  } catch (err) {
+    return { ok: false, ms: Date.now() - started, error: err.message };
+  }
+}
+
+function relayHealthUrl() {
+  try {
+    const u = new URL(relayUrl());
+    return `${u.protocol === "wss:" ? "https:" : "http:"}//${u.host}/_health`;
+  } catch (e) {
+    return "";
+  }
+}
+
 handle("get-app-version", () => app.getVersion());
 
 handle("check-for-updates", async () => {
@@ -438,29 +457,48 @@ handle("check-for-updates", async () => {
 });
 
 handle("test-connection", async () => {
-  const ping = async (url, timeoutMs) => {
-    const started = Date.now();
-    try {
-      const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
-      return { ok: res.ok, status: res.status, ms: Date.now() - started };
-    } catch (err) {
-      return { ok: false, ms: Date.now() - started, error: err.message };
-    }
-  };
-
-  const backend = await ping(`${apiBase()}/health/`, 20000);
-
-  let relayBase = "";
-  try {
-    const u = new URL(relayUrl());
-    relayBase = `${u.protocol === "wss:" ? "https:" : "http:"}//${u.host}`;
-  } catch (e) { /* noto'g'ri relay manzili */ }
-  const relay = relayBase
-    ? await ping(`${relayBase}/_health`, 20000)
+  const backend = await pingUrl(`${apiBase()}/health/`, 20000);
+  const healthUrl = relayHealthUrl();
+  const relay = healthUrl
+    ? await pingUrl(healthUrl, 20000)
     : { ok: false, error: "Invalid relay URL" };
 
   return { backend, relay, apiBase: apiBase(), relayUrl: relayUrl() };
 });
+
+// Ilova ochilganda bir marta server va relay'ni "uyg'otamiz" (Render free 15 daqiqada
+// uxlaydi). Bu 5 daqiqalik keep-alive EMAS — faqat startda bitta so'rov.
+let warmupState = { backend: null, relay: null };
+function sendWarmupState() {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send("warmup-status", warmupState);
+  }
+}
+async function warmUpServers() {
+  warmupState = { backend: null, relay: null };
+  sendWarmupState();
+
+  const tasks = [
+    pingUrl(`${apiBase()}/health/`, 60000).then((r) => {
+      warmupState.backend = r;
+      sendWarmupState();
+    }),
+  ];
+
+  const healthUrl = relayHealthUrl();
+  if (healthUrl) {
+    tasks.push(
+      pingUrl(healthUrl, 60000).then((r) => {
+        warmupState.relay = r;
+        sendWarmupState();
+      })
+    );
+  }
+
+  await Promise.all(tasks);
+}
+
+handle("get-warmup-state", () => warmupState);
 
 // -----------------------------------------
 // MENING ALTB MANZILLARIM (token bilan)
@@ -967,6 +1005,10 @@ app.whenReady().then(async () => {
 
   createWindow();
   createTray();
+
+  // Login ekrani ochilishida server/relay uyg'onib tursin (bir marta, startda).
+  setTimeout(() => { warmUpServers().catch(() => {}); }, 700);
+
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
     else mainWindow.show();

@@ -32,6 +32,10 @@ contextBridge.exposeInMainWorld("electronAPI", {
 
   openExternal: (url) => ipcRenderer.invoke("open-external", url),
   getAppVersion: () => ipcRenderer.invoke("get-app-version"),
+  getWarmupState: () => ipcRenderer.invoke("get-warmup-state"),
+  onWarmupStatus: (callback) => {
+    ipcRenderer.on("warmup-status", (event, data) => callback(data));
+  },
   scanLocalPorts: () => ipcRenderer.invoke("scan-local-ports"),
   getOnboardingSeen: () => ipcRenderer.invoke("get-onboarding-seen"),
   markOnboardingSeen: () => ipcRenderer.invoke("mark-onboarding-seen"),
