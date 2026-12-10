@@ -17,3 +17,6 @@ dist-*/
 !.env.example
 # Google OAuth kalitlari (build ichiga kiradi, repo'ga emas)
 google-config.json
+# Lokal deploy yordamchi fayllari
+deploy/.render_*
+deploy/.cf_zone_id

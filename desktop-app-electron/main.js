@@ -402,6 +402,51 @@ handle("sign-out", () => {
   return true;
 });
 
+// -----------------------------------------
+// MENING ALTB MANZILLARIM (token bilan)
+// -----------------------------------------
+async function altbAddressRequest(path, payload) {
+  const token = store.get("accountToken");
+  if (!token) return { ok: false, reauth: true, error: "Sign in to ALTB to see your addresses." };
+
+  let res;
+  try {
+    res = await httpPostJson(`${apiBase()}${path}`, { token, ...payload });
+  } catch (err) {
+    return { ok: false, offline: true, error: err.message };   // internetsiz: ro'yxat oxirgi holicha qoladi
+  }
+
+  if (res.status === 401) {
+    signOutLocal();
+    return { ok: false, reauth: true, error: "Your session expired. Please sign in again." };
+  }
+  if (res.status !== 200) {
+    return { ok: false, error: (res.body && res.body.error) || "Server error", code: res.body && res.body.code };
+  }
+  if (res.body && res.body.token) store.set("accountToken", res.body.token);
+  return { ok: true, ...res.body };
+}
+
+handle("get-altb-addresses", () => altbAddressRequest("/tunnel/mine/", {}));
+
+handle("delete-altb-address", async (event, { name }) => {
+  const wanted = String(name || "").trim().toLowerCase();
+  const result = await altbAddressRequest("/tunnel/delete/", { name: wanted });
+  if (result.ok && String(store.get("defaultAltbName", "") || "").toLowerCase() === wanted) {
+    store.delete("defaultAltbName");                             // o'chirilgan manzil asosiy bo'lib qolmasin
+  }
+  return result;
+});
+
+handle("get-default-altb-name", () => String(store.get("defaultAltbName", "") || ""));
+
+handle("set-default-altb-name", (event, { name }) => {
+  const next = String(name || "").trim().toLowerCase();
+  if (next) store.set("defaultAltbName", next);
+  else store.delete("defaultAltbName");
+  return { ok: true, name: next };
+});
+
 // EMAIL + KOD orqali kirish — Google'siz muqobil yo'l
 handle("send-login-code", async (event, { email }) => {
   try {
@@ -1101,6 +1146,11 @@ handle("get-recent-tunnels", () => store.get("recentTunnels", []));
 handle("clear-recent-tunnels", () => { store.set("recentTunnels", []); return true; });
 
 handle("start-tunnel", async (event, { port, domain, protection, useRelay, relaySubdomain, ownDomain, relayDomain }) => {
+  // Agar foydalanuvchi nom yozmasa, Sozlamalarda tanlangan "asosiy" manzil ishlatiladi.
+  if (useRelay && !ownDomain && !relaySubdomain) {
+    relaySubdomain = String(store.get("defaultAltbName", "") || "").trim().toLowerCase();
+  }
+
   // PRO XUSUSIYAT: bir vaqtda nechta tunnel ochish mumkinligi litsenziyaga bog'liq
   const license = getLicenseState();
   const limit = license.tunnelLimit || PLAN_LIMITS.free;

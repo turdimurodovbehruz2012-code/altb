@@ -68,6 +68,12 @@ contextBridge.exposeInMainWorld("electronAPI", {
   getReferralEmail: () => ipcRenderer.invoke("get-referral-email"),
   getReferralStatus: (email) => ipcRenderer.invoke("get-referral-status", { email }),
 
+  // Mening ALTB manzillarim
+  getAltbAddresses: () => ipcRenderer.invoke("get-altb-addresses"),
+  deleteAltbAddress: (name) => ipcRenderer.invoke("delete-altb-address", { name }),
+  getDefaultAltbName: () => ipcRenderer.invoke("get-default-altb-name"),
+  setDefaultAltbName: (name) => ipcRenderer.invoke("set-default-altb-name", { name }),
+
   // Pro xususiyatlar
   exportRequests: () => ipcRenderer.invoke("export-requests"),
   getRequestDetail: (requestId) => ipcRenderer.invoke("get-request-detail", { requestId }),
