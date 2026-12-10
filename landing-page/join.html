@@ -67,6 +67,7 @@
       <label for="email">Email</label>
       <input type="email" id="email" placeholder="you@example.com" autocomplete="email">
       <button class="btn" id="sendBtn" data-en="Send me a code">Send me a code</button>
+      <p class="hint">Prefer Google? Install ALTB and sign in with Google - your account is created automatically. <a href="index.html#download" style="color:var(--amber);">Download ALTB</a></p>
     </section>
 
     <section id="stepCode" hidden>
@@ -99,7 +100,7 @@
   const CONFIG_URL = "https://raw.githubusercontent.com/turdimurodovbehruz2012-code/altb/main/site-config.json";
   let API_BASE = LOCAL
     ? "http://localhost:8000/api/auth"
-    : "https://workers-nhs-oval-belong.trycloudflare.com/api/auth";
+    : "https://altb-backend.onrender.com/api/auth";
   let configReady = null;
   function loadConfig() {
     if (configReady) return configReady;
