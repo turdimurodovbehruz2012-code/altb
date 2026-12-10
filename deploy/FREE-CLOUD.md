@@ -80,6 +80,10 @@ ALTB_PUBLIC_DOMAIN  = altb.bbroot.com
 ALTB_PUBLIC_DOMAINS = altb.bbroot.com
 CORS_ORIGINS = https://altb-project.vercel.app,https://jprq-frontend.vercel.app,https://turdimurodovbehruz2012-code.github.io
 ALTB_DEMO_CODE = true
+ALTB_DEMO_EMAILS = turdimurodovbehruz2012@gmail.com
+ADMIN_LOGIN_MAX_FAILS = 5
+ADMIN_LOGIN_WINDOW_SECONDS = 900
+CLAIM_MAX_PER_HOUR = 120
 DB_SSL_REQUIRE = true
 ```
 
@@ -150,6 +154,10 @@ ABUSE_URL      = https://altb-project.vercel.app/abuse.html
   bo'lsa — hech kimga (fail-closed). SMTP qo'shilgach `ALTB_DEMO_CODE=false`.
 - **Email kod:** 6 xonali, 10 daqiqa amal qiladi, 5 xato urinishdan keyin
   kuchdan chiqadi; bir email 1 daqiqada 1 marta, kuniga 10 marta.
+- **SMTP yo'q bo'lsa:** email-kod bilan kirish faqat `ALTB_DEMO_EMAILS` ga
+  ishlaydi; boshqalarga `403` va "Google bilan kiring" xabari qaytadi.
+- **Tunnel claim limiti:** bitta email soatiga 120 marta
+  (`CLAIM_MAX_PER_HOUR`).
 - **Google kirish:** `access_token` Google'ning o'zida tekshiriladi — `aud`
   (bizning client ID), `email_verified` shart.
 - **HSTS:** 1 yil, `includeSubDomains` (preload yo'q).
