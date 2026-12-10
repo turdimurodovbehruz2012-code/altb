@@ -138,7 +138,12 @@ if EMAIL_HOST_USER:
     EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
     EMAIL_HOST = os.environ.get("EMAIL_HOST", "smtp.gmail.com")
     EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
-    EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "true").lower() == "true"
+    # Ba'zi provayderlar 465-portda SSL talab qiladi; TLS va SSL birga bo'lmaydi.
+    _email_ssl = os.environ.get("EMAIL_USE_SSL", "false").lower() == "true"
+    EMAIL_USE_SSL = _email_ssl
+    EMAIL_USE_TLS = (not _email_ssl) and os.environ.get("EMAIL_USE_TLS", "true").lower() == "true"
+    # SMTP osilib qolsa, so'rov Render timeout'igacha kutmasin.
+    EMAIL_TIMEOUT = int(os.environ.get("EMAIL_TIMEOUT", "15"))
 else:
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 

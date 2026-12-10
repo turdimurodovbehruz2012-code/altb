@@ -42,7 +42,7 @@ call_command("migrate", run_syncdb=True, verbosity=0)
 from django.test import Client  # noqa: E402
 from django.utils import timezone  # noqa: E402
 from accounts import tokens  # noqa: E402
-from accounts.models import AbuseReport, License, Subdomain, TunnelAccount  # noqa: E402
+from accounts.models import AbuseReport, EmailVerificationCode, License, Subdomain, TunnelAccount  # noqa: E402
 
 c = Client()
 R = {"HTTP_X_RELAY_KEY": "relay-key"}
@@ -234,6 +234,17 @@ r = post("/api/auth/send-code/", {"email": "demo@x.uz"})
 check(r.status_code == 200 and r.json().get("dev_code"), "demo kod allowlist'dagi emailga qaytadi")
 r = post("/api/auth/send-code/", {"email": "stranger@x.uz"})
 check(r.status_code == 403 and not r.json().get("dev_code"), "demo kod begona emailga qaytmaydi (403)")
+
+# --- SMTP sozlangan bo'lsa-yu yuborish xato bo'lsa: 500 emas, 502 JSON + kod o'chiriladi
+from unittest import mock  # noqa: E402
+settings.EMAIL_HOST_USER = "smtp-user@test"
+try:
+    with mock.patch("accounts.views.send_mail", side_effect=RuntimeError("smtp down")):
+        r = post("/api/auth/send-code/", {"email": "smtp-test@x.uz"})
+    check(r.status_code == 502 and "Couldn't send the email" in r.json().get("error", ""), "SMTP xatosi -> 502 tushunarli JSON")
+    check(not EmailVerificationCode.objects.filter(email="smtp-test@x.uz").exists(), "SMTP xatosi -> kod yozuvi o'chiriladi (retry mumkin)")
+finally:
+    settings.EMAIL_HOST_USER = None
 
 # --- admin: foydalanuvchiga +7 tagacha bonus manzil
 r = post("/api/admin/users/extra/", {"email": "limit@x.uz", "bonus": 7}, **A)

@@ -7,6 +7,7 @@ Bu ikki endpoint frontend'dagi login oqimiga to'g'ridan-to'g'ri ulanadi:
 """
 
 import json
+import logging
 import re
 import hmac
 import urllib.request
@@ -24,6 +25,7 @@ from .models import EmailVerificationCode, License, Referral, ReferredUser
 from .netutil import client_ip
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+logger = logging.getLogger(__name__)
 
 
 def health(request):
@@ -85,17 +87,25 @@ def send_code(request):
 
     verification = EmailVerificationCode.create_for_email(email, ip_address=ip)
 
-    send_mail(
-        subject="Your ALTB verification code",
-        message=(
-            f"Your ALTB verification code is: {verification.code}\n\n"
-            f"This code expires in 10 minutes. If you didn't request this, "
-            f"you can safely ignore this email."
-        ),
-        from_email=settings.DEFAULT_FROM_EMAIL,  # masalan: "jprq <no-reply@jprq.dev>"
-        recipient_list=[email],
-        fail_silently=False,
-    )
+    try:
+        send_mail(
+            subject="Your ALTB verification code",
+            message=(
+                f"Your ALTB verification code is: {verification.code}\n\n"
+                f"This code expires in 10 minutes. If you didn't request this, "
+                f"you can safely ignore this email."
+            ),
+            from_email=settings.DEFAULT_FROM_EMAIL,  # masalan: "jprq <no-reply@jprq.dev>"
+            recipient_list=[email],
+            fail_silently=False,
+        )
+    except Exception as exc:  # SMTP o'chgan/parol xato — 500 emas, tushunarli JSON qaytaramiz
+        logger.warning("send-code SMTP failure for %s: %s", email, exc)
+        verification.delete()  # kod yuborilmadi — 60 soniyalik limitni ham band qilmaymiz
+        return JsonResponse(
+            {"error": "Couldn't send the email. Please try again in a minute."},
+            status=502,
+        )
 
     payload = {"status": "sent"}
     # XAVFSIZLIK: kodni javobda faqat allowlist'dagi (ALTB_DEMO_EMAILS) emaillarga

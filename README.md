@@ -2,7 +2,7 @@
 
 > Bu fayl faqat **joriy holatni** tasvirlaydi. Eski bosqichlar yozuvi `docs/HISTORY.md`da (ba'zi joylari eskirgan, unga tayanmang).
 
-## 🚀 Jonli deployment (2026-12-07)
+## 🚀 Jonli deployment (2026-12-10, v1.0.10)
 
 | Nima | Manzil |
 | --- | --- |
@@ -11,31 +11,36 @@
 | Shikoyat | https://altb-project.vercel.app/abuse.html |
 | Windows (portable, o'rnatishsiz) | https://github.com/turdimurodovbehruz2012-code/altb/releases/latest/download/ALTB-Portable.exe |
 | Windows installer | https://github.com/turdimurodovbehruz2012-code/altb/releases/latest/download/ALTB-Setup.exe |
+| Backend | https://altb-backend.onrender.com (`/api/health/`) |
+| Relay | `wss://altb-relay.onrender.com/connect` (`/_health`) |
+| Admin panel | https://altb-backend.onrender.com/api/admin/ |
 | Manba kodi | https://github.com/turdimurodovbehruz2012-code/altb |
 
-- **Google bilan kirish (v1.0.3):** OAuth Client ID ulandi (Google loyihasi `banded-oven-517001-i8`,
-  project number `778279795173`). Ilovadagi **Continue with Google** tugmasi endi sozlangan; backend
-  tokenni `aud` bo'yicha tekshiradi. OAuth consent screen'da ilova "Testing" bo'lsa, faqat Test users
-  ro'yxatidagi hisoblar kira oladi - hammaga ochish uchun **Publish app** qiling.
-  Kalitlar repo'ga commit qilinmaydi: build paytida `desktop-app-electron/google-config.json`
-  (`client_id`, `client_secret`) ilova ichiga qo'shiladi va `.gitignore`da turadi.
-- **7 ta bepul manzil + suffix tanlovi (v1.0.4):** Har bir hisob 7 ta manzil oladi (muddatsiz).
-  Ilovada `yourname.jprq.run` yoki `yourname.altb.live` tanlanadi. Admin panelda har bir
-  foydalanuvchiga yana 7 tagacha bonus manzil berish mumkin. Admin panel: `https://<backend>/api/admin/`,
-  parol server `.env` faylidagi `ADMIN_PASSWORD` orqali (repo'da saqlanmaydi).
-- **Ilova ishga tushmasligi tuzatildi (v1.0.2):** `main.js`da takroriy IPC handlerlar olib tashlandi;
-  endi o'rnatgandan keyin ilova darhol ochiladi. IPC ro'yxatdan o'tkazish ham xavfsiz qilindi.
-- **Portable versiya:** yuklab olib, ustiga ikki marta bosish kifoya — o'rnatish shart emas.
-  Agar eski ALTB jarayonlari qotib qolgan bo'lsa, aynan shu variant ishlaydi.
-- **Installer:** `desktop-app-electron/dist-final/ALTB-Setup.exe` (GitHub Release `v1.0.4`, one-click).
-  Eski qotib qolgan ALTB jarayonlari bo'lsa, avval kompyuterni qayta yoqing.
-- **Backend:** Django + waitress, Cloudflare quick tunnel orqali ochiladi. Tunnel manzili repo'dagi
-  `site-config.json`da saqlanadi; sayt va ilova ishga tushganda shu fayldan o'qiydi.
-- **Kompyuter qayta yoqilganda:** Desktop'dagi **`ALTB Server.bat`** faylini ishga tushiring. U backend va
-  tunnelni ko'taradi, tunnel URL o'zgargan bo'lsa `site-config.json`ni yangilab GitHub'ga push qiladi.
-  (Windows bu kompyuterda Startup papkasi va Task Scheduler'ga yozishga ruxsat bermadi.)
-- **Email:** hozircha demo rejim (`ALTB_DEMO_CODE=true`) — tasdiqlash kodi API javobida ham qaytadi va
-  sayt/ilova uni ko'rsatadi. Gmail app password qo'shilgach, `ALTB_DEMO_CODE=false` qilish kifoya.
+- **Arxitektura (bepul, kartasiz):** backend va relay — Render Free, baza — Neon Free,
+  domen — `altb.bbroot.com` (DNSHE), sayt — Vercel. Backend, baza va admin panel kompyuter
+  o'chiq bo'lsa ham ishlaydi; **tunnellar** faqat ALTB ilovasi va foydalanuvchi kompyuteri
+  yoniq turganda ochiq bo'ladi.
+- **Google bilan kirish:** OAuth Client ID/Secret `desktop-app-electron/google-config.json`da
+  (repo'ga commit qilinmaydi). Google loyihasi `banded-oven-517001-i8`. Agar consent screen
+  "Testing" bo'lsa, faqat Test users ro'yxatidagi hisoblar kira oladi — hammaga ochish uchun
+  **Publish app** qiling yoki Gmail'ni Test users'ga qo'shing:
+  https://console.cloud.google.com/auth/audience?project=banded-oven-517001-i8
+- **7 ta bepul manzil:** har bir hisob 7 ta `yourname.altb.bbroot.com` manzilini oladi.
+  Ilovadagi **Sozlamalar → Mening ALTB manzillarim** bo'limida nusxalash, ochish, QR, o'chirish
+  va "Asosiy qilish" mavjud. Admin panel har bir foydalanuvchiga 7 tagacha bonus manzil beradi.
+- **Email bilan kirish:** hozircha faqat `ALTB_DEMO_EMAILS` ro'yxatidagi manzillar uchun ishlaydi
+  (`ALTB_DEMO_CODE=true` — kod API javobida qaytadi). Boshqa foydalanuvchilarga SMTP sozlanmaguncha
+  "Email login isn't configured yet" xabari chiqadi. SMTP (Brevo/Resend) qo'shilgach, hamma
+  email-kod bilan kira oladi.
+- **Ilova yangilanishi:** Sozlamalarda haqiqiy versiya, "Tekshirish" va server/relay uchun
+  "Sinash" (kechikish bilan) bor. Ilova ochilganda server/relay bir marta avtomatik uyg'onadi
+  (5 daqiqalik keep-alive emas).
+- **Xavfsizlik:** demo email kodlari faqat allowlist'ga qaytadi; admin panelda 5 ta xato urinish /
+  15 daqiqa / IP limiti; claim limiti soatiga 120 ta; HSTS, CSP, `X-Frame-Options: DENY`,
+  `nosniff`, `Permissions-Policy`, `Referrer-Policy` yoqilgan. Admin panel paroli Render'dagi
+  `ADMIN_PASSWORD` env orqali beriladi (repo'da saqlanmaydi).
+- **Installer/portable:** GitHub Release `v1.0.10` (one-click NSIS + portable). Eski qotib qolgan
+  ALTB jarayonlari bo'lsa, avval kompyuterni qayta yoqing.
 
 ```
 jprq-full-project/
