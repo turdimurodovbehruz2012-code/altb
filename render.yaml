@@ -48,6 +48,8 @@ services:
         value: "5"
       - key: ADMIN_LOGIN_WINDOW_SECONDS
         value: "900"
+      - key: CLAIM_MAX_PER_HOUR
+        value: "120"
       - key: DB_SSL_REQUIRE
         value: "true"
 

@@ -145,6 +145,13 @@ check(claim("ali@x.uz", custom_domain="app.mysite.com").json()["kind"] == "custo
 check(claim("vali@x.uz", custom_domain="app.mysite.com").json()["code"] == "taken", "birovning domeni olinmaydi")
 check(claim("vali@x.uz", custom_domain="x.altb.dev").json()["code"] == "invalid_domain", "*.altb.dev o'z domeni sifatida rad etiladi")
 
+# --- claim rate limiti (bir email uchun soatiga N marta)
+settings.CLAIM_MAX_PER_HOUR = 2
+check(claim("rate@x.uz", "rate-one").status_code == 200, "rate: 1-claim o'tadi")
+check(claim("rate@x.uz", "rate-two").status_code == 200, "rate: 2-claim o'tadi")
+check(claim("rate@x.uz", "rate-three").json()["code"] == "rate_limited", "rate: limitdan keyin 429 rate_limited")
+settings.CLAIM_MAX_PER_HOUR = 120
+
 # --- shikoyat va avtomatik to'xtatish
 for i in range(3):
     r = post("/api/abuse/report/", {"url": "https://ali-c.altb.dev/login", "reason": "phishing"}, REMOTE_ADDR=f"10.0.0.{i + 1}")
@@ -209,7 +216,7 @@ check(r.status_code == 200, "admin: CSRF tekshiruvi login'ni to'smaydi")
 r = post("/api/auth/send-code/", {"email": "demo@x.uz"})
 check(r.status_code == 200 and r.json().get("dev_code"), "demo kod allowlist'dagi emailga qaytadi")
 r = post("/api/auth/send-code/", {"email": "stranger@x.uz"})
-check(r.status_code == 200 and not r.json().get("dev_code"), "demo kod begona emailga qaytmaydi")
+check(r.status_code == 403 and not r.json().get("dev_code"), "demo kod begona emailga qaytmaydi (403)")
 
 # --- admin: foydalanuvchiga +7 tagacha bonus manzil
 r = post("/api/admin/users/extra/", {"email": "limit@x.uz", "bonus": 7}, **A)

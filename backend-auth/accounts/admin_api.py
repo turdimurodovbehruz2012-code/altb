@@ -466,4 +466,16 @@ def panel(request):
     resp["Cache-Control"] = "no-store"
     resp["X-Robots-Tag"] = "noindex"
     resp["Referrer-Policy"] = "no-referrer"
+    resp["X-Frame-Options"] = "DENY"
+    resp["X-Content-Type-Options"] = "nosniff"
+    resp["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    resp["Content-Security-Policy"] = (
+        "default-src 'none'; "
+        "script-src 'unsafe-inline'; "
+        "style-src 'unsafe-inline' https://fonts.googleapis.com; "
+        "font-src https://fonts.gstatic.com; "
+        "img-src data:; "
+        "connect-src 'self'; "
+        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    )
     return resp

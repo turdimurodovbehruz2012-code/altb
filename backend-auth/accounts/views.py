@@ -49,6 +49,18 @@ def send_code(request):
     if not EMAIL_RE.match(email):
         return JsonResponse({"error": "Enter a valid email address."}, status=400)
 
+    # XAVFSIZLIK: SMTP sozlanmagan bo'lsa, email-kod bilan kirish faqat
+    # demo allowlist'idagi emaillarga ishlaydi. Boshqalarga aniq xabar
+    # qaytaramiz (kod yuborilmaydi) — "sent" deb yolg'on aytmaymiz.
+    demo_emails = getattr(settings, "ALTB_DEMO_EMAILS", []) or []
+    smtp_ready = bool(getattr(settings, "EMAIL_HOST_USER", ""))
+    demo_allowed = getattr(settings, "ALTB_DEMO_CODE", False) and email in demo_emails
+    if not smtp_ready and not demo_allowed:
+        return JsonResponse(
+            {"error": "Email login isn't configured yet. Please sign in with Google."},
+            status=403,
+        )
+
     # 1) Bir email 1 daqiqada faqat 1 marta kod so'rashi mumkin
     recent = EmailVerificationCode.objects.filter(
         email=email, created_at__gte=timezone.now() - timezone.timedelta(seconds=60)

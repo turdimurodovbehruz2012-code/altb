@@ -30,6 +30,7 @@ from datetime import timedelta
 from urllib.parse import urlparse
 
 from django.conf import settings
+from django.core.cache import cache
 from django.db import IntegrityError, transaction
 from django.http import JsonResponse
 from django.utils import timezone
@@ -57,6 +58,7 @@ MESSAGES = {
     "name_limit": "You've reached the number of ALTB names for your plan. Release one in the admin or upgrade.",
     "invalid_domain": "Enter a valid domain you own, for example mysite.com.",
     "invalid_suffix": "Choose one of the available ALTB addresses (for example altb.bbroot.com).",
+    "rate_limited": "Too many attempts. Please wait a bit and try again.",
 }
 
 
@@ -134,6 +136,18 @@ def claim(request):
         return _fail("invalid_token", 401)
 
     now = timezone.now()
+
+    # Suiiste'molga qarshi: bitta email soatiga ko'pi bilan 120 marta claim.
+    # (Ilova qayta ulanganda shu endpoint chaqiriladi ? 120 dan ko'p kerak emas.)
+    rate_key = f"altb:claim:{email}:{int(now.timestamp() // 3600)}"
+    try:
+        used = int(cache.get(rate_key, 0) or 0) + 1
+        cache.set(rate_key, used, timeout=3700)
+    except Exception:
+        used = 0
+    if used > int(getattr(settings, "CLAIM_MAX_PER_HOUR", 120) or 120):
+        return _fail("rate_limited", 429)
+
     acct, _ = TunnelAccount.objects.get_or_create(email=email)
     if acct.is_banned:
         return _fail("banned", 403)

@@ -154,7 +154,13 @@ ALTB_DEMO_EMAILS = [
 # Admin panelga noto'g'ri parol urinishlari limiti (IP bo'yicha).
 ADMIN_LOGIN_MAX_FAILS = int(os.environ.get("ADMIN_LOGIN_MAX_FAILS", "5"))
 ADMIN_LOGIN_WINDOW_SECONDS = int(os.environ.get("ADMIN_LOGIN_WINDOW_SECONDS", "900"))
+# Bitta email soatiga nechta tunnel claim qilishi mumkin (suiiste'mol himoyasi).
+CLAIM_MAX_PER_HOUR = int(os.environ.get("CLAIM_MAX_PER_HOUR", "120"))
 SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = "DENY"
+SECURE_REFERRER_POLICY = "same-origin"
+SESSION_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SAMESITE = "Lax"
 
 
 # ------------------------------------------------------------------ CORS
@@ -199,6 +205,7 @@ if _ON_RENDER:
     ]
     ADMIN_LOGIN_MAX_FAILS = int(_os.environ.get("ADMIN_LOGIN_MAX_FAILS", "5"))
     ADMIN_LOGIN_WINDOW_SECONDS = int(_os.environ.get("ADMIN_LOGIN_WINDOW_SECONDS", "900"))
+    CLAIM_MAX_PER_HOUR = int(_os.environ.get("CLAIM_MAX_PER_HOUR", "120"))
 
     _host = _os.environ.get("RENDER_EXTERNAL_HOSTNAME")
     ALLOWED_HOSTS = ([_host] if _host else []) + [
@@ -251,4 +258,8 @@ if _ON_RENDER:
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_HSTS_PRELOAD = False
     SECURE_CONTENT_TYPE_NOSNIFF = True
+    X_FRAME_OPTIONS = "DENY"
+    SECURE_REFERRER_POLICY = "same-origin"
+    SESSION_COOKIE_SAMESITE = "Lax"
+    CSRF_COOKIE_SAMESITE = "Lax"
 # <<< ALTB-PRODUCTION-BLOCK <<<
