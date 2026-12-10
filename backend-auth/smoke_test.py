@@ -13,7 +13,7 @@ sinov litsenziyasi (smoke+...@example.com) qoldiradi. Litsenziyani admin panelda
 """
 import json, os, secrets, sys, time, urllib.error, urllib.request
 
-ORIGIN = os.environ.get("SMOKE_ORIGIN", "https://steady-gnome-747a0f.netlify.app")
+ORIGIN = os.environ.get("SMOKE_ORIGIN", "https://altb-project.vercel.app")
 
 
 def call(base, method, path, body=None, headers=None, timeout=90):

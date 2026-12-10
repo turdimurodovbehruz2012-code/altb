@@ -62,7 +62,7 @@ with sync_playwright() as p:
 
     pg.click('.sb-item[data-view="settings"]'); pg.wait_for_timeout(500)
     pg.click("#loadInviteBtn"); pg.wait_for_timeout(500)
-    assert pg.input_value("#inviteLinkInput") == "https://steady-gnome-747a0f.netlify.app/join.html?ref=ABC123"
+    assert pg.input_value("#inviteLinkInput") == "https://altb-project.vercel.app/join.html?ref=ABC123"
     assert "1 / 3" in pg.inner_text("#inviteProgressLabel")
     print("5 app: invite link points at join.html (no more 404)      OK")
     assert not errs, errs

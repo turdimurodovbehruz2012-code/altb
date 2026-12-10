@@ -2044,7 +2044,7 @@ function showInviteResult(result) {
   document.getElementById("inviteProgressBar").style.width = `${Math.min(100, (progressCount / needed) * 100)}%`;
 
   // Havola saytdagi join.html sahifasiga olib boradi. Domen olgach SITE_URL ni yangilang.
-  const SITE_URL = "https://steady-gnome-747a0f.netlify.app";
+  const SITE_URL = "https://altb-project.vercel.app";
   const link = `${SITE_URL}/join.html?ref=${encodeURIComponent(result.code)}`;
   document.getElementById("inviteLinkInput").value = link;
 }
