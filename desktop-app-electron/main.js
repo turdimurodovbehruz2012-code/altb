@@ -421,6 +421,47 @@ handle("sign-out", () => {
   return true;
 });
 
+// -----------------------------------------------------------------
+// DIAGNOSTIKA — versiya, yangilanishni qo'lda tekshirish, ulanish testi
+// -----------------------------------------------------------------
+handle("get-app-version", () => app.getVersion());
+
+handle("check-for-updates", async () => {
+  if (!app.isPackaged) return { ok: false, error: "Update checks work in the installed app only." };
+  try {
+    const result = await autoUpdater.checkForUpdates();
+    const version = result && result.updateInfo ? result.updateInfo.version : null;
+    return { ok: true, version };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+
+handle("test-connection", async () => {
+  const ping = async (url, timeoutMs) => {
+    const started = Date.now();
+    try {
+      const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
+      return { ok: res.ok, status: res.status, ms: Date.now() - started };
+    } catch (err) {
+      return { ok: false, ms: Date.now() - started, error: err.message };
+    }
+  };
+
+  const backend = await ping(`${apiBase()}/health/`, 20000);
+
+  let relayBase = "";
+  try {
+    const u = new URL(relayUrl());
+    relayBase = `${u.protocol === "wss:" ? "https:" : "http:"}//${u.host}`;
+  } catch (e) { /* noto'g'ri relay manzili */ }
+  const relay = relayBase
+    ? await ping(`${relayBase}/_health`, 20000)
+    : { ok: false, error: "Invalid relay URL" };
+
+  return { backend, relay, apiBase: apiBase(), relayUrl: relayUrl() };
+});
+
 // -----------------------------------------
 // MENING ALTB MANZILLARIM (token bilan)
 // -----------------------------------------
