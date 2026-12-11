@@ -2,7 +2,7 @@
 
 > Bu fayl faqat **joriy holatni** tasvirlaydi. Eski bosqichlar yozuvi `docs/HISTORY.md`da (ba'zi joylari eskirgan, unga tayanmang).
 
-## 🚀 Jonli deployment (2026-12-11, v1.0.11)
+## 🚀 Jonli deployment (2026-12-11, v1.0.12)
 
 | Nima | Manzil |
 | --- | --- |
@@ -39,10 +39,13 @@
   15 daqiqa / IP limiti; claim limiti soatiga 120 ta; HSTS, CSP, `X-Frame-Options: DENY`,
   `nosniff`, `Permissions-Policy`, `Referrer-Policy` yoqilgan. Admin panel paroli Render'dagi
   `ADMIN_PASSWORD` env orqali beriladi (repo'da saqlanmaydi).
+- **v1.0.12:** relay ulanishi uzilsa (Render bepul tarifda uxlab qolsa) ilova o'zi qayta ulanadi:
+  “Relay connection lost — reconnecting…” xabari, tunnel kartasi saqlanib qoladi, ulangach havola yana ishlaydi.
+  Pong 65 s kelmasa ulanish o'lik hisoblanadi (half-open himoyasi).
 - **v1.0.11:** kirgan foydalanuvchida "ALTB manzili" standart yoqiladi va relay tunneli
   cloudflared yuklab olmasdan ishlaydi. O'z domeni — Pro: Sozlamalarda Cloudflare'ni bir marta
   ulash kifoya (eski "CNAME → relay" varianti Render bepul tarifida ishlamaydi, olib tashlandi).
-- **Installer/portable:** GitHub Release `v1.0.11` (one-click NSIS + portable). Eski qotib qolgan
+- **Installer/portable:** GitHub Release `v1.0.12` (one-click NSIS + portable). Eski qotib qolgan
   ALTB jarayonlari bo'lsa, avval kompyuterni qayta yoqing.
 
 ```

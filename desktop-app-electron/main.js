@@ -662,104 +662,217 @@ function startRelayTunnel(proxyPort, tunnelId, requestedSubdomain, customDomain,
 
     const url = relayUrl();
     const domain = relayDomain || relayDomainDefault();
-    const ws = new WebSocket(url);
-    let settled = false;
+
+    let lastSocket = null;
+    let phaseTimer = null;
     let pingTimer = null;
-    const fail = (err) => { if (settled) return; settled = true; if (pingTimer) { clearInterval(pingTimer); pingTimer = null; } clearTimeout(timeout); try { ws.close(); } catch (e) {} reject(err); };
+    let reconnectTimer = null;
+    let lastPongAt = 0;
+    let ready = false;          // birinchi marta muvaffaqiyatli ro'yxatdan o'tdimi
+    let stopped = false;        // foydalanuvchi to'xtatdi yoki tiklab bo'lmaydigan xato
+    let attempt = 0;            // qayta ulanish urinishlari
+    let lastError = null;
 
-    // Ulanish 15 s ichida ochilmasa — relay ishlamayapti. Backend uyg'onishi uchun esa 80 s kutamiz.
-    let timeout = setTimeout(() => {
-      ws.terminate();
-      fail(new Error("Couldn't reach the ALTB relay server. Is it deployed and running?"));
-    }, 15000);
+    const notify = (channel, payload) => {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload);
+    };
 
-    ws.on("open", () => {
-      ws.send(JSON.stringify({ type: "register", token, subdomain: requestedSubdomain || "", customDomain: customDomain || "", domain }));
-    });
-
-    ws.on("message", (raw) => {
-      let msg;
-      try { msg = JSON.parse(raw.toString()); } catch (e) { return; }
-
-      if (msg.type === "registering") {
-        clearTimeout(timeout);
-        timeout = setTimeout(() => { ws.terminate(); fail(new Error("ALTB server is taking too long to respond. Try again in a minute.")); }, 80000);
-        return;
-      }
-
-      if (msg.type === "register-error") {
-        fail(relayError(msg));
-        return;
-      }
-
-      if (msg.type === "suspended") {
-        if (mainWindow) mainWindow.webContents.send("relay-suspended", { tunnelId, message: msg.error });
-        return;
-      }
-
-      if (msg.type === "registered") {
-        settled = true;
-        clearTimeout(timeout);
-        const publicUrl = msg.url || (msg.isCustomDomain
-          ? `https://${msg.subdomain}`
-          : `https://${msg.subdomain}.${msg.domain || domain}`);
-        runningTunnels.set(tunnelId, { proc: { kill: () => ws.close() }, port: null, url: publicUrl, proxyServer: null, relayWs: ws });
-        // Bulutdagi relay (Render/Cloudflare) bo'sh ulanishni uzmasligi uchun 25 s da ping.
-        if (pingTimer) clearInterval(pingTimer);
-        pingTimer = setInterval(() => {
-          try { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "ping" })); } catch (e) {}
-        }, 25000);
-        resolve({ tunnelId, url: publicUrl, plan: msg.plan || "free", trialEndsAt: msg.trialEndsAt || null });
-        return;
-      }
-
-      if (msg.type === "http-request") {
-        // Relay'dan kelgan so'rovni mahalliy proxy'ga (127.0.0.1:proxyPort) yo'naltiramiz
-        const bodyBuffer = Buffer.from(msg.body || "", "base64");
-        const reqOptions = {
-          hostname: "127.0.0.1",
-          port: proxyPort,
-          path: msg.path,
-          method: msg.method,
-          headers: msg.headers,
-        };
-        const localReq = http.request(reqOptions, (localRes) => {
-          const chunks = [];
-          localRes.on("data", (c) => chunks.push(c));
-          localRes.on("end", () => {
-            ws.send(JSON.stringify({
-              type: "http-response",
-              requestId: msg.requestId,
-              status: localRes.statusCode,
-              headers: localRes.headers,
-              body: Buffer.concat(chunks).toString("base64"),
-            }));
-          });
-        });
-        localReq.on("error", () => {
-          ws.send(JSON.stringify({
-            type: "http-response",
-            requestId: msg.requestId,
-            status: 502,
-            headers: { "content-type": "text/plain" },
-            body: Buffer.from("Local server unreachable").toString("base64"),
-          }));
-        });
-        localReq.write(bodyBuffer);
-        localReq.end();
-      }
-    });
-
-    ws.on("error", (err) => fail(err));
-
-    ws.on("close", () => {
+    const clearTimers = () => {
+      if (phaseTimer) { clearTimeout(phaseTimer); phaseTimer = null; }
       if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
-      if (!settled) { fail(new Error("The ALTB relay closed the connection.")); return; }
-      if (!runningTunnels.has(tunnelId)) return;
-      if (mainWindow) mainWindow.webContents.send("tunnel-closed", { tunnelId });
-      runningTunnels.delete(tunnelId);
-      refreshTrayMenu();
-    });
+      if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+    };
+
+    const dropTunnel = (message) => {
+      stopped = true;
+      clearTimers();
+      try { if (lastSocket) lastSocket.close(); } catch (e) {}
+      lastSocket = null;
+      if (runningTunnels.has(tunnelId)) {
+        runningTunnels.delete(tunnelId);
+        refreshTrayMenu();
+        notify("tunnel-closed", { tunnelId, message: message || "" });
+      }
+    };
+
+    const stop = () => {
+      stopped = true;
+      clearTimers();
+      try { if (lastSocket) lastSocket.close(); } catch (e) {}
+      lastSocket = null;
+    };
+
+    const scheduleReconnect = () => {
+      if (stopped || reconnectTimer) return;
+      attempt = Math.min(attempt + 1, 7);
+      const delay = Math.min(30000, 1000 * Math.pow(2, attempt - 1));
+      notify("relay-reconnecting", { tunnelId, attempt, retryIn: Math.round(delay / 1000) });
+      // Relay bepul tarifda uxlab qolishi mumkin - foydalanuvchi to'xtatmaguncha qayta urinamiz.
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+        connectSocket();
+      }, delay);
+    };
+
+    // Tiklab bo'lmaydigan xatolar (qayta urinish befoyda)
+    const FATAL = new Set(["invalid_token", "banned", "suspended", "name_limit", "invalid_domain", "invalid_suffix", "rate_limited"]);
+
+    function connectSocket() {
+      if (stopped) return;
+      let socket;
+      try { socket = new WebSocket(url); } catch (err) {
+        lastError = err;
+        if (!ready) { stopped = true; reject(err); return; }
+        scheduleReconnect();
+        return;
+      }
+      lastSocket = socket;
+
+      const armPhase = (ms, message) => {
+        if (phaseTimer) clearTimeout(phaseTimer);
+        phaseTimer = setTimeout(() => {
+          lastError = new Error(message);
+          try { socket.terminate(); } catch (e) {}
+        }, ms);
+      };
+
+      // Uchish (TCP/WebSocket) 15 s, ro'yxatdan o'tish 80 s ichida tugashi kerak.
+      armPhase(15000, "Couldn't reach the ALTB relay server. Is it deployed and running?");
+
+      socket.on("open", () => {
+        if (socket !== lastSocket) return;
+        armPhase(80000, "ALTB server is taking too long to respond. Try again in a minute.");
+        socket.send(JSON.stringify({ type: "register", token, subdomain: requestedSubdomain || "", customDomain: customDomain || "", domain }));
+      });
+
+      socket.on("message", (raw) => {
+        if (socket !== lastSocket) return;
+        let msg;
+        try { msg = JSON.parse(raw.toString()); } catch (e) { return; }
+
+        if (msg.type === "pong") { lastPongAt = Date.now(); return; }
+
+        if (msg.type === "registering") {
+          armPhase(80000, "ALTB server is taking too long to respond. Try again in a minute.");
+          return;
+        }
+
+        if (msg.type === "register-error") {
+          if (!ready) {
+            stopped = true;
+            clearTimers();
+            try { socket.close(); } catch (e) {}
+            reject(relayError(msg));
+            return;
+          }
+          if (FATAL.has(msg.code)) {
+            dropTunnel(msg.error || "The ALTB relay refused this tunnel.");
+          } else {
+            try { socket.close(); } catch (e) {}  // close -> qayta urinish
+          }
+          return;
+        }
+
+        if (msg.type === "suspended") {
+          dropTunnel(msg.error || "This ALTB address was suspended.");
+          return;
+        }
+
+        if (msg.type === "registered") {
+          clearTimers();
+          lastError = null;
+          lastPongAt = Date.now();
+          const publicUrl = msg.url || (msg.isCustomDomain
+            ? `https://${msg.subdomain}`
+            : `https://${msg.subdomain}.${msg.domain || domain}`);
+
+          if (!ready) {
+            ready = true;
+            attempt = 0;
+            runningTunnels.set(tunnelId, { proc: { kill: stop }, port: null, url: publicUrl, proxyServer: null, relayWs: socket });
+            resolve({ tunnelId, url: publicUrl, plan: msg.plan || "free", trialEndsAt: msg.trialEndsAt || null });
+          } else {
+            attempt = 0;
+            const entry = runningTunnels.get(tunnelId);
+            if (entry) { entry.url = publicUrl; entry.relayWs = socket; }
+            notify("relay-reconnected", { tunnelId, url: publicUrl });
+            refreshTrayMenu();
+          }
+
+          // Relay bo'sh ulanishni uzmasligi uchun 25 s da ping. Pong 65 s kelmasa,
+          // ulanish "o'lik" hisoblanadi va qayta ulanamiz.
+          if (pingTimer) clearInterval(pingTimer);
+          pingTimer = setInterval(() => {
+            if (socket.readyState !== WebSocket.OPEN) return;
+            if (lastPongAt && Date.now() - lastPongAt > 65000) {
+              try { socket.terminate(); } catch (e) {}
+              return;
+            }
+            try { socket.send(JSON.stringify({ type: "ping" })); } catch (e) {}
+          }, 25000);
+          return;
+        }
+
+        if (msg.type === "http-request") {
+          // Relay'dan kelgan so'rovni mahalliy proxy'ga (127.0.0.1:proxyPort) yo'naltiramiz
+          const bodyBuffer = Buffer.from(msg.body || "", "base64");
+          const reqOptions = {
+            hostname: "127.0.0.1",
+            port: proxyPort,
+            path: msg.path,
+            method: msg.method,
+            headers: msg.headers,
+          };
+          const localReq = http.request(reqOptions, (localRes) => {
+            const chunks = [];
+            localRes.on("data", (c) => chunks.push(c));
+            localRes.on("end", () => {
+              try {
+                socket.send(JSON.stringify({
+                  type: "http-response",
+                  requestId: msg.requestId,
+                  status: localRes.statusCode,
+                  headers: localRes.headers,
+                  body: Buffer.concat(chunks).toString("base64"),
+                }));
+              } catch (e) {}
+            });
+          });
+          localReq.on("error", () => {
+            try {
+              socket.send(JSON.stringify({
+                type: "http-response",
+                requestId: msg.requestId,
+                status: 502,
+                headers: { "content-type": "text/plain" },
+                body: Buffer.from("Local server unreachable").toString("base64"),
+              }));
+            } catch (e) {}
+          });
+          localReq.write(bodyBuffer);
+          localReq.end();
+        }
+      });
+
+      socket.on("error", (err) => { lastError = err; });
+
+      socket.on("close", () => {
+        if (socket !== lastSocket) return;
+        if (phaseTimer) { clearTimeout(phaseTimer); phaseTimer = null; }
+        if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
+        if (stopped) return;
+        if (!ready) {
+          stopped = true;
+          reject(lastError instanceof Error
+            ? lastError
+            : new Error("The ALTB relay closed the connection."));
+          return;
+        }
+        scheduleReconnect();
+      });
+    }
+
+    connectSocket();
   });
 }
 

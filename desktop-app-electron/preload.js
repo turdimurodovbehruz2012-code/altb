@@ -91,4 +91,10 @@ contextBridge.exposeInMainWorld("electronAPI", {
   onRelaySuspended: (callback) => {
     ipcRenderer.on("relay-suspended", (event, data) => callback(data));
   },
+  onRelayReconnecting: (callback) => {
+    ipcRenderer.on("relay-reconnecting", (event, data) => callback(data));
+  },
+  onRelayReconnected: (callback) => {
+    ipcRenderer.on("relay-reconnected", (event, data) => callback(data));
+  },
 });
