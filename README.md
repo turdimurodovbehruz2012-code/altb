@@ -2,7 +2,7 @@
 
 > Bu fayl faqat **joriy holatni** tasvirlaydi. Eski bosqichlar yozuvi `docs/HISTORY.md`da (ba'zi joylari eskirgan, unga tayanmang).
 
-## 🚀 Jonli deployment (2026-12-10, v1.0.10)
+## 🚀 Jonli deployment (2026-12-11, v1.0.11)
 
 | Nima | Manzil |
 | --- | --- |
@@ -39,7 +39,10 @@
   15 daqiqa / IP limiti; claim limiti soatiga 120 ta; HSTS, CSP, `X-Frame-Options: DENY`,
   `nosniff`, `Permissions-Policy`, `Referrer-Policy` yoqilgan. Admin panel paroli Render'dagi
   `ADMIN_PASSWORD` env orqali beriladi (repo'da saqlanmaydi).
-- **Installer/portable:** GitHub Release `v1.0.10` (one-click NSIS + portable). Eski qotib qolgan
+- **v1.0.11:** kirgan foydalanuvchida "ALTB manzili" standart yoqiladi va relay tunneli
+  cloudflared yuklab olmasdan ishlaydi. O'z domeni — Pro: Sozlamalarda Cloudflare'ni bir marta
+  ulash kifoya (eski "CNAME → relay" varianti Render bepul tarifida ishlamaydi, olib tashlandi).
+- **Installer/portable:** GitHub Release `v1.0.11` (one-click NSIS + portable). Eski qotib qolgan
   ALTB jarayonlari bo'lsa, avval kompyuterni qayta yoqing.
 
 ```
@@ -51,7 +54,7 @@ jprq-full-project/
 │   ├── accounts/            ← views.py, admin_api.py, tokens.py, models.py
 │   ├── admin_panel/         ← admin panel (backend o'zi taqdim etadi: /api/admin/)
 │   └── tests/, smoke_test.py, check_deploy.py, render_settings.py
-├── altb-relay/              ← *.altb.dev relay (domen kutilmoqda)
+├── altb-relay/              ← *.altb.bbroot.com relay (Render'da jonli)
 ├── altb-cli/                ← terminal versiyasi
 ├── i18n/                    ← o'zbekcha lug'atlar + tarjima dvigateli
 ├── tests/                   ← brauzer va qo'riqchi testlar
