@@ -129,10 +129,11 @@ xuddi shu: siz bitta domen olasiz (masalan `altb.dev`, yiliga taxminan $10–15)
    yuklaydi. Sayt (Vercel) yuklab olish havolalari `releases/latest`ga qarasa, o'zi yangilanadi.
 
 **Testlar:** `python backend-auth/tests/test_tunnels_django.py` (haqiqiy Django + SQLite, 42 tekshiruv),
-`node altb-relay/tests/relay.test.js` (soxta backend + soxta ilova, 14 tekshiruv). Admin panelni soxta ma'lumot bilan
-ko'rish: `python backend-auth/tests/dev_admin_server.py` → http://localhost:8765/api/admin/ (kalit `admin-key`).
-**Sinalmagan:** Electron ilovaning o'zi (renderer o'zgarishi faqat sintaksis va i18n bo'yicha tekshirildi),
-haqiqiy Render/Cloudflare/domen, Postgres (SQLite'da sinaldi).
+`node altb-relay/tests/relay.test.js` (soxta backend + soxta ilova, 14 tekshiruv),
+`node desktop-app-electron/tests/relay-reconnect.test.js` (real WebSocket server, 4 tekshiruv). Admin panelni soxta
+ma'lumot bilan ko'rish: `python backend-auth/tests/dev_admin_server.py` → http://localhost:8765/api/admin/ (kalit `admin-key`).
+**Sinalgan (v1.0.12):** Electron ilova real Render relay orqali, relayni qayta ishga tushirganda avtomatik qayta ulanish,
+`*.altb.bbroot.com` HTTPS, Neon Postgres, admin panel. Cloudflare o'z domeni va Google "Publish" hali hisob egasini kutmoqda.
 
 ---
 
