@@ -97,10 +97,10 @@ shunday qiladi: **egasi BITTA domen sotib oladi** (jprq.site), hamma foydalanuvc
 xuddi shu: siz bitta domen olasiz (masalan `altb.dev`, yiliga taxminan $10–15), foydalanuvchilar `nom.altb.dev` oladi.
 
 **Qanday ishlaydi:**
-- Ilovada "Use an ALTB address" yoqiladi, nom yoziladi (ixtiyoriy) → relay backend'dan so'raydi → `https://nom.altb.dev`.
+- Ilovada "Use an ALTB address" yoqiladi, nom yoziladi (ixtiyoriy) → relay backend'dan so'raydi → `https://nom.altb.bbroot.com`.
 - **Login majburiy:** tokensiz relay hech kimni kiritmaydi. Har manzil egasi admin panelda ko'rinadi.
-- **Free:** birinchi ALTB manzildan boshlab **7 kun**, 1 ta nom (yangi nom eskisini almashtiradi). Tugagach ilova
-  "tasodifiy trycloudflare havola bilan ochaymi?" deb so'raydi. **Pro:** 5 ta nom, **Team:** 20 ta, muddatsiz.
+- **Free:** **7 ta nom bepul, muddatsiz** (admin har bir foydalanuvchiga +7 tagacha bonus bera oladi). **Pro:** 5 ta,
+  **Team:** 20 ta (bonus bilan birga). Har bir nom 30 kun ishlatilmasa bo'shatiladi.
 - **Nom band bo'lsa** — o'xshash bo'sh nomlar taklif qilinadi (`ali-dev` → `ali-dev-17`, `ali-dev-uz`, `my-ali-dev`),
   ilovada bosiladigan chip bo'lib chiqadi. 30 kun ishlatilmagan nom boshqaga o'tadi.
 - **Noqonuniy narsalarga qarshi:** bank/to'lov/brend/kirish sahifasiga o'xshash nomlar rad etiladi (`paypal-login`,
