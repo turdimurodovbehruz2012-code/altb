@@ -43,6 +43,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
   installUpdateNow: () => ipcRenderer.invoke("install-update-now"),
   checkForUpdates: () => ipcRenderer.invoke("check-for-updates"),
   testConnection: () => ipcRenderer.invoke("test-connection"),
+  runDiagnostics: (payload) => ipcRenderer.invoke("run-diagnostics", payload || {}),
   onUpdateStatus: (callback) => {
     ipcRenderer.on("update-status", (event, data) => callback(data));
   },

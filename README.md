@@ -2,7 +2,7 @@
 
 > Bu fayl faqat **joriy holatni** tasvirlaydi. Eski bosqichlar yozuvi `docs/HISTORY.md`da (ba'zi joylari eskirgan, unga tayanmang).
 
-## 🚀 Jonli deployment (2026-12-11, v1.0.12)
+## 🚀 Jonli deployment (2026-12-12, v1.0.13)
 
 | Nima | Manzil |
 | --- | --- |
@@ -39,13 +39,16 @@
   15 daqiqa / IP limiti; claim limiti soatiga 120 ta; HSTS, CSP, `X-Frame-Options: DENY`,
   `nosniff`, `Permissions-Policy`, `Referrer-Policy` yoqilgan. Admin panel paroli Render'dagi
   `ADMIN_PASSWORD` env orqali beriladi (repo'da saqlanmaydi).
+- **v1.0.13:** Sozlamalarda to'liq diagnostika: bitta tugmada ALTB serveri, relay (health + WebSocket),
+  DNS, ochiq HTTPS va mahalliy port tekshiriladi; natijani "Copy report" bilan nusxalab yuborish mumkin.
+  Manzil va port ixtiyoriy ? tunnel ishlab turgan bo'lsa o'zi to'ldiriladi.
 - **v1.0.12:** relay ulanishi uzilsa (Render bepul tarifda uxlab qolsa) ilova o'zi qayta ulanadi:
   “Relay connection lost — reconnecting…” xabari, tunnel kartasi saqlanib qoladi, ulangach havola yana ishlaydi.
   Pong 65 s kelmasa ulanish o'lik hisoblanadi (half-open himoyasi).
 - **v1.0.11:** kirgan foydalanuvchida "ALTB manzili" standart yoqiladi va relay tunneli
   cloudflared yuklab olmasdan ishlaydi. O'z domeni — Pro: Sozlamalarda Cloudflare'ni bir marta
   ulash kifoya (eski "CNAME → relay" varianti Render bepul tarifida ishlamaydi, olib tashlandi).
-- **Installer/portable:** GitHub Release `v1.0.12` (one-click NSIS + portable). Eski qotib qolgan
+- **Installer/portable:** GitHub Release `v1.0.13` (one-click NSIS + portable). Eski qotib qolgan
   ALTB jarayonlari bo'lsa, avval kompyuterni qayta yoqing.
 
 ```
@@ -130,9 +133,10 @@ xuddi shu: siz bitta domen olasiz (masalan `altb.dev`, yiliga taxminan $10–15)
 
 **Testlar:** `python backend-auth/tests/test_tunnels_django.py` (haqiqiy Django + SQLite, 42 tekshiruv),
 `node altb-relay/tests/relay.test.js` (soxta backend + soxta ilova, 14 tekshiruv),
-`node desktop-app-electron/tests/relay-reconnect.test.js` (real WebSocket server, 4 tekshiruv). Admin panelni soxta
+`node desktop-app-electron/tests/relay-reconnect.test.js` (real WebSocket server, 4 tekshiruv),
+`node desktop-app-electron/tests/diagnostics.test.js` (real TCP/HTTPS/WebSocket, 5 tekshiruv). Admin panelni soxta
 ma'lumot bilan ko'rish: `python backend-auth/tests/dev_admin_server.py` → http://localhost:8765/api/admin/ (kalit `admin-key`).
-**Sinalgan (v1.0.12):** Electron ilova real Render relay orqali, relayni qayta ishga tushirganda avtomatik qayta ulanish,
+**Sinalgan (v1.0.13):** Electron ilova real Render relay orqali, relayni qayta ishga tushirganda avtomatik qayta ulanish,
 `*.altb.bbroot.com` HTTPS, Neon Postgres, admin panel. Cloudflare o'z domeni va Google "Publish" hali hisob egasini kutmoqda.
 
 ---

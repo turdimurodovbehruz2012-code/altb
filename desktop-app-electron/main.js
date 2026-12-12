@@ -13,6 +13,7 @@ const fs = require("fs");
 const https = require("https");
 const http = require("http");
 const net = require("net");
+const dns = require("dns");
 const httpProxy = require("http-proxy");
 const Store = require("electron-store");
 const { autoUpdater } = require("electron-updater");
@@ -464,6 +465,127 @@ handle("test-connection", async () => {
     : { ok: false, error: "Invalid relay URL" };
 
   return { backend, relay, apiBase: apiBase(), relayUrl: relayUrl() };
+});
+
+// -----------------------------------------------------------------
+// TO'LIQ DIAGNOSTIKA — bitta tugmada server, relay, DNS, HTTPS va port.
+// Muammo bo'lganda foydalanuvchi "Copy report" bilan natijani yuborishi mumkin.
+// -----------------------------------------------------------------
+
+function diagTcp(host, port, timeoutMs = 1500) {
+  return new Promise((resolve) => {
+    const started = Date.now();
+    let done = false;
+    const socket = net.connect({ host, port });
+    const finish = (ok, error) => {
+      if (done) return;
+      done = true;
+      try { socket.destroy(); } catch (e) {}
+      resolve({ ok, ms: Date.now() - started, ...(error ? { error } : {}) });
+    };
+    socket.setTimeout(timeoutMs);
+    socket.once("connect", () => finish(true));
+    socket.once("timeout", () => finish(false, `Nothing is listening on port ${port}.`));
+    socket.once("error", (err) => finish(false, err.code === "ECONNREFUSED"
+      ? `Nothing is listening on port ${port}.`
+      : (err.message || String(err))));
+  });
+}
+
+async function diagPublic(url, timeoutMs = 20000) {
+  const started = Date.now();
+  try {
+    const res = await fetch(url, { cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(timeoutMs) });
+    const ok = res.status < 500;
+    return {
+      ok, status: res.status, ms: Date.now() - started,
+      detail: `HTTP ${res.status} · ${Date.now() - started} ms` + (ok ? "" : " — the tunnel is up but the local server didn't answer"),
+    };
+  } catch (err) {
+    return { ok: false, ms: Date.now() - started, error: err.message };
+  }
+}
+
+function diagWs(url, timeoutMs = 12000) {
+  return new Promise((resolve) => {
+    if (!WebSocket) { resolve({ ok: false, error: "Relay support isn't installed." }); return; }
+    const started = Date.now();
+    let settled = false;
+    let ws = null;
+    const done = (ok, error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try { if (ws) ws.close(); } catch (e) {}
+      resolve({ ok, ms: Date.now() - started, ...(error ? { error } : {}) });
+    };
+    const timer = setTimeout(() => done(false, "Timed out connecting to the relay."), timeoutMs);
+    try { ws = new WebSocket(url); } catch (err) { done(false, err.message); return; }
+    ws.on("open", () => done(true));
+    ws.on("error", (err) => done(false, err.message));
+    ws.on("close", () => done(false, "Relay closed the connection."));
+  });
+}
+
+function diagDns(host) {
+  return new Promise((resolve) => {
+    const started = Date.now();
+    Promise.allSettled([dns.promises.resolve4(host), dns.promises.resolveCname(host)]).then(([a, c]) => {
+      const addresses = a.status === "fulfilled" ? a.value : [];
+      const cname = c.status === "fulfilled" ? c.value : [];
+      const ok = addresses.length > 0 || cname.length > 0;
+      const parts = [];
+      if (addresses.length) parts.push("A " + addresses.join(", "));
+      if (cname.length) parts.push("CNAME " + cname.join(", "));
+      resolve({
+        ok, ms: Date.now() - started,
+        detail: ok ? parts.join(" · ") : "No A/CNAME record found for " + host,
+        ...(ok ? {} : { error: "No A/CNAME record found for " + host }),
+      });
+    }).catch((err) => resolve({ ok: false, ms: Date.now() - started, error: err.code || err.message }));
+  });
+}
+
+handle("run-diagnostics", async (event, payload = {}) => {
+  const port = Number(payload.port) || 0;
+  const address = String(payload.address || "").trim().toLowerCase();
+  const started = Date.now();
+
+  const [backend, relay, relayWs, dnsCheck, publicCheck, localPort] = await Promise.all([
+    pingUrl(`${apiBase()}/health/`, 60000),
+    relayHealthUrl() ? pingUrl(relayHealthUrl(), 60000) : Promise.resolve({ ok: false, error: "Invalid relay URL" }),
+    diagWs(relayUrl(), 12000),
+    address ? diagDns(address) : Promise.resolve(null),
+    address ? diagPublic(`https://${address}/`, 20000) : Promise.resolve(null),
+    port >= 1 && port <= 65535 ? diagTcp("127.0.0.1", port) : Promise.resolve(null),
+  ]);
+
+  const withDetail = (r) => ({
+    ...r,
+    detail: r.detail || (r.error ? r.error : typeof r.status === "number"
+      ? `HTTP ${r.status} · ${r.ms} ms`
+      : `${r.ms} ms`),
+  });
+
+  const checks = [
+    { id: "backend", label: "ALTB server (API)", severity: "error", ...withDetail(backend) },
+    { id: "relay", label: "Relay health", severity: "error", ...withDetail(relay) },
+    { id: "relayWs", label: "Relay WebSocket", severity: "error", ...withDetail(relayWs) },
+  ];
+  if (dnsCheck) checks.push({ id: "dns", label: "DNS lookup", severity: "error", ...withDetail({ ...dnsCheck, detail: dnsCheck.detail }) });
+  if (publicCheck) checks.push({ id: "public", label: "Public HTTPS", severity: "error", ...withDetail({ ...publicCheck, detail: publicCheck.detail }) });
+  if (localPort) checks.push({
+    id: "localPort", label: "Local port", severity: "warn", port, ...withDetail({
+      ...localPort,
+      detail: localPort.ok ? `Something is listening on port ${port} · ${localPort.ms} ms` : localPort.error,
+    }),
+  });
+
+  const ok = checks.filter((c) => c.severity !== "warn").every((c) => c.ok);
+  return {
+    ok, elapsedMs: Date.now() - started, address: address || null, port: port || null, checks,
+    apiBase: apiBase(), relayUrl: relayUrl(),
+  };
 });
 
 // Ilova ochilganda bir marta server va relay'ni "uyg'otamiz" (Render free 15 daqiqada
