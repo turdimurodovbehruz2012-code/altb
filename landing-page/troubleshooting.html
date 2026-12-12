@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Troubleshooting — ALTB</title>
+<meta name="description" content="Fix common ALTB problems: links that stop working, 404/502 errors, relay reconnects, sign-in issues, address limits and updates.">
+<link rel="canonical" href="https://altb-project.vercel.app/troubleshooting.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Troubleshooting — ALTB">
+<meta property="og:description" content="Fix common ALTB problems: links that stop working, 404/502 errors, relay reconnects, sign-in issues, address limits and updates.">
+<meta property="og:image" content="https://altb-project.vercel.app/og-image.png">
+<meta property="og:url" content="https://altb-project.vercel.app/troubleshooting.html">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#141A22; --card:#1B232D; --line:#2E3B4A; --ink:#E8EDF2; --muted:#94A3B2;
+          --faint:#61707F; --amber:#F5A524; --amber-ink:#1A1206; --live:#34D399; --bad:#FCA5A5; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--ink); font-family:"Space Grotesk",system-ui,sans-serif; line-height:1.6; }
+  a { color:var(--live); }
+  header { display:flex; align-items:center; justify-content:space-between; gap:16px;
+           padding:20px 32px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  .wordmark { color:var(--ink); text-decoration:none; font-weight:700; font-size:18px; letter-spacing:-.03em; }
+  .topnav { display:flex; gap:20px; flex-wrap:wrap; }
+  .topnav a { color:var(--muted); text-decoration:none; font-size:14px; }
+  .topnav a:hover, .topnav a[aria-current="page"] { color:var(--ink); }
+  main { max-width:840px; margin:0 auto; padding:48px 24px 80px; }
+  h1 { font-size:34px; letter-spacing:-.03em; margin-bottom:10px; text-wrap:balance; }
+  .lede { color:var(--muted); font-size:16px; max-width:640px; }
+  h2 { font-size:20px; letter-spacing:-.01em; margin:42px 0 14px; }
+  h3 { font-size:15.5px; margin-bottom:4px; }
+  p { color:var(--muted); font-size:14.5px; }
+  code { font-family:"JetBrains Mono",monospace; font-size:.88em; background:rgba(255,255,255,.06);
+         border:1px solid var(--line); border-radius:5px; padding:1px 5px; color:var(--ink); }
+  .quick { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-top:24px; }
+  .quick div { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  .quick .num { font-family:"JetBrains Mono",monospace; color:var(--live); font-size:12px; }
+  .quick strong { display:block; margin:6px 0 3px; font-size:14.5px; color:var(--ink); }
+  .quick span { font-size:13px; color:var(--muted); }
+  .callout { background:rgba(245,165,36,.07); border:1px solid rgba(245,165,36,.35); border-radius:12px;
+             padding:16px 18px; margin-top:22px; }
+  .callout h3 { color:var(--amber); }
+  .callout ol { margin:8px 0 0 20px; color:var(--muted); font-size:14px; }
+  .callout li { margin-bottom:4px; }
+  details { background:var(--card); border:1px solid var(--line); border-radius:10px; margin-bottom:8px; }
+  details[open] { border-color:#3c4c5e; }
+  summary { cursor:pointer; padding:14px 16px; font-size:14.5px; font-weight:600; list-style:none;
+            display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  summary::-webkit-details-marker { display:none; }
+  summary::after { content:"+"; color:var(--faint); font-size:18px; line-height:1; }
+  details[open] summary::after { content:"–"; }
+  .body { padding:0 16px 16px; }
+  .body p { margin-bottom:8px; }
+  .body ul, .body ol { margin:4px 0 10px 20px; color:var(--muted); font-size:14px; }
+  .body li { margin-bottom:5px; }
+  .tag { display:inline-block; font-family:"JetBrains Mono",monospace; font-size:11px; font-weight:500;
+         border-radius:999px; padding:2px 8px; margin-bottom:8px; }
+  .tag.fix { background:rgba(52,211,153,.12); color:var(--live); border:1px solid rgba(52,211,153,.3); }
+  .tag.wait { background:rgba(245,165,36,.12); color:var(--amber); border:1px solid rgba(245,165,36,.3); }
+  .stuck { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; margin-top:42px; }
+  .stuck h2 { margin:0 0 8px; font-size:17px; }
+  .stuck p { margin-bottom:8px; }
+  .stuck ul { margin:0 0 0 20px; color:var(--muted); font-size:14px; }
+  footer { border-top:1px solid var(--line); padding:26px 32px; display:flex; justify-content:space-between;
+           gap:16px; flex-wrap:wrap; color:var(--faint); font-size:13px; }
+  footer nav { display:flex; gap:16px; flex-wrap:wrap; }
+  footer a { color:var(--muted); text-decoration:none; }
+  footer a:hover { color:var(--ink); }
+  @media (max-width:640px) {
+    .quick { grid-template-columns:1fr; }
+    header { padding:16px 20px; }
+    main { padding:36px 20px 64px; }
+    footer { padding:22px 20px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <a class="wordmark" href="index.html">ALTB</a>
+  <nav class="topnav" aria-label="Site">
+    <a href="index.html">Home</a>
+    <a href="cli-docs.html">CLI docs</a>
+    <a href="troubleshooting.html" aria-current="page">Troubleshooting</a>
+    <a href="changelog.html">Changelog</a>
+    <a href="abuse.html">Report abuse</a>
+  </nav>
+</header>
+
+<main>
+  <h1>Troubleshooting</h1>
+  <p class="lede">Most ALTB problems come down to three things: the app must be running, your local server must be listening, and the free relay may need a few seconds to wake up. Start with the quick checks, then open the matching section.</p>
+
+  <div class="quick">
+    <div>
+      <div class="num">01</div>
+      <strong>Is the app open?</strong>
+      <span>ALTB tunnels only work while the desktop app and this computer are online.</span>
+    </div>
+    <div>
+      <div class="num">02</div>
+      <strong>Is your server up?</strong>
+      <span>Open <code>http://localhost:PORT</code> in a browser. If it fails there, the tunnel will fail too.</span>
+    </div>
+    <div>
+      <div class="num">03</div>
+      <strong>Does the card say live?</strong>
+      <span>A green dot means the relay is connected. Yellow means it is reconnecting automatically.</span>
+    </div>
+  </div>
+
+  <div class="callout">
+    <h3>Use built-in diagnostics first</h3>
+    <p>ALTB can test everything for you in one click.</p>
+    <ol>
+      <li>Open <strong>Settings → Diagnostics</strong>.</li>
+      <li>Leave the fields empty, or fill in your address and local port.</li>
+      <li>Click <strong>Run</strong>. Green means the check passed; red shows what failed.</li>
+      <li>Click <strong>Copy report</strong> to copy the result — paste it when you contact support.</li>
+    </ol>
+  </div>
+
+  <h2>Connection problems</h2>
+
+  <details>
+    <summary>The first request takes up to a minute</summary>
+    <div class="body">
+      <span class="tag wait">Free tier</span>
+      <p>The ALTB backend and relay run on a free cloud tier, so they can go to sleep when nobody uses them. The first request after a quiet period wakes them up. This can take up to 60 seconds.</p>
+      <p><strong>What to do:</strong> wait a moment and refresh the link once or twice. After it wakes up, requests are fast again. Keeping the app open and using it regularly avoids most cold starts.</p>
+    </div>
+  </details>
+
+  <details>
+    <summary>My public link returns “404 Not Found”</summary>
+    <div class="body">
+      <p>A 404 from the relay means the address is not registered right now — usually because the tunnel is stopped or the app is closed.</p>
+      <ul>
+        <li>Check that the tunnel card in ALTB is present and the dot is green.</li>
+        <li>Confirm you opened the exact address shown on the card (for example <code>https://yourname.altb.bbroot.com</code>).</li>
+        <li>Start the tunnel again if you stopped it, then reload the link.</li>
+        <li>Your own app can also return 404 for a path that does not exist — compare with <code>http://localhost:PORT</code>.</li>
+      </ul>
+    </div>
+  </details>
+
+  <details>
+    <summary>I get 502, 503 or “Local server unreachable”</summary>
+    <div class="body">
+      <p>The relay is working, but it could not reach your local server. Common causes:</p>
+      <ul>
+        <li>The server stopped or crashed while the tunnel stayed open — restart it.</li>
+        <li>The tunnel points to a different port than the one your server uses.</li>
+        <li>The server listens on <code>127.0.0.1</code> only and refuses the request, or a firewall blocks it.</li>
+        <li>The server is still starting (databases, migrations, compilers). Wait and retry.</li>
+      </ul>
+      <p><strong>Quick test:</strong> open <code>http://localhost:PORT</code> locally. If that fails too, the problem is the server, not the tunnel. Run <strong>Settings → Diagnostics</strong> with your port to confirm something is listening.</p>
+    </div>
+  </details>
+
+  <details>
+    <summary>“Relay connection lost — reconnecting…”</summary>
+    <div class="body">
+      <span class="tag fix">Automatic</span>
+      <p>Since v1.0.12 the app reconnects by itself, with increasing delays (1s, 2s, 4s … up to 30s) until it succeeds or you stop the tunnel. The tunnel card stays in place and turns yellow while it tries.</p>
+      <p>Normally it recovers in a few seconds and the link works again. If it stays yellow for minutes, check your internet connection, make sure a VPN or proxy is not blocking WebSocket traffic, and restart the app as a last resort.</p>
+    </div>
+  </details>
+
+  <details>
+    <summary>My link stops working when the laptop sleeps or the app closes</summary>
+    <div class="body">
+      <p>This is expected. ALTB is a tunnel to <em>your</em> computer: the app must stay open and the computer must stay online. There is no cloud copy of your site.</p>
+      <ul>
+        <li>Use <strong>Settings → Launch at login</strong> so the app starts by itself.</li>
+        <li>On laptops, disable sleep while you are presenting or testing, or plug in power.</li>
+        <li>Restart the tunnel after a long sleep if the card disappears.</li>
+      </ul>
+    </div>
+  </details>
+
+  <h2>Sign-in and account</h2>
+
+  <details>
+    <summary>Google sign-in is blocked or says the app is not verified</summary>
+    <div class="body">
+      <p>Google may block sign-in while the OAuth consent screen is still in <strong>Testing</strong> mode. Only accounts added as test users can continue, and you may see an “unverified app” warning.</p>
+      <ul>
+        <li>If you own the project, open <em>Google Auth Platform → Audience</em> and either publish the app or add the account as a test user.</li>
+        <li>Otherwise, use email sign-in if it is enabled, or contact the ALTB owner to be added.</li>
+      </ul>
+    </div>
+  </details>
+
+  <details>
+    <summary>The email login code never arrives</summary>
+    <div class="body">
+      <p>Email sign-in needs a mail provider (SMTP) to be configured on the server. Until that is set up, only demo accounts can receive a code and everyone else gets a clear message to use Google.</p>
+      <ul>
+        <li>If you see “Email login isn't configured yet”, use <strong>Continue with Google</strong>.</li>
+        <li>If a code was sent, check spam and wait a minute; codes expire quickly.</li>
+        <li>Never share the code. ALTB will never ask for it by email or chat.</li>
+      </ul>
+    </div>
+  </details>
+
+  <details>
+    <summary>Why do I need to sign in to get an ALTB address?</summary>
+    <div class="body">
+      <p>Addresses under <code>altb.bbroot.com</code> belong to an account. That is how duplicate names, abuse reports and the 7-address limit are enforced. The public link itself can be opened by anyone — they do not need an account.</p>
+    </div>
+  </details>
+
+  <h2>Addresses, limits and plan</h2>
+
+  <details>
+    <summary>“This ALTB address is already taken”</summary>
+    <div class="body">
+      <p>Names are unique across all users. When a name is busy, ALTB suggests available alternatives — click one of the suggestions and try again. Very short or brand-like names may be reserved.</p>
+    </div>
+  </details>
+
+  <details>
+    <summary>I used all 7 free ALTB addresses</summary>
+    <div class="body">
+      <ul>
+        <li>Open <strong>Settings → ALTB addresses</strong> and delete names you no longer need. Deleted names become available again.</li>
+        <li>Free accounts can claim 7 addresses in total; running one tunnel at a time.</li>
+        <li>Need more? Pro adds more addresses, 4 simultaneous tunnels, password protection and custom domains.</li>
+      </ul>
+    </div>
+  </details>
+
+  <details>
+    <summary>Password protection or my own domain does not work</summary>
+    <div class="body">
+      <p>Both are Pro features. A custom domain also needs a one-time Cloudflare login, because ALTB configures the DNS record in your own Cloudflare account. On the free tier the option is hidden or marked Pro — the default ALTB address always works.</p>
+    </div>
+  </details>
+
+  <h2>Updates and app</h2>
+
+  <details>
+    <summary>The update did not install</summary>
+    <div class="body">
+      <ul>
+        <li>Quit ALTB fully (check the tray) and open it again; the updater retries on launch.</li>
+        <li>Download the latest installer from <a href="https://github.com/turdimurodovbehruz2012-code/altb/releases/latest">GitHub Releases</a> and install over the old version. Settings and sign-in are kept.</li>
+        <li>If the app seems stuck, restart Windows. Old ALTB processes can block the installer.</li>
+        <li>The current version is shown in <strong>Settings → App version</strong>, and <a href="changelog.html">Changelog</a> lists what changed.</li>
+      </ul>
+    </div>
+  </details>
+
+  <details>
+    <summary>Where are the logs?</summary>
+    <div class="body">
+      <p>Open <strong>Settings → Open log folder</strong>. Logs stay on your computer — nothing is uploaded automatically. If you report a bug, attach the log file and a short description of what you did.</p>
+    </div>
+  </details>
+
+  <div class="stuck">
+    <h2>Still stuck?</h2>
+    <p>Send a report with enough detail to reproduce the problem:</p>
+    <ul>
+      <li>App version (Settings → App version) and your OS.</li>
+      <li>The tunnel address and the exact error text or HTTP status.</li>
+      <li>The output of <strong>Settings → Diagnostics → Run → Copy report</strong>.</li>
+      <li>What you expected and what happened instead.</li>
+    </ul>
+    <p style="margin-top:10px;">Email <a href="mailto:turdimurodovbehruz2012@gmail.com">turdimurodovbehruz2012@gmail.com</a> or open an issue on <a href="https://github.com/turdimurodovbehruz2012-code/altb/issues" target="_blank" rel="noopener">GitHub</a>. For phishing or abuse, use <a href="abuse.html">Report abuse</a>.</p>
+  </div>
+</main>
+
+<footer>
+  <span>© 2026 ALTB</span>
+  <nav aria-label="Footer">
+    <a href="index.html">Home</a>
+    <a href="cli-docs.html">CLI docs</a>
+    <a href="changelog.html">Changelog</a>
+    <a href="legal/privacy.html">Privacy</a>
+    <a href="legal/terms.html">Terms</a>
+  </nav>
+</footer>
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Why does the first request to my ALTB link take up to a minute?",
+      "acceptedAnswer": { "@type": "Answer", "text": "The free backend and relay can go to sleep when idle. The first request wakes them up, which can take up to 60 seconds. Refresh once or twice; later requests are fast." }
+    },
+    {
+      "@type": "Question",
+      "name": "Why does my ALTB link return 404 Not Found?",
+      "acceptedAnswer": { "@type": "Answer", "text": "The address is not registered right now, usually because the tunnel is stopped or the app is closed. Start the tunnel, make sure the card shows a green live dot, and open the exact address shown on the card." }
+    },
+    {
+      "@type": "Question",
+      "name": "Why do I get 502 or 503 through my ALTB tunnel?",
+      "acceptedAnswer": { "@type": "Answer", "text": "The relay cannot reach your local server. Check that the server is running, that the tunnel port matches, and that http://localhost:PORT works locally. Run Settings → Diagnostics with your port to confirm something is listening." }
+    },
+    {
+      "@type": "Question",
+      "name": "What does Relay connection lost — reconnecting mean?",
+      "acceptedAnswer": { "@type": "Answer", "text": "The app lost its WebSocket to the relay and is retrying automatically with increasing delays. The tunnel card stays and turns yellow. It normally recovers in seconds; if not, check your internet or VPN." }
+    },
+    {
+      "@type": "Question",
+      "name": "Does my tunnel work when the computer sleeps or the app closes?",
+      "acceptedAnswer": { "@type": "Answer", "text": "No. ALTB relays traffic to your own machine, so the app must stay open and the computer online. Enable Settings → Launch at login and prevent sleep while testing." }
+    },
+    {
+      "@type": "Question",
+      "name": "Why is Google sign-in blocked?",
+      "acceptedAnswer": { "@type": "Answer", "text": "The OAuth consent screen may still be in Testing mode, which only allows added test users. The project owner must publish the app or add the account as a test user; otherwise use email sign-in if enabled." }
+    }
+  ]
+}
+</script>
+</body>
+</html>

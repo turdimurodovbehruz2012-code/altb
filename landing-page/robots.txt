@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+
+# The API is not a website.
+Disallow: /api/
+
+Sitemap: https://altb-project.vercel.app/sitemap.xml

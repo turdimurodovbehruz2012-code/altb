@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Changelog — ALTB</title>
+<meta name="description" content="What's new in ALTB: release notes for the desktop app, relay and website.">
+<link rel="canonical" href="https://altb-project.vercel.app/changelog.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Changelog — ALTB">
+<meta property="og:description" content="What's new in ALTB: release notes for the desktop app, relay and website.">
+<meta property="og:image" content="https://altb-project.vercel.app/og-image.png">
+<meta property="og:url" content="https://altb-project.vercel.app/changelog.html">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#141A22; --card:#1B232D; --line:#2E3B4A; --ink:#E8EDF2; --muted:#94A3B2;
+          --faint:#61707F; --live:#34D399; --amber:#F5A524; --amber-ink:#1A1206; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--ink); font-family:"Space Grotesk",system-ui,sans-serif; line-height:1.6; }
+  a { color:var(--live); }
+  header { display:flex; align-items:center; justify-content:space-between; gap:16px;
+           padding:20px 32px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  .wordmark { color:var(--ink); text-decoration:none; font-weight:700; font-size:18px; letter-spacing:-.03em; }
+  .topnav { display:flex; gap:20px; flex-wrap:wrap; }
+  .topnav a { color:var(--muted); text-decoration:none; font-size:14px; }
+  .topnav a:hover, .topnav a[aria-current="page"] { color:var(--ink); }
+  main { max-width:780px; margin:0 auto; padding:48px 24px 80px; }
+  h1 { font-size:34px; letter-spacing:-.03em; margin-bottom:10px; }
+  .lede { color:var(--muted); font-size:16px; max-width:620px; }
+  .cta { display:inline-flex; align-items:center; gap:8px; margin-top:20px; background:var(--ink); color:#0a0a0a;
+         text-decoration:none; font-size:14px; font-weight:600; padding:10px 16px; border-radius:8px; }
+  .timeline { margin-top:40px; }
+  .release { position:relative; padding:0 0 34px 28px; border-left:2px solid var(--line); }
+  .release:last-child { border-left-color:transparent; padding-bottom:0; }
+  .release::before { content:""; position:absolute; left:-7px; top:4px; width:12px; height:12px; border-radius:50%;
+                     background:var(--live); border:2px solid var(--bg); }
+  .release.old::before { background:var(--faint); }
+  .meta { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:8px; }
+  .version { font-family:"JetBrains Mono",monospace; font-size:14px; font-weight:500; color:var(--ink);
+             background:rgba(255,255,255,.06); border:1px solid var(--line); border-radius:6px; padding:2px 8px; }
+  .date { color:var(--faint); font-size:13px; }
+  .badge { font-size:11px; font-weight:600; letter-spacing:.02em; text-transform:uppercase;
+           color:var(--amber-ink); background:var(--amber); border-radius:999px; padding:2px 9px; }
+  .badge.new { background:var(--live); }
+  h2 { font-size:17px; letter-spacing:-.01em; margin-bottom:6px; }
+  ul { margin:6px 0 0 20px; color:var(--muted); font-size:14.5px; }
+  li { margin-bottom:5px; }
+  .release p { color:var(--muted); font-size:14.5px; }
+  .old-link { display:inline-block; margin-top:6px; font-size:14px; }
+  footer { border-top:1px solid var(--line); padding:26px 32px; display:flex; justify-content:space-between;
+           gap:16px; flex-wrap:wrap; color:var(--faint); font-size:13px; }
+  footer nav { display:flex; gap:16px; flex-wrap:wrap; }
+  footer a { color:var(--muted); text-decoration:none; }
+  footer a:hover { color:var(--ink); }
+  @media (max-width:640px) {
+    header { padding:16px 20px; }
+    main { padding:36px 20px 64px; }
+    footer { padding:22px 20px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <a class="wordmark" href="index.html">ALTB</a>
+  <nav class="topnav" aria-label="Site">
+    <a href="index.html">Home</a>
+    <a href="cli-docs.html">CLI docs</a>
+    <a href="troubleshooting.html">Troubleshooting</a>
+    <a href="changelog.html" aria-current="page">Changelog</a>
+    <a href="abuse.html">Report abuse</a>
+  </nav>
+</header>
+
+<main>
+  <h1>Changelog</h1>
+  <p class="lede">Release notes for the ALTB desktop app, relay and website. Updates install automatically; you can also download the latest build below.</p>
+  <a class="cta" href="https://github.com/turdimurodovbehruz2012-code/altb/releases/latest/download/ALTB-Setup.exe">Download latest for Windows</a>
+
+  <div class="timeline">
+
+    <div class="release">
+      <div class="meta">
+        <span class="version">v1.0.13</span>
+        <span class="date">12 December 2026</span>
+        <span class="badge new">Latest</span>
+      </div>
+      <h2>Built-in diagnostics</h2>
+      <ul>
+        <li><strong>Settings → Diagnostics:</strong> one click checks the ALTB API, relay health, relay WebSocket, DNS, public HTTPS and your local port.</li>
+        <li>Address and port are optional; they are filled in automatically when a tunnel is running.</li>
+        <li>Every row shows a green ✓, amber ! or red ✕ with the measured latency and a clear reason.</li>
+        <li><strong>Copy report</strong> copies a ready-to-send summary (version, time, results, API and relay addresses).</li>
+        <li>Warnings (for example, nothing listening on the port) are reported separately instead of hiding real failures.</li>
+        <li>Full Uzbek translation for the new panel.</li>
+      </ul>
+    </div>
+
+    <div class="release">
+      <div class="meta">
+        <span class="version">v1.0.12</span>
+        <span class="date">11 December 2026</span>
+      </div>
+      <h2>Automatic relay reconnection</h2>
+      <ul>
+        <li>If the relay connection drops — including when the free relay restarts or falls asleep — the app reconnects by itself: 1s, 2s, 4s … up to 30s, until you stop the tunnel.</li>
+        <li>The tunnel card stays in place and turns yellow (“relay reconnecting…”) instead of disappearing. When it recovers, the same public link works again.</li>
+        <li>Half-open connections are detected: if no pong arrives for 65 seconds, the socket is treated as dead and replaced.</li>
+        <li>Stopping a tunnel yourself never triggers a reconnect.</li>
+        <li>New automated test with a real WebSocket relay covering reconnects and fatal registration errors.</li>
+      </ul>
+    </div>
+
+    <div class="release">
+      <div class="meta">
+        <span class="version">v1.0.11</span>
+        <span class="date">11 December 2026</span>
+      </div>
+      <h2>Relay on by default, simpler custom domains</h2>
+      <ul>
+        <li>Signed-in users get the “ALTB address” option turned on by default; relay tunnels work without downloading <code>cloudflared</code>.</li>
+        <li>Custom domains are a Pro feature connected through a one-time Cloudflare login. The old “CNAME to relay” flow was removed because it does not work on the free hosting tier.</li>
+        <li>The New tunnel dialog hides the irrelevant domain field, and the permission dialog explains the local ALTB helper.</li>
+        <li>Uzbek translation fixes, including the address usage summary (“2 / 7 ta bepul ALTB manzili ishlatilgan”).</li>
+      </ul>
+    </div>
+
+    <div class="release old">
+      <div class="meta">
+        <span class="version">v1.0.10 and earlier</span>
+        <span class="date">December 2026</span>
+      </div>
+      <h2>Earlier builds</h2>
+      <p>Request inspector, replay, password protection, ALTB address manager, sign-in with Google and email demo codes, and the first cloud relay deployments.</p>
+      <a class="old-link" href="https://github.com/turdimurodovbehruz2012-code/altb/releases" target="_blank" rel="noopener">Browse all releases on GitHub →</a>
+    </div>
+
+  </div>
+</main>
+
+<footer>
+  <span>© 2026 ALTB</span>
+  <nav aria-label="Footer">
+    <a href="index.html">Home</a>
+    <a href="troubleshooting.html">Troubleshooting</a>
+    <a href="legal/privacy.html">Privacy</a>
+    <a href="legal/terms.html">Terms</a>
+  </nav>
+</footer>
+</body>
+</html>
