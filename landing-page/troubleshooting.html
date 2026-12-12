@@ -187,10 +187,11 @@
   <details>
     <summary>Google sign-in is blocked or says the app is not verified</summary>
     <div class="body">
-      <p>Google may block sign-in while the OAuth consent screen is still in <strong>Testing</strong> mode. Only accounts added as test users can continue, and you may see an “unverified app” warning.</p>
+      <p>The ALTB Google app is published, so any Google account can sign in. If you still see “Access blocked” or “access_denied”, the most common causes are browser cookies being blocked for <em>accounts.google.com</em>, an old cached consent page, or a work/school Google Workspace admin policy.</p>
       <ul>
-        <li>If you own the project, open <em>Google Auth Platform → Audience</em> and either publish the app or add the account as a test user.</li>
-        <li>Otherwise, use email sign-in if it is enabled, or contact the ALTB owner to be added.</li>
+        <li>Try a normal (non-incognito) window with third-party cookies allowed for Google, then start again from ALTB.</li>
+        <li>On a managed work or school account, ask the admin to allow the app, or sign in with a personal Gmail.</li>
+        <li>If it keeps failing, contact support with the exact message you see.</li>
       </ul>
     </div>
   </details>
@@ -319,7 +320,7 @@
     {
       "@type": "Question",
       "name": "Why is Google sign-in blocked?",
-      "acceptedAnswer": { "@type": "Answer", "text": "The OAuth consent screen may still be in Testing mode, which only allows added test users. The project owner must publish the app or add the account as a test user; otherwise use email sign-in if enabled." }
+      "acceptedAnswer": { "@type": "Answer", "text": "The ALTB Google app is published, so any Google account can sign in. If you still see Access blocked or access_denied, allow cookies for accounts.google.com, leave incognito mode, or ask your Google Workspace admin to permit the app." }
     }
   ]
 }

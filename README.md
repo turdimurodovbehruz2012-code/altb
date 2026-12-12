@@ -21,9 +21,9 @@
   o'chiq bo'lsa ham ishlaydi; **tunnellar** faqat ALTB ilovasi va foydalanuvchi kompyuteri
   yoniq turganda ochiq bo'ladi.
 - **Google bilan kirish:** OAuth Client ID/Secret `desktop-app-electron/google-config.json`da
-  (repo'ga commit qilinmaydi). Google loyihasi `banded-oven-517001-i8`. Agar consent screen
-  "Testing" bo'lsa, faqat Test users ro'yxatidagi hisoblar kira oladi — hammaga ochish uchun
-  **Publish app** qiling yoki Gmail'ni Test users'ga qo'shing:
+  (repo'ga commit qilinmaydi). Google loyihasi `banded-oven-517001-i8`. Consent screen
+  **2026-12-12 da Published** — istalgan Google hisobi bilan kirish mumkin (test users cheklovi
+  yo'q). Boshqarish:
   https://console.cloud.google.com/auth/audience?project=banded-oven-517001-i8
 - **7 ta bepul manzil:** har bir hisob 7 ta `yourname.altb.bbroot.com` manzilini oladi.
   Ilovadagi **Sozlamalar → Mening ALTB manzillarim** bo'limida nusxalash, ochish, QR, o'chirish
