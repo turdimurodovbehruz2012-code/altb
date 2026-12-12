@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="uz">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -39,7 +39,10 @@
 
   /* controls */
   input, select { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; font-size: 14px; width: 100%; }
-  input:focus, select:focus { outline: none; border-color: var(--amber); }
+  input:focus, select:focus { outline: none; border-color: var(--amber); box-shadow: 0 0 0 3px rgba(245,165,36,.22); }
+  :focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+  input:focus-visible, select:focus-visible, .btn:focus-visible, .nav:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
   label { display: block; font-size: 12.5px; color: var(--muted); margin: 0 0 6px; }
   .field { margin-bottom: 14px; }
   .btn { background: var(--amber); color: var(--amber-ink); border: none; border-radius: 9px; padding: 10px 16px; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; }
@@ -106,7 +109,7 @@
 
 <section class="gate" id="gate" hidden>
   <form class="gate-box" id="gateForm">
-    <h1>ALTB Admin</h1>
+    <h1>ALTB boshqaruv paneli</h1>
     <p id="gateMsg">Admin panelga kirish uchun parolni kiriting (Gmail emas). Parol shu brauzer sessiyasida saqlanadi.</p>
     <div class="err" id="gateErr" hidden></div>
     <div class="field"><label for="keyInput">Parol</label><input id="keyInput" type="password" autocomplete="current-password" spellcheck="false"></div>
@@ -116,14 +119,14 @@
 
 <div class="shell" id="shell" hidden>
   <aside>
-    <div class="brand">ALTB<small>Admin</small></div>
-    <button class="nav" data-route="overview">Overview</button>
-    <button class="nav" data-route="licenses">Licenses</button>
-    <button class="nav" data-route="users">Users</button>
-    <button class="nav" data-route="tunnels">ALTB addresses</button>
-    <button class="nav" data-route="abuse">Abuse reports</button>
+    <div class="brand">ALTB<small>Boshqaruv</small></div>
+    <button class="nav" data-route="overview">Umumiy</button>
+    <button class="nav" data-route="licenses">Litsenziyalar</button>
+    <button class="nav" data-route="users">Foydalanuvchilar</button>
+    <button class="nav" data-route="tunnels">ALTB manzillari</button>
+    <button class="nav" data-route="abuse">Shikoyatlar</button>
     <div class="spacer"></div>
-    <button class="nav" id="signOut">Sign out</button>
+    <button class="nav" id="signOut">Chiqish</button>
   </aside>
   <main id="view"></main>
 </div>
@@ -153,6 +156,7 @@
     if (text != null) e.textContent = text;
     return e;
   }
+  const TUN_STATUS = { online: "onlayn", offline: "oflayn", suspended: "to'xtatilgan", banned: "bloklangan" };
   const fmtDate = (iso) => iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "-";
 
   // ---- nusxalash (ruxsat berilmasa ham qotib qolmaydi)
@@ -167,16 +171,16 @@
       if (res.status === 403) { signOut("Parol yoki sessiya eskirgan. Qaytadan kiring."); return; }
       if (!res.ok) {
         let d = null; try { d = await res.json(); } catch (e) {}
-        throw new ApiError((d && d.error) || "Server error (" + res.status + ").", res.status);
+        throw new ApiError((d && d.error) || "Server xatosi (" + res.status + ").", res.status);
       }
       const url = URL.createObjectURL(await res.blob());
       const a = h("a", { href: url, download: name + "-" + new Date().toISOString().slice(0, 10) + ".csv" });
       document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1500);
-      toast("CSV downloaded");
+      toast("CSV yuklab olindi");
     } catch (e) { toast(e.message, true); }
   }
-  const csvBtn = (path, params, name) => h("button", { class: "btn ghost", onclick: () => downloadCsv(path, params, name) }, "Export CSV");
+  const csvBtn = (path, params, name) => h("button", { class: "btn ghost", onclick: () => downloadCsv(path, params, name) }, "CSV yuklab olish");
 
   // ---- API
   class ApiError extends Error { constructor(m, status) { super(m); this.status = status; } }
@@ -189,10 +193,10 @@
         headers: Object.assign({ "X-Admin-Session": SESS }, opts.body ? { "Content-Type": "application/json" } : {}),
         body: opts.body ? JSON.stringify(opts.body) : undefined,
       });
-    } catch (e) { throw new ApiError("Couldn't reach the server. Check your connection and try again.", 0); }
+    } catch (e) { throw new ApiError("Serverga ulanib bo'lmadi. Internetni tekshirib, qayta urinib ko'ring.", 0); }
     let data = null; try { data = await res.json(); } catch (e) {}
     if (res.status === 403) { signOut("Parol yoki sessiya eskirgan. Qaytadan kiring."); throw new ApiError("Forbidden", 403); }
-    if (!res.ok) throw new ApiError((data && data.error) || "Server error (" + res.status + ").", res.status);
+    if (!res.ok) throw new ApiError((data && data.error) || "Server xatosi (" + res.status + ").", res.status);
     return data;
   }
 
@@ -259,18 +263,19 @@
 
   // ---- shared pieces
   const chip = (cls, text) => h("span", { class: "chip " + cls }, text);
-  const loading = () => h("div", { class: "empty" }, "Loading…");
+  const loading = () => h("div", { class: "empty" }, "Yuklanmoqda…");
   function head(title, sub, ...actions) { return h("div", { class: "head" }, h("div", null, h("h2", null, title), h("div", { class: "sub" }, sub)), h("div", { class: "row" }, ...actions)); }
-  function stateChip(l) { return chip(l.state, l.state); }
-  function expiryText(l) { return l.state === "active" ? fmtDate(l.expires_at) + " (" + l.days_left + "d left)" : fmtDate(l.expires_at); }
+  const STATE_UZ = { active: "faol", expired: "muddati tugagan", revoked: "bekor qilingan" };
+  function stateChip(l) { return chip(l.state, STATE_UZ[l.state] || l.state); }
+  function expiryText(l) { return l.state === "active" ? fmtDate(l.expires_at) + " (" + l.days_left + " kun qoldi)" : fmtDate(l.expires_at); }
 
   async function doExtend(key, days) {
-    try { await api("/licenses/extend/", { method: "POST", body: { key, days } }); toast("Extended by " + days + " days"); render(); }
+    try { await api("/licenses/extend/", { method: "POST", body: { key, days } }); toast("Uzaytirildi: " + days + " kun"); render(); }
     catch (e) { toast(e.message, true); }
   }
   async function doActive(key, restore) {
-    if (!restore && !confirm("Revoke this license? The user loses Pro the next time the app syncs.")) return;
-    try { await api("/licenses/" + (restore ? "restore" : "revoke") + "/", { method: "POST", body: { key } }); toast(restore ? "License restored" : "License revoked"); render(); }
+    if (!restore && !confirm("Litsenziya bekor qilinsinmi? Foydalanuvchi ilova keyingi marta sinxronlashganda Pro'ni yo'qotadi.")) return;
+    try { await api("/licenses/" + (restore ? "restore" : "revoke") + "/", { method: "POST", body: { key } }); toast(restore ? "Litsenziya tiklandi" : "Litsenziya bekor qilindi"); render(); }
     catch (e) { toast(e.message, true); }
   }
 
@@ -279,58 +284,58 @@
     const err = h("div", { class: "err", hidden: true });
     const go = h("button", { class: "btn", onclick: async () => {
       go.disabled = true; err.hidden = true;
-      try { await api("/licenses/extend/", { method: "POST", body: { key: l.key, days: Number(days.value) } }); closeModal(); toast("Extended by " + days.value + " days"); render(); }
+      try { await api("/licenses/extend/", { method: "POST", body: { key: l.key, days: Number(days.value) } }); closeModal(); toast("Uzaytirildi: " + days.value + " kun"); render(); }
       catch (e) { err.textContent = e.message; err.hidden = false; go.disabled = false; }
-    } }, "Extend");
-    openModal("Extend license", h("p", { class: "sub", style: "margin:-6px 0 14px" }, l.email + " · " + expiryText(l)),
-      err, h("div", { class: "field" }, h("label", { for: "extDays" }, "Days to add (from the current expiry, or from today if it already expired)"), days),
-      h("div", { class: "row" }, go, h("button", { class: "btn ghost", onclick: closeModal }, "Cancel")));
+    } }, "Uzaytirish");
+    openModal("Litsenziyani uzaytirish", h("p", { class: "sub", style: "margin:-6px 0 14px" }, l.email + " · " + expiryText(l)),
+      err, h("div", { class: "field" }, h("label", { for: "extDays" }, "Qo'shiladigan kunlar (joriy muddatdan yoki muddat o'tgan bo'lsa, bugundan)"), days),
+      h("div", { class: "row" }, go, h("button", { class: "btn ghost", onclick: closeModal }, "Bekor qilish")));
   }
 
   function openGrant(prefill) {
     const email = h("input", { id: "gEmail", type: "email", value: prefill || "", autocomplete: "off", placeholder: "user@example.com" });
     const plan = h("select", { id: "gPlan" }, h("option", { value: "pro" }, "Pro"), h("option", { value: "team" }, "Team"));
     const days = h("input", { id: "gDays", type: "number", min: "1", max: "366", value: "30" });
-    const note = h("input", { id: "gNote", type: "text", maxlength: "255", placeholder: "e.g. Humo ***1234, 5 USD" });
+    const note = h("input", { id: "gNote", type: "text", maxlength: "255", placeholder: "masalan: Humo ***1234, 5 USD" });
     const notify = h("input", { id: "gNotify", type: "checkbox", checked: true });
     const err = h("div", { class: "err", hidden: true });
     const body = h("div", null, err,
-      h("div", { class: "field" }, h("label", { for: "gEmail" }, "Email (the one they sign in to ALTB with)"), email),
+      h("div", { class: "field" }, h("label", { for: "gEmail" }, "Email (ALTB'ga kirishda ishlatiladigan)"), email),
       h("div", { class: "row", style: "gap:12px" },
-        h("div", { class: "field", style: "flex:1" }, h("label", { for: "gPlan" }, "Plan"), plan),
-        h("div", { class: "field", style: "flex:1" }, h("label", { for: "gDays" }, "Days"), days)),
-      h("div", { class: "field" }, h("label", { for: "gNote" }, "Payment note (only you see this)"), note),
-      h("label", { class: "check", for: "gNotify" }, notify, "Email them that the plan is active"),
-      h("button", { class: "btn ghost sm", id: "gTrial", type: "button", style: "margin-bottom:16px", onclick: () => { plan.value = "pro"; days.value = "30"; note.value = "Free trial — no payment received"; } }, "Fill in: free 1-month trial"));
+        h("div", { class: "field", style: "flex:1" }, h("label", { for: "gPlan" }, "Tarif"), plan),
+        h("div", { class: "field", style: "flex:1" }, h("label", { for: "gDays" }, "Kunlar"), days)),
+      h("div", { class: "field" }, h("label", { for: "gNote" }, "To'lov izohi (faqat siz ko'rasiz)"), note),
+      h("label", { class: "check", for: "gNotify" }, notify, "Tarif faollashgani haqida email yuborish"),
+      h("button", { class: "btn ghost sm", id: "gTrial", type: "button", style: "margin-bottom:16px", onclick: () => { plan.value = "pro"; days.value = "30"; note.value = "Bepul sinov — to'lov olinmagan"; } }, "To'ldirish: 1 oylik bepul sinov"));
     const go = h("button", { class: "btn", onclick: async () => {
       go.disabled = true; err.hidden = true;
       try {
         const r = await api("/licenses/grant/", { method: "POST", body: { email: email.value.trim(), plan: plan.value, days: Number(days.value), payment_note: note.value.trim(), notify: notify.checked } });
         showGranted(r); render();
       } catch (e) { err.textContent = e.message; err.hidden = false; go.disabled = false; }
-    } }, "Grant");
-    const m = openModal("Grant a license", body, h("div", { class: "row" }, go, h("button", { class: "btn ghost", onclick: closeModal }, "Cancel")));
+    } }, "Berish");
+    const m = openModal("Litsenziya berish", body, h("div", { class: "row" }, go, h("button", { class: "btn ghost", onclick: closeModal }, "Bekor qilish")));
     return m;
   }
   function showGranted(r) {
     const l = r.license;
-    const mail = r.email_sent ? "An email was sent." : (r.email_error ? "The email could not be sent: " + r.email_error : "No email was sent.");
-    const cp = h("button", { class: "btn ghost sm", onclick: async () => { await copy(l.key); cp.textContent = "Copied"; setTimeout(() => { cp.textContent = "Copy"; }, 1400); } }, "Copy");
-    openModal("License granted",
-      h("p", { id: "grantedText" }, l.plan.toUpperCase() + " for " + l.email + " until " + fmtDate(l.expires_at) + " (" + l.days_left + " days)."),
+    const mail = r.email_sent ? "Email yuborildi." : (r.email_error ? "Email yuborib bo'lmadi: " + r.email_error : "Email yuborilmadi.");
+    const cp = h("button", { class: "btn ghost sm", onclick: async () => { await copy(l.key); cp.textContent = "Nusxalandi"; setTimeout(() => { cp.textContent = "Nusxalash"; }, 1400); } }, "Copy");
+    openModal("Litsenziya berildi",
+      h("p", { id: "grantedText" }, l.plan.toUpperCase() + " — " + l.email + ", " + fmtDate(l.expires_at) + " gacha (" + l.days_left + " kun)."),
       h("div", { class: "keybox" }, h("span", { class: "mono", id: "grantedKey" }, l.key), cp),
-      h("p", { class: "sub", style: "margin-bottom:16px" }, "They get it automatically when they sign in with this email. " + mail),
-      h("button", { class: "btn", onclick: closeModal }, "Done"));
+      h("p", { class: "sub", style: "margin-bottom:16px" }, "Ular bu email bilan kirganda avtomatik oladi. " + mail),
+      h("button", { class: "btn", onclick: closeModal }, "Tayyor"));
   }
 
   // ---- views
   async function viewOverview(root) {
-    root.replaceChildren(head("Overview", "Everything here is live from your backend."), loading());
+    root.replaceChildren(head("Umumiy", "Bu yerdagi ma'lumotlar backenddan jonli olinadi."), loading());
     const d = await api("/overview/");
     const stat = (l, n) => h("div", { class: "card stat", style: "margin:0" }, h("div", { class: "l" }, l), h("div", { class: "n", "data-stat": l }, n));
     const src = d.licenses_by_source;
     const bars = d.signups_14d, W = 640, H = 150, pad = 22, max = Math.max(1, ...bars.map((b) => b.count)), bw = (W - pad * 2) / bars.length;
-    const chart = svg("svg", { viewBox: "0 0 " + W + " " + H, class: "chart", role: "img", "aria-label": "New users per day, last 14 days" });
+    const chart = svg("svg", { viewBox: "0 0 " + W + " " + H, class: "chart", role: "img", "aria-label": "Oxirgi 14 kunda kunlik yangi foydalanuvchilar" });
     bars.forEach((b, i) => {
       const bh = Math.round((H - pad * 2) * b.count / max), x = pad + i * bw + 4, y = H - pad - bh;
       chart.append(svg("rect", { x, y, width: bw - 8, height: Math.max(bh, b.count ? 2 : 1), rx: 3, class: b.count ? "bar" : "bar zero" }));
@@ -340,40 +345,40 @@
 
     const expiring = d.expiring_7d.length
       ? h("div", { class: "tablewrap" }, h("table", null,
-          h("thead", null, h("tr", null, ["Email", "Plan", "Expires", ""].map((c) => h("th", null, c)))),
+          h("thead", null, h("tr", null, ["Email", "Tarif", "Tugaydi", ""].map((c) => h("th", null, c)))),
           h("tbody", null, d.expiring_7d.map((l) => h("tr", null, h("td", null, l.email), h("td", null, chip(l.plan, l.plan)), h("td", { class: "nowrap" }, expiryText(l)),
-            h("td", { class: "actions" }, h("button", { class: "btn sm", onclick: () => doExtend(l.key, 30) }, "+30 days")))))))
-      : h("div", { class: "card empty", style: "padding:22px" }, "Nothing expires in the next 7 days.");
+            h("td", { class: "actions" }, h("button", { class: "btn sm", onclick: () => doExtend(l.key, 30) }, "+30 kun")))))))
+      : h("div", { class: "card empty", style: "padding:22px" }, "Keyingi 7 kunda hech narsa tugamaydi.");
 
-    const rDays = h("select", { id: "remDays", style: "width:auto" }, [1, 2, 3, 5, 7].map((n) => h("option", { value: n, selected: n === 3 }, n + (n === 1 ? " day" : " days") + " before expiry")));
-    const rOut = h("p", { class: "sub", id: "remOut", style: "margin-top:12px" }, "Emails everyone whose plan expires exactly that many days from now. Run it once a day.");
+    const rDays = h("select", { id: "remDays", style: "width:auto", "aria-label": "Muddat tugashidan necha kun oldin" }, [1, 2, 3, 5, 7].map((n) => h("option", { value: n, selected: n === 3 }, "muddat tugashidan " + n + " kun oldin")));
+    const rOut = h("p", { class: "sub", id: "remOut", style: "margin-top:12px" }, "Muddati aynan shuncha kundan keyin tugaydigan barcha foydalanuvchilarga email yuboradi. Kuniga bir marta ishga tushiring.");
     async function runReminders(dry) {
       try {
         const peek = await api("/reminders/", { method: "POST", body: { days: Number(rDays.value), dry_run: true } });
-        if (dry) { rOut.textContent = peek.matching ? peek.matching + " would be emailed: " + peek.recipients.join(", ") : "Nobody expires then, nothing to send."; return; }
-        if (!peek.matching) { rOut.textContent = "Nobody expires then, nothing to send."; return; }
-        if (!confirm("Email " + peek.matching + " people?")) return;
+        if (dry) { rOut.textContent = peek.matching ? peek.matching + " kishiga email yuboriladi: " + peek.recipients.join(", ") : "O'sha kunda hech kimning muddati tugamaydi, yuboriladigan narsa yo'q."; return; }
+        if (!peek.matching) { rOut.textContent = "O'sha kunda hech kimning muddati tugamaydi, yuboriladigan narsa yo'q."; return; }
+        if (!confirm(peek.matching + " kishiga email yuborilsinmi?")) return;
         const r = await api("/reminders/", { method: "POST", body: { days: Number(rDays.value) } });
-        rOut.textContent = "Sent " + r.sent + (r.failed.length ? ", failed " + r.failed.length + ": " + r.failed.map((f) => f.email + " (" + f.error + ")").join("; ") : ".");
+        rOut.textContent = "Yuborildi: " + r.sent + (r.failed.length ? ", xato: " + r.failed.length + ": " + r.failed.map((f) => f.email + " (" + f.error + ")").join("; ") : ".");
       } catch (e) { rOut.textContent = e.message; }
     }
 
     root.replaceChildren(
-      head("Overview", "Everything here is live from your backend.", h("button", { class: "btn", onclick: () => openGrant("") }, "Grant license")),
-      h("div", { class: "stats" }, stat("Total users", d.users_total), stat("New in 7 days", d.users_last_7d), stat("Active Pro", d.licenses_active.pro || 0), stat("Active Team", d.licenses_active.team || 0)),
-      h("div", { class: "card" }, h("h3", null, "New users, last 14 days"), chart),
-      h("div", { class: "card" }, h("h3", null, "Active licenses by source"),
-        h("div", { class: "chips" }, chip("", "Paid or other: " + src.paid_or_other), chip("", "Free trial: " + src.free_trial), chip("", "Referral reward: " + src.referral_reward), chip("", "Invites used: " + d.referrals_total))),
-      h("h3", { style: "margin:20px 0 10px;font-size:15px" }, "Expiring in the next 7 days"), expiring,
-      h("div", { class: "card", style: "margin-top:14px" }, h("h3", null, "Renewal reminders"),
-        h("div", { class: "row" }, rDays, h("button", { class: "btn ghost", id: "remPreview", onclick: () => runReminders(true) }, "Preview"), h("button", { class: "btn", id: "remSend", onclick: () => runReminders(false) }, "Send now")), rOut));
+      head("Umumiy", "Bu yerdagi ma'lumotlar backenddan jonli olinadi.", h("button", { class: "btn", onclick: () => openGrant("") }, "Litsenziya berish")),
+      h("div", { class: "stats" }, stat("Jami foydalanuvchilar", d.users_total), stat("7 kunda yangi", d.users_last_7d), stat("Faol Pro", d.licenses_active.pro || 0), stat("Faol Team", d.licenses_active.team || 0)),
+      h("div", { class: "card" }, h("h3", null, "Yangi foydalanuvchilar, oxirgi 14 kun"), chart),
+      h("div", { class: "card" }, h("h3", null, "Manba bo'yicha faol litsenziyalar"),
+        h("div", { class: "chips" }, chip("", "To'langan yoki boshqa: " + src.paid_or_other), chip("", "Bepul sinov: " + src.free_trial), chip("", "Taklif mukofoti: " + src.referral_reward), chip("", "Ishlatilgan takliflar: " + d.referrals_total))),
+      h("h3", { style: "margin:20px 0 10px;font-size:15px" }, "Keyingi 7 kunda tugaydiganlar"), expiring,
+      h("div", { class: "card", style: "margin-top:14px" }, h("h3", null, "Yangilanish eslatmalari"),
+        h("div", { class: "row" }, rDays, h("button", { class: "btn ghost", id: "remPreview", onclick: () => runReminders(true) }, "Ko'rish"), h("button", { class: "btn", id: "remSend", onclick: () => runReminders(false) }, "Hozir yuborish")), rOut));
   }
 
   async function viewLicenses(root) {
-    const q = h("input", { id: "licQ", type: "search", placeholder: "Search email or key", "aria-label": "Search licenses" });
-    const st = h("select", { id: "licStatus", "aria-label": "Filter by state" }, ["all", "active", "expired", "revoked"].map((s) => h("option", { value: s }, s === "all" ? "All states" : s[0].toUpperCase() + s.slice(1))));
+    const q = h("input", { id: "licQ", type: "search", placeholder: "Email yoki kalit qidirish", "aria-label": "Litsenziyalarni qidirish" });
+    const st = h("select", { id: "licStatus", "aria-label": "Holat bo'yicha filtr" }, ["all", "active", "expired", "revoked"].map((s) => h("option", { value: s }, s === "all" ? "Barcha holatlar" : (STATE_UZ[s] || s))));
     const box = h("div", null, loading());
-    root.replaceChildren(head("Licenses", "Grant, extend or revoke. Users get changes automatically when they sign in.", h("button", { class: "btn", onclick: () => openGrant("") }, "Grant license")),
+    root.replaceChildren(head("Litsenziyalar", "Bering, uzaytiring yoki bekor qiling. Foydalanuvchilar kirganda o'zgarishlarni avtomatik oladi.", h("button", { class: "btn", onclick: () => openGrant("") }, "Litsenziya berish")),
       h("div", { class: "toolbar" }, q, st, csvBtn("/licenses.csv", () => ({ q: q.value.trim(), status: st.value }), "altb-licenses")), box);
     let t;
     async function load() {
@@ -381,16 +386,16 @@
       const c = d.counts;
       const rows = d.licenses.map((l) => h("tr", null,
         h("td", null, l.email), h("td", { class: "nowrap" }, chip(l.plan, l.plan), " ", stateChip(l)), h("td", { class: "nowrap" }, expiryText(l)),
-        h("td", { class: "note", title: l.payment_note }, l.payment_note || "-"), h("td", null, l.device_bound ? "Bound" : "-"),
+        h("td", { class: "note", title: l.payment_note }, l.payment_note || "-"), h("td", null, l.device_bound ? "Bog'langan" : "-"),
         h("td", { class: "actions" },
-          l.state !== "revoked" ? h("button", { class: "btn ghost sm", onclick: () => openExtend(l) }, "Extend") : null,
-          l.state === "revoked" ? h("button", { class: "btn ghost sm", onclick: () => doActive(l.key, true) }, "Restore") : h("button", { class: "btn danger sm", onclick: () => doActive(l.key, false) }, "Revoke"),
-          h("button", { class: "btn ghost sm", onclick: async (e) => { await copy(l.key); e.target.textContent = "Copied"; setTimeout(() => { e.target.textContent = "Copy"; }, 1400); } }, "Copy"))));
+          l.state !== "revoked" ? h("button", { class: "btn ghost sm", onclick: () => openExtend(l) }, "Uzaytirish") : null,
+          l.state === "revoked" ? h("button", { class: "btn ghost sm", onclick: () => doActive(l.key, true) }, "Tiklash") : h("button", { class: "btn danger sm", onclick: () => doActive(l.key, false) }, "Bekor qilish"),
+          h("button", { class: "btn ghost sm", onclick: async (e) => { await copy(l.key); e.target.textContent = "Nusxalandi"; setTimeout(() => { e.target.textContent = "Nusxalash"; }, 1400); } }, "Nusxalash"))));
       box.replaceChildren(
-        h("p", { class: "sub", style: "margin:0 0 10px", id: "licCounts" }, c.active + " active · " + c.expired + " expired · " + c.revoked + " revoked" + (d.truncated ? " · showing the first 200" : "")),
+        h("p", { class: "sub", style: "margin:0 0 10px", id: "licCounts" }, c.active + " faol · " + c.expired + " muddati tugagan · " + c.revoked + " bekor qilingan" + (d.truncated ? " · birinchi 200 tasi ko'rsatilmoqda" : "")),
         rows.length ? h("div", { class: "tablewrap" }, h("table", null,
-          h("thead", null, h("tr", null, ["Email", "Plan / state", "Expires", "Payment note", "Device", ""].map((x) => h("th", null, x)))), h("tbody", null, rows)))
-        : h("div", { class: "card empty" }, "No licenses match. Use “Grant license” to create one."));
+          h("thead", null, h("tr", null, ["Email", "Tarif / holat", "Tugaydi", "To'lov izohi", "Qurilma", ""].map((x) => h("th", null, x)))), h("tbody", null, rows)))
+        : h("div", { class: "card empty" }, "Mos litsenziya yo'q. Yangisini yaratish uchun “Litsenziya berish”dan foydalaning."));
     }
     const reload = () => load().catch((e) => box.replaceChildren(h("div", { class: "card empty" }, e.message)));
     q.addEventListener("input", () => { clearTimeout(t); t = setTimeout(reload, 250); }); st.addEventListener("change", reload);
@@ -416,31 +421,31 @@
   }
 
   async function viewUsers(root) {
-    const q = h("input", { id: "userQ", type: "search", placeholder: "Search email", "aria-label": "Search users" });
-    const pl = h("select", { id: "userPlan", "aria-label": "Filter by plan" }, ["all", "free", "pro", "team"].map((p) => h("option", { value: p }, p === "all" ? "All plans" : p[0].toUpperCase() + p.slice(1))));
+    const q = h("input", { id: "userQ", type: "search", placeholder: "Email qidirish", "aria-label": "Foydalanuvchilarni qidirish" });
+    const pl = h("select", { id: "userPlan", "aria-label": "Tarif bo'yicha filtr" }, ["all", "free", "pro", "team"].map((p) => h("option", { value: p }, p === "all" ? "Barcha tariflar" : (p === "free" ? "Bepul" : p[0].toUpperCase() + p.slice(1)))));
     const box = h("div", null, loading());
-    root.replaceChildren(head("Users", "Foydalanuvchilar, ularning ALTB manzillari va bepul limitlari."),
+    root.replaceChildren(head("Foydalanuvchilar", "Foydalanuvchilar, ularning ALTB manzillari va bepul limitlari."),
       h("div", { class: "toolbar" }, q, pl, csvBtn("/users.csv", () => ({ q: q.value.trim(), plan: pl.value }), "altb-users")), box);
     let t;
     async function load() {
       const d = await api("/users/", { params: { q: q.value.trim(), plan: pl.value } });
       box.replaceChildren(
-        h("p", { class: "sub", style: "margin:0 0 10px", id: "userCount" }, d.total_matching + " user" + (d.total_matching === 1 ? "" : "s") + (d.truncated ? " · showing the first 100" : "")),
+        h("p", { class: "sub", style: "margin:0 0 10px", id: "userCount" }, d.total_matching + " foydalanuvchi" + (d.truncated ? " · birinchi 100 tasi ko'rsatilmoqda" : "")),
         d.users.length ? h("div", { class: "tablewrap" }, h("table", null,
-          h("thead", null, h("tr", null, ["Email", "Joined", "Plan", "Manzillar", "Limit", ""].map((x) => h("th", null, x)))),
+          h("thead", null, h("tr", null, ["Email", "Qo'shilgan", "Tarif", "Manzillar", "Limit", ""].map((x) => h("th", null, x)))),
           h("tbody", null, d.users.map((u) => h("tr", null,
-            h("td", null, u.email, u.is_banned ? h("div", null, chip("revoked", "banned")) : null),
+            h("td", null, u.email, u.is_banned ? h("div", null, chip("revoked", "bloklangan")) : null),
             h("td", null, fmtDate(u.joined)),
-            h("td", null, chip(u.plan, u.plan)),
+            h("td", null, chip(u.plan, u.plan === "free" ? "Bepul" : u.plan)),
             h("td", null,
               h("div", { class: "mono" }, (u.names_used || 0) + " ta"),
               (u.addresses || []).slice(0, 3).map((a) => h("div", { class: "sub", style: "margin:2px 0 0;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap", title: a.url }, a.name + (a.domain ? "." + a.domain : ""))),
-              (u.addresses || []).length > 3 ? h("div", { class: "sub" }, "+" + ((u.addresses || []).length - 3) + " more") : null),
+              (u.addresses || []).length > 3 ? h("div", { class: "sub" }, "+" + ((u.addresses || []).length - 3) + " ta yana") : null),
             h("td", null, String(u.name_limit || 0), u.bonus_names ? h("div", null, chip("pro", "+" + u.bonus_names + " bonus")) : null),
             h("td", { class: "actions" },
-              h("button", { class: "btn ghost sm", onclick: () => openGrant(u.email) }, "Grant plan"),
-              h("button", { class: "btn ghost sm", onclick: () => openBonus(u) }, "+ Domains")))))))
-        : h("div", { class: "card empty" }, "No users match."));
+              h("button", { class: "btn ghost sm", onclick: () => openGrant(u.email) }, "Tarif berish"),
+              h("button", { class: "btn ghost sm", onclick: () => openBonus(u) }, "+ Manzillar")))))))
+        : h("div", { class: "card empty" }, "Mos foydalanuvchi yo'q."));
     }
     const reload = () => load().catch((e) => box.replaceChildren(h("div", { class: "card empty" }, e.message)));
     q.addEventListener("input", () => { clearTimeout(t); t = setTimeout(reload, 250); });
@@ -454,11 +459,11 @@
   }
 
   async function viewTunnels(root) {
-    const q = h("input", { id: "tunQ", type: "search", placeholder: "Search name or email", "aria-label": "Search ALTB addresses" });
-    const st = h("select", { id: "tunStatus", "aria-label": "Filter by status" }, ["all", "online", "offline", "suspended", "banned"].map((s) => h("option", { value: s }, s === "all" ? "All statuses" : s[0].toUpperCase() + s.slice(1))));
-    const pl = h("select", { id: "tunPlan", "aria-label": "Filter by plan" }, ["all", "free", "pro", "team"].map((p) => h("option", { value: p }, p === "all" ? "All plans" : p[0].toUpperCase() + p.slice(1))));
+    const q = h("input", { id: "tunQ", type: "search", placeholder: "Nom yoki email qidirish", "aria-label": "ALTB manzillarini qidirish" });
+    const st = h("select", { id: "tunStatus", "aria-label": "Holat bo'yicha filtr" }, ["all", "online", "offline", "suspended", "banned"].map((s) => h("option", { value: s }, s === "all" ? "Barcha holatlar" : (TUN_STATUS[s] || s))));
+    const pl = h("select", { id: "tunPlan", "aria-label": "Tarif bo'yicha filtr" }, ["all", "free", "pro", "team"].map((p) => h("option", { value: p }, p === "all" ? "Barcha tariflar" : (p === "free" ? "Bepul" : p[0].toUpperCase() + p.slice(1)))));
     const box = h("div", null, loading());
-    root.replaceChildren(head("ALTB addresses", "Who holds which yourname.altb.bbroot.com address, free limits, and abuse controls."),
+    root.replaceChildren(head("ALTB manzillari", "Kim qaysi yourname.altb.bbroot.com manzilini olgani, bepul limitlar va shikoyat nazorati."),
       h("div", { class: "toolbar" }, q, st, pl, csvBtn("/tunnels.csv", () => ({ q: q.value.trim(), status: st.value, plan: pl.value }), "altb-addresses")), box);
     let t;
     async function load() {
@@ -466,29 +471,29 @@
       const c = d.counts;
       const stat = (l, n) => h("div", { class: "card stat", style: "margin:0" }, h("div", { class: "l" }, l), h("div", { class: "n" }, n));
       const rows = d.tunnels.map((s) => {
-        const status = s.is_suspended ? chip("revoked", "suspended") : s.owner_banned ? chip("revoked", "owner banned") : s.is_online ? chip("active", "online") : chip("", "offline");
+        const status = s.is_suspended ? chip("revoked", "to'xtatilgan") : s.owner_banned ? chip("revoked", "egasi bloklangan") : s.is_online ? chip("active", "onlayn") : chip("", "oflayn");
         const planCell = s.plan !== "free" ? chip(s.plan, s.plan)
-          : s.trial_expired ? chip("expired", "trial ended") : chip("", "trial until " + fmtDate(s.trial_ends_at));
+          : s.trial_expired ? chip("expired", "sinov tugadi") : chip("", "sinov " + fmtDate(s.trial_ends_at) + " gacha");
         return h("tr", null,
           h("td", null, h("a", { href: s.url, target: "_blank", rel: "noopener noreferrer", class: "mono", style: "color:var(--ink)" }, s.kind === "altb" ? s.name : s.name + " (own)")),
           h("td", null, s.owner_email), h("td", { class: "nowrap" }, status), h("td", { class: "nowrap" }, planCell),
           h("td", { class: "nowrap" }, fmtDate(s.last_seen_at)), h("td", null, String(s.requests_total)),
-          h("td", { class: "nowrap" }, s.open_reports ? chip("revoked", s.open_reports + " open") : "-"),
+          h("td", { class: "nowrap" }, s.open_reports ? chip("revoked", s.open_reports + " ochiq") : "-"),
           h("td", { class: "actions" },
             s.is_suspended
-              ? h("button", { class: "btn ghost sm", onclick: () => tunnelAction({ action: "unsuspend", name: s.name }, "Address restored") }, "Restore")
-              : h("button", { class: "btn danger sm", onclick: () => { const r = prompt("Suspend " + s.name + "? Reason (shown in the log):", "Abuse"); if (r !== null) tunnelAction({ action: "suspend", name: s.name, reason: r }, "Address suspended"); } }, "Suspend"),
+              ? h("button", { class: "btn ghost sm", onclick: () => tunnelAction({ action: "unsuspend", name: s.name }, "Manzil tiklandi") }, "Tiklash")
+              : h("button", { class: "btn danger sm", onclick: () => { const r = prompt(s.name + " to'xtatilsinmi? Sabab (jurnalda ko'rinadi):", "Shikoyat"); if (r !== null) tunnelAction({ action: "suspend", name: s.name, reason: r }, "Manzil to'xtatildi"); } }, "To'xtatish"),
             s.owner_banned
-              ? h("button", { class: "btn ghost sm", onclick: () => tunnelAction({ action: "unban", email: s.owner_email }, "Owner unbanned") }, "Unban")
-              : h("button", { class: "btn danger sm", onclick: () => { const r = prompt("Ban " + s.owner_email + " from ALTB addresses? Reason:", ""); if (r !== null) tunnelAction({ action: "ban", email: s.owner_email, reason: r }, "Owner banned"); } }, "Ban owner"),
-            s.plan === "free" ? h("button", { class: "btn ghost sm", onclick: () => tunnelAction({ action: "reset_trial", email: s.owner_email }, "Free 7 days restarted") }, "Restart trial") : null,
-            h("button", { class: "btn ghost sm", onclick: () => { if (confirm("Release " + s.name + "? Anyone can claim it afterwards.")) tunnelAction({ action: "release", name: s.name }, "Name released"); } }, "Release")));
+              ? h("button", { class: "btn ghost sm", onclick: () => tunnelAction({ action: "unban", email: s.owner_email }, "Egasi blokdan chiqarildi") }, "Blokdan chiqarish")
+              : h("button", { class: "btn danger sm", onclick: () => { const r = prompt(s.owner_email + " ALTB manzillaridan bloklansinmi? Sabab:", ""); if (r !== null) tunnelAction({ action: "ban", email: s.owner_email, reason: r }, "Egasi bloklandi"); } }, "Egasini bloklash"),
+            s.plan === "free" ? h("button", { class: "btn ghost sm", onclick: () => tunnelAction({ action: "reset_trial", email: s.owner_email }, "Bepul 7 kun qayta boshlandi") }, "Sinovni qayta boshlash") : null,
+            h("button", { class: "btn ghost sm", onclick: () => { if (confirm(s.name + " bo'shatilsinmi? Keyin istalgan odam olishi mumkin.")) tunnelAction({ action: "release", name: s.name }, "Nom bo'shatildi"); } }, "Bo'shatish")));
       });
       box.replaceChildren(
-        h("div", { class: "stats" }, stat("Addresses", c.total), stat("Online now", c.online), stat("Suspended", c.suspended), stat("Open reports", c.open_reports)),
+        h("div", { class: "stats" }, stat("Manzillar", c.total), stat("Hozir onlayn", c.online), stat("To'xtatilgan", c.suspended), stat("Ochiq shikoyatlar", c.open_reports)),
         rows.length ? h("div", { class: "tablewrap" }, h("table", null,
-          h("thead", null, h("tr", null, ["Address", "Owner", "Status", "Plan", "Last seen", "Requests", "Reports", ""].map((x) => h("th", null, x)))), h("tbody", null, rows)))
-        : h("div", { class: "card empty" }, "No ALTB addresses yet. They appear here when signed-in users open their first tunnel."));
+          h("thead", null, h("tr", null, ["Manzil", "Egasi", "Holat", "Tarif", "Oxirgi ko'rilgan", "So'rovlar", "Shikoyatlar", ""].map((x) => h("th", null, x)))), h("tbody", null, rows)))
+        : h("div", { class: "card empty" }, "Hali ALTB manzillari yo'q. Tizimga kirgan foydalanuvchi birinchi tunnelini ochganda shu yerda paydo bo'ladi."));
     }
     const reload = () => load().catch((e) => box.replaceChildren(h("div", { class: "card empty" }, e.message)));
     q.addEventListener("input", () => { clearTimeout(t); t = setTimeout(reload, 250); });
@@ -498,14 +503,14 @@
   }
 
   async function viewAbuse(root) {
-    const q = h("input", { id: "abuseQ", type: "search", placeholder: "Search address, reason, details", "aria-label": "Search abuse reports" });
-    const st = h("select", { id: "abuseStatus", "aria-label": "Filter reports" }, ["open", "resolved", "dismissed", "all"].map((s) => h("option", { value: s }, s[0].toUpperCase() + s.slice(1))));
+    const q = h("input", { id: "abuseQ", type: "search", placeholder: "Manzil, sabab yoki izoh qidirish", "aria-label": "Shikoyatlarni qidirish" });
+    const st = h("select", { id: "abuseStatus", "aria-label": "Shikoyatlar filtri" }, ["open", "resolved", "dismissed", "all"].map((s) => h("option", { value: s }, ({ open: "Ochiq", resolved: "Hal qilingan", dismissed: "Rad etilgan", all: "Barchasi" })[s] || s)));
     const box = h("div", null, loading());
-    root.replaceChildren(head("Abuse reports", "Sent from the public report page. 3 reports from different networks in 24h suspend an address automatically."),
+    root.replaceChildren(head("Shikoyatlar", "Ommaviy shikoyat sahifasidan yuboriladi. 24 soatda turli tarmoqlardan 3 ta shikoyat manzilni avtomatik to'xtatadi."),
       h("div", { class: "toolbar" }, q, st, csvBtn("/abuse.csv", () => ({ q: q.value.trim(), status: st.value }), "altb-abuse-reports")), box);
     let t;
     async function setStatus(id, status) {
-      try { await api("/abuse/resolve/", { method: "POST", body: { id, status } }); toast("Report " + status); load(); } catch (e) { toast(e.message, true); }
+      try { await api("/abuse/resolve/", { method: "POST", body: { id, status } }); toast("Shikoyat: " + status); load(); } catch (e) { toast(e.message, true); }
     }
     async function load() {
       const d = await api("/abuse/", { params: { status: st.value, q: q.value.trim() } });
@@ -513,14 +518,14 @@
         h("td", { class: "nowrap" }, fmtDate(r.created_at)),
         h("td", null, h("div", { class: "mono" }, r.subdomain), h("div", { class: "sub", style: "margin:2px 0 0;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap", title: r.url }, r.url)),
         h("td", null, chip("expired", r.reason)), h("td", { class: "note", title: r.details, style: "max-width:260px" }, r.details || "-"),
-        h("td", null, r.owner_email || "-", r.is_suspended ? h("div", null, chip("revoked", "suspended")) : null),
+        h("td", null, r.owner_email || "-", r.is_suspended ? h("div", null, chip("revoked", "to'xtatilgan")) : null),
         h("td", { class: "actions" },
-          r.subdomain && !r.is_suspended && r.owner_email ? h("button", { class: "btn danger sm", onclick: () => tunnelAction({ action: "suspend", name: r.subdomain, reason: "Abuse report: " + r.reason }, "Address suspended") }, "Suspend") : null,
-          r.status === "open" ? h("button", { class: "btn ghost sm", onclick: () => setStatus(r.id, "resolved") }, "Resolve") : null,
-          r.status === "open" ? h("button", { class: "btn ghost sm", onclick: () => setStatus(r.id, "dismissed") }, "Dismiss") : h("button", { class: "btn ghost sm", onclick: () => setStatus(r.id, "open") }, "Reopen"))));
+          r.subdomain && !r.is_suspended && r.owner_email ? h("button", { class: "btn danger sm", onclick: () => tunnelAction({ action: "suspend", name: r.subdomain, reason: "Shikoyat: " + r.reason }, "Manzil to'xtatildi") }, "To'xtatish") : null,
+          r.status === "open" ? h("button", { class: "btn ghost sm", onclick: () => setStatus(r.id, "resolved") }, "Hal qilish") : null,
+          r.status === "open" ? h("button", { class: "btn ghost sm", onclick: () => setStatus(r.id, "dismissed") }, "Rad etish") : h("button", { class: "btn ghost sm", onclick: () => setStatus(r.id, "open") }, "Qayta ochish"))));
       box.replaceChildren(rows.length ? h("div", { class: "tablewrap" }, h("table", null,
-        h("thead", null, h("tr", null, ["Date", "Address", "Reason", "Details", "Owner", ""].map((x) => h("th", null, x)))), h("tbody", null, rows)))
-        : h("div", { class: "card empty" }, "No reports here."));
+        h("thead", null, h("tr", null, ["Sana", "Manzil", "Sabab", "Izoh", "Egasi", ""].map((x) => h("th", null, x)))), h("tbody", null, rows)))
+        : h("div", { class: "card empty" }, "Bu yerda shikoyatlar yo'q."));
     }
     st.addEventListener("change", () => load().catch((e) => box.replaceChildren(h("div", { class: "card empty" }, e.message))));
     q.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => load().catch((e) => box.replaceChildren(h("div", { class: "card empty" }, e.message))), 250); });
