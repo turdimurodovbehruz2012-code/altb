@@ -39,6 +39,7 @@
   15 daqiqa / IP limiti; claim limiti soatiga 120 ta; HSTS, CSP, `X-Frame-Options: DENY`,
   `nosniff`, `Permissions-Policy`, `Referrer-Policy` yoqilgan. Admin panel paroli Render'dagi
   `ADMIN_PASSWORD` env orqali beriladi (repo'da saqlanmaydi).
+- **Admin panel (2026-12-12):** ro'yxatlarda filtrlar (manzillar: holat/tarif, foydalanuvchilar: tarif, shikoyatlar: matn qidiruvi) va to'rt xil **CSV eksport** (`tunnels.csv`, `users.csv`, `licenses.csv`, `abuse.csv`). CSV joriy filtrga mos barcha qatorlarni beradi, UTF-8 BOM va Excel formula himoyasi bilan; yuklash `X-Admin-Session` sarlavhasi orqali (token URL'da ko'rinmaydi).
 - **Sayt (2026-12-12):** `troubleshooting.html` (diagnostika, 404/502, relay qayta ulanish, kirish, limitlar, yangilanish),
   `changelog.html` (v1.0.11?v1.0.13), `sitemap.xml`, `robots.txt`; bosh sahifadagi eski mojibake ("???") tuzatildi.
 - **v1.0.13:** Sozlamalarda to'liq diagnostika: bitta tugmada ALTB serveri, relay (health + WebSocket),
@@ -81,8 +82,15 @@ emas edi. **U o'chirildi** (eski `admin-panel/` papkangiz bo'lsa, qo'lda o'chiri
 - **Overview:** haqiqiy sonlar (foydalanuvchilar, 14 kunlik o'sish, faol Pro/Team, manba: pullik/sinov/taklif mukofoti),
   7 kunda muddati tugaydiganlar (`+30 days` tugmasi bilan), **eslatma xatlari** (Preview va Send now).
 - **Licenses:** qidirish (email/kalit), holat filtri, **Extend**, **Revoke/Restore**, kalitni nusxalash, **Grant license**
-  (email, plan, kun, izoh, "email orqali xabar ber", "free 1-month trial" tugmasi).
-- **Users:** qidirish, joriy tarif, manzillar/limit va **+ Domains** (har bir foydalanuvchiga 0–7 ta bonus manzil), qatordan to'g'ridan-to'g'ri Grant.
+  (email, plan, kun, izoh, "email orqali xabar ber", "free 1-month trial" tugmasi), **Export CSV**.
+- **Users:** qidirish, tarif filtri, joriy tarif, manzillar/limit va **+ Domains** (har bir foydalanuvchiga 0–7 ta bonus manzil), qatordan to'g'ridan-to'g'ri Grant, **Export CSV**.
+- **ALTB addresses:** qidirish, holat (online/offline/suspended/banned) va tarif filtri, **Export CSV**.
+- **Abuse reports:** holat filtri, matn bo'yicha qidirish (manzil/sabab/izoh/email), **Export CSV**.
+- **CSV eksport:** har bir ro'yxat uchun `…/tunnels.csv`, `…/users.csv`, `…/licenses.csv`, `…/abuse.csv`.
+  Fayl joriy filtrga mos **barcha** qatorlarni oladi (ekrandagi 100/200/300 ta cheklovi emas), UTF-8 BOM bilan
+  yoziladi (Excel'da o'zbek/kirill harflari to'g'ri ochiladi) va `=`/`+`/`-`/`@` bilan boshlanadigan katak oldiga
+  `'` qo'yiladi (Excel formula in'ektsiyasiga qarshi). Sessiya tokeni URL'ga tushmaydi — yuklash `X-Admin-Session`
+  sarlavhasi bilan `fetch` orqali bo'ladi.
 - **Kundalik oqim:** foydalanuvchi karta orqali to'laydi → siz **Grant** (uning email'i bilan) → u ilovaga shu email bilan
   kiradi → Pro o'zi yoqiladi. Keyingi oy: **Extend**.
 - **Eslatmalar:** `POST /api/admin/reminders/` (sarlavha `X-Admin-Key`) kuniga **bir marta** chaqirilsin, masalan bepul
@@ -91,9 +99,10 @@ emas edi. **U o'chirildi** (eski `admin-panel/` papkangiz bo'lsa, qo'lda o'chiri
   hech kim kira olmaydi. **Hamma matn faqat `textContent` bilan chiziladi.** Bu muhim: email `<svg/onload=...>@x.co` ko'rinishida
   ham tekshiruvdan o'tadi, `innerHTML` ishlatilsa har bir foydalanuvchi sizning panelingizda kod ishga tushira olardi
   (testda aniq tekshirilgan). Kalit **uzun va tasodifiy** bo'lsin: noto'g'ri urinishlar cheklanmagan.
-- **Cheklovlar:** Django ORM bilan sinalmagan (soxta); ro'yxatlar 5000 tagacha foydalanuvchi va 2000 tagacha litsenziyani Python'da
-  qayta ishlaydi, undan katta hajmda agregatsiyani bazaga ko'chirish kerak; panel tarjima qilinmagan; eski `license/generate/`
-  endpointi hali ishlaydi (panel uni ishlatmaydi).
+- **Cheklovlar:** ro'yxatlar 5000 tagacha foydalanuvchi va 2000 tagacha litsenziyani Python'da qayta ishlaydi,
+  undan katta hajmda agregatsiyani bazaga ko'chirish kerak (CSV ham shu yuqori chegaraga tayanadi); panel tarjima
+  qilinmagan; eski `license/generate/` endpointi hali ishlaydi (panel uni ishlatmaydi). Admin API va CSV eksport
+  haqiqiy Django + SQLite bilan `tests/test_tunnels_django.py`da sinaladi.
 
 ---
 

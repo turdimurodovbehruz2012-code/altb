@@ -32,12 +32,13 @@ from urllib.parse import urlparse
 from django.conf import settings
 from django.core.cache import cache
 from django.db import IntegrityError, transaction
+from django.db.models import Count
 from django.http import JsonResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 
 from . import subdomains, tokens
-from .admin_api import admin_endpoint, _body, _iso
+from .admin_api import admin_endpoint, _body, _iso, csv_response
 from .models import (
     AbuseReport, License, MAX_BONUS_NAMES, PLAN_NAME_LIMITS, Subdomain, TunnelAccount,
 )
@@ -400,7 +401,7 @@ def report_abuse(request):
 
 
 # ----------------------------------------------------------------- admin
-def _sub_json(s, accounts, now):
+def _sub_json(s, accounts, now, open_reports=None):
     acct = accounts.get(s.owner_email)
     plan = plan_for(s.owner_email, now)
     trial_end = acct.trial_ends_at() if acct else None
@@ -413,22 +414,52 @@ def _sub_json(s, accounts, now):
         "owner_banned": bool(acct and acct.is_banned),
         "trial_ends_at": _iso(trial_end) if plan == "free" else None,
         "trial_expired": bool(plan == "free" and trial_end and trial_end <= now),
-        "open_reports": AbuseReport.objects.filter(subdomain=s.name, status="open").count(),
+        "open_reports": (AbuseReport.objects.filter(subdomain=s.name, status="open").count()
+                         if open_reports is None else open_reports),
     }
+
+
+def _sub_status(row):
+    if row["is_suspended"]:
+        return "suspended"
+    if row["owner_banned"]:
+        return "banned"
+    return "online" if row["is_online"] else "offline"
+
+
+def _filtered_tunnels(request, cap):
+    """q/status/plan bo'yicha filtr. cap — qaytariladigan qatorlar soni (JSON 300, CSV 10000)."""
+    now = timezone.now()
+    q = (request.GET.get("q") or "").strip().lower()
+    status = (request.GET.get("status") or "all").strip().lower()
+    plan_filter = (request.GET.get("plan") or "all").strip().lower()
+
+    subs = list(Subdomain.objects.all().order_by("-last_seen_at")[:5000])
+    if q:
+        subs = [s for s in subs if q in s.name or q in s.owner_email.lower()]
+    accounts = {a.email: a for a in TunnelAccount.objects.filter(email__in={s.owner_email for s in subs})}
+    open_counts = {i["subdomain"]: i["n"] for i in
+                   AbuseReport.objects.filter(status="open", subdomain__in={s.name for s in subs})
+                   .values("subdomain").annotate(n=Count("id"))}
+    rows = []
+    for s in subs:
+        row = _sub_json(s, accounts, now, open_counts.get(s.name, 0))
+        if status != "all" and _sub_status(row) != status:
+            continue
+        if plan_filter != "all" and row["plan"] != plan_filter:
+            continue
+        rows.append(row)
+        if len(rows) >= cap:
+            break
+    return rows
 
 
 @admin_endpoint("GET")
 def admin_tunnels(request):
-    now = timezone.now()
-    q = (request.GET.get("q") or "").strip().lower()
-    qs = Subdomain.objects.all().order_by("-last_seen_at")
-    if q:
-        qs = [s for s in qs[:5000] if q in s.name or q in s.owner_email.lower()]
-    rows = list(qs[:300])
-    accounts = {a.email: a for a in TunnelAccount.objects.filter(email__in={s.owner_email for s in rows})}
+    rows = _filtered_tunnels(request, 300)
     all_subs = Subdomain.objects.all()
     return JsonResponse({
-        "tunnels": [_sub_json(s, accounts, now) for s in rows],
+        "tunnels": rows,
         "counts": {
             "total": all_subs.count(),
             "online": Subdomain.objects.filter(is_online=True).count(),
@@ -437,6 +468,20 @@ def admin_tunnels(request):
             "open_reports": AbuseReport.objects.filter(status="open").count(),
         },
     })
+
+
+@admin_endpoint("GET")
+def admin_tunnels_csv(request):
+    """Filtrga mos BARCHA manzillar (300 ta cheklovisiz) — CSV."""
+    rows = _filtered_tunnels(request, 10000)
+    return csv_response(
+        ["Address", "URL", "Kind", "Owner", "Plan", "Status", "Online", "Suspended", "Suspension reason",
+         "Owner banned", "Requests", "Open reports", "Last seen", "Created"],
+        [[r["name"], r["url"], r["kind"], r["owner_email"], r["plan"], _sub_status(r), r["is_online"],
+          r["is_suspended"], r["suspend_reason"], r["owner_banned"], r["requests_total"], r["open_reports"],
+          r["last_seen_at"], r["created_at"]] for r in rows],
+        "altb-addresses.csv",
+    )
 
 
 @admin_endpoint("POST")
@@ -474,20 +519,46 @@ def admin_tunnel_action(request):
     return JsonResponse({"error": "Unknown action."}, status=400)
 
 
-@admin_endpoint("GET")
-def admin_abuse(request):
+def _abuse_rows(request, cap):
     status = request.GET.get("status") or "open"
+    q = (request.GET.get("q") or "").strip().lower()
     qs = AbuseReport.objects.all().order_by("-created_at")
     if status in dict(AbuseReport.STATUS_CHOICES):
         qs = qs.filter(status=status)
-    rows = list(qs[:300])
+    rows = list(qs[:5000 if q else 300])
+    if q:
+        rows = [r for r in rows
+                if q in (r.subdomain or "").lower() or q in (r.reason or "").lower()
+                or q in (r.details or "").lower() or q in (r.contact_email or "").lower()
+                or q in (r.url or "").lower()]
+    rows = rows[:cap]
     owners = {s.name: s for s in Subdomain.objects.filter(name__in={r.subdomain for r in rows})}
+    return rows, owners
+
+
+@admin_endpoint("GET")
+def admin_abuse(request):
+    rows, owners = _abuse_rows(request, 300)
     return JsonResponse({"reports": [{
         "id": r.id, "url": r.url, "subdomain": r.subdomain, "reason": r.reason, "details": r.details,
         "contact_email": r.contact_email, "created_at": _iso(r.created_at), "status": r.status,
         "owner_email": owners[r.subdomain].owner_email if r.subdomain in owners else None,
         "is_suspended": owners[r.subdomain].is_suspended if r.subdomain in owners else False,
     } for r in rows]})
+
+
+@admin_endpoint("GET")
+def admin_abuse_csv(request):
+    """Filtrga mos BARCHA shikoyatlar (300 ta cheklovisiz) — CSV."""
+    rows, owners = _abuse_rows(request, 10000)
+    return csv_response(
+        ["Date", "URL", "Address", "Reason", "Details", "Contact email", "Owner", "Address suspended", "Status"],
+        [[_iso(r.created_at), r.url, r.subdomain, r.reason,
+          (r.details or "").replace("\r", " ").replace("\n", " "), r.contact_email,
+          owners[r.subdomain].owner_email if r.subdomain in owners else "",
+          owners[r.subdomain].is_suspended if r.subdomain in owners else False, r.status] for r in rows],
+        "altb-abuse-reports.csv",
+    )
 
 
 @admin_endpoint("POST")

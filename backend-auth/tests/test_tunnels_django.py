@@ -255,4 +255,38 @@ row = next(u for u in d["users"] if u["email"] == "limit@x.uz")
 check(row["bonus_names"] == 7 and row["name_limit"] == 14 and row["names_used"] == 7, "admin: manzillar, limit va bonus ko'rinadi")
 check(any(a["domain"] in ("jprq.run", "altb.live", "altb.dev") for a in row["addresses"]), "admin: manzil suffixi bilan qaytadi")
 
+# --- admin: CSV eksport va filtrlar
+csv_paths = ["/api/admin/tunnels.csv", "/api/admin/users.csv", "/api/admin/licenses.csv", "/api/admin/abuse.csv"]
+for p in csv_paths:
+    check(c.get(p).status_code == 403, f"CSV {p}: kalitsiz yopiq")
+    r = c.get(p, **A)
+    check(r.status_code == 200 and r["Content-Type"].startswith("text/csv"), f"CSV {p}: 200 text/csv")
+    check(r.content.startswith(b"\xef\xbb\xbf"), f"CSV {p}: UTF-8 BOM (Excel uchun)")
+    check("attachment" in r["Content-Disposition"] and r["Content-Disposition"].endswith('.csv"'), f"CSV {p}: attachment fayl nomi")
+tun_csv = c.get("/api/admin/tunnels.csv", **A).content.decode("utf-8-sig")
+check("ali-dev" in tun_csv and "ali@x.uz" in tun_csv and "Open reports" in tun_csv, "CSV manzillar: sarlavha, nom va egasi bor")
+
+Subdomain.objects.filter(name="ali-dev").update(is_suspended=True, suspend_reason="CSV test sababi")
+r = c.get("/api/admin/tunnels/", {"status": "suspended"}, **A).json()
+check(r["tunnels"] and all(t["is_suspended"] for t in r["tunnels"]) and any(t["name"] == "ali-dev" for t in r["tunnels"]), "admin filtr: status=suspended faqat to'xtatilganlarni beradi")
+check("CSV test sababi" in c.get("/api/admin/tunnels.csv", {"status": "suspended"}, **A).content.decode("utf-8-sig"), "CSV manzillar: to'xtatish sababi ham chiqadi")
+Subdomain.objects.filter(name="ali-dev").update(is_suspended=False, suspend_reason="")
+
+r = c.get("/api/admin/tunnels/", {"plan": "pro"}, **A).json()
+check(r["tunnels"] and all(t["plan"] == "pro" for t in r["tunnels"]), "admin filtr: plan=pro faqat Pro manzillarni beradi")
+r = c.get("/api/admin/tunnels/", {"status": "banned"}, **A).json()
+check(r["tunnels"] and all(t["owner_banned"] for t in r["tunnels"]), "admin filtr: status=banned faqat bloklangan egalarni beradi")
+
+r = c.get("/api/admin/users/", {"plan": "pro"}, **A).json()
+check(r["users"] and all(u["plan"] == "pro" for u in r["users"]), "admin filtr: users?plan=pro faqat Pro foydalanuvchilar")
+check([u["email"] for u in c.get("/api/admin/users/", {"q": "gulnora"}, **A).json()["users"]] == ["gulnora@x.uz"], "admin filtr: users qidiruvi ishlaydi")
+
+r = c.get("/api/admin/abuse/", {"status": "all", "q": "phishing"}, **A).json()
+check(r["reports"] and all(x["reason"] == "phishing" for x in r["reports"]), "admin filtr: shikoyatlarni sabab bo'yicha qidirish")
+check("zz.altb.dev" in c.get("/api/admin/abuse.csv", {"status": "all", "q": "spam"}, **A).content.decode("utf-8-sig"), "CSV shikoyatlar: matn bo'yicha filtr")
+
+License.create_license("csv@x.uz", plan="pro", days=5, payment_note="=HYPERLINK(\"http://evil\")")
+lic_csv = c.get("/api/admin/licenses.csv", {"q": "csv@x.uz"}, **A).content.decode("utf-8-sig")
+check("'=HYPERLINK" in lic_csv and "csv@x.uz" in lic_csv, "CSV litsenziyalar: Excel formula in'ektsiyasi neytrallanadi")
+
 print(f"\n{passed} ta tekshiruv o'tdi")

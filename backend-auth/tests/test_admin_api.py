@@ -19,7 +19,8 @@ with mock.patch.object(A, "timezone", CLOCK), mock.patch.object(A, "License", Fa
      mock.patch.object(A, "get_user_model", lambda: FakeUserModel), mock.patch.object(A, "ReferredUser", FakeReferred):
 
     # 1 auth on every endpoint, fail-closed when unset
-    ENDPOINTS = [(A.overview, "GET"), (A.users_list, "GET"), (A.licenses_list, "GET"), (A.grant, "POST"),
+    ENDPOINTS = [(A.overview, "GET"), (A.users_list, "GET"), (A.users_csv, "GET"), (A.licenses_list, "GET"),
+                 (A.licenses_csv, "GET"), (A.grant, "POST"),
                  (A.extend, "POST"), (A.revoke, "POST"), (A.restore, "POST"), (A.reminders, "POST")]
     for fn, m in ENDPOINTS:
         assert fn(req(m, key=None)).status_code == 403, fn.__name__
@@ -28,7 +29,7 @@ with mock.patch.object(A, "timezone", CLOCK), mock.patch.object(A, "License", Fa
     del settings.ADMIN_API_KEY
     for fn, m in ENDPOINTS: assert fn(req(m)).status_code == 500, fn.__name__
     settings.ADMIN_API_KEY = "right-key"
-    print("1 all 8 endpoints: no/wrong/non-ASCII key -> 403; key unset -> 500   OK")
+    print("1 all 10 endpoints: no/wrong/non-ASCII key -> 403; key unset -> 500   OK")
 
     assert A.overview(req("POST")).status_code == 405 and A.grant(req("GET")).status_code == 405
     print("2 wrong HTTP method -> 405                                         OK")
@@ -58,6 +59,9 @@ with mock.patch.object(A, "timezone", CLOCK), mock.patch.object(A, "License", Fa
     USERS[:] = [U(f"u{i}@x.co", 1) for i in range(120)]
     r = J(A.users_list(req()))
     assert len(r["users"]) == 100 and r["total_matching"] == 120 and r["truncated"] is True
+    csv = A.users_csv(req(params={"q": "u0@x.co"}))
+    assert csv.status_code == 200 and csv.content.startswith("\ufeff") and "u0@x.co" in csv.content
+    assert "Email" in csv.content and csv.headers["Content-Disposition"] == 'attachment; filename="altb-users.csv"'
     print("4 users: case-insensitive search, best plan (team>pro), expired=free, 100 cap  OK")
 
     # 5 licenses

@@ -5,7 +5,9 @@ Panel parol bilan ochiladi (POST /api/admin/login/ -> imzolangan sessiya tokeni)
 Master kalit (X-Admin-Key) ham API uchun ishlaydi. Kalit ham, parol ham sozlanmagan
 bo'lsa HECH KIM kira olmaydi (fail-closed).
 """
+import csv
 import hmac
+import io
 import json
 import os
 import re
@@ -163,6 +165,34 @@ def _iso(dt):
     return dt.isoformat() if dt else None
 
 
+# ----------------------------------------------------------------- CSV export
+_CSV_UNSAFE = ("=", "+", "-", "@", "\t", "\r", "\n")
+
+
+def _csv_cell(value):
+    """Excel'da formula sifatida bajarilmasligi uchun xavfli boshlanishni neytrallashtiradi."""
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "yes" if value else "no"
+    text = str(value)
+    return "'" + text if text.startswith(_CSV_UNSAFE) else text
+
+
+def csv_response(header, rows, filename):
+    """UTF-8 BOM bilan CSV — Excel/LibreOffice'da kirill va o'zbek harflari to'g'ri ochiladi."""
+    buf = io.StringIO()
+    buf.write("\ufeff")
+    writer = csv.writer(buf)
+    writer.writerow(header)
+    for row in rows:
+        writer.writerow([_csv_cell(v) for v in row])
+    resp = HttpResponse(buf.getvalue(), content_type="text/csv; charset=utf-8")
+    resp["Content-Disposition"] = f'attachment; filename="{filename}"'
+    resp["Cache-Control"] = "no-store"
+    return resp
+
+
 def _lic(l, now):
     if not l.is_active:
         state = "revoked"
@@ -244,8 +274,28 @@ def overview(request):
 @admin_endpoint("GET")
 def users_list(request):
     """Foydalanuvchilar + ularning ALTB manzillari va bonus limiti."""
-    now = timezone.now()
     q = (request.GET.get("q") or "").strip().lower()
+    plan = (request.GET.get("plan") or "all").strip().lower()
+    rows = _user_rows(q, plan)
+    return JsonResponse({"users": rows[:100], "total_matching": len(rows), "truncated": len(rows) > 100})
+
+
+@admin_endpoint("GET")
+def users_csv(request):
+    """Filtrga mos BARCHA foydalanuvchilar (100 ta cheklovisiz) — CSV."""
+    q = (request.GET.get("q") or "").strip().lower()
+    plan = (request.GET.get("plan") or "all").strip().lower()
+    rows = _user_rows(q, plan)[:10000]
+    return csv_response(
+        ["Email", "Joined", "Plan", "Expires", "Bonus names", "Name limit", "Names used", "Banned", "Addresses"],
+        [[r["email"], r["joined"], r["plan"], r["expires_at"], r["bonus_names"], r["name_limit"],
+          r["names_used"], r["is_banned"], "; ".join(a["url"] for a in r["addresses"])] for r in rows],
+        "altb-users.csv",
+    )
+
+
+def _user_rows(q, plan_filter="all"):
+    now = timezone.now()
     best = _best_by_email(now)
     accounts = {a.email.lower(): a for a in TunnelAccount.objects.all()}
     subs_by_email = {}
@@ -261,6 +311,8 @@ def users_list(request):
         acct = accounts.get(email_l)
         l = best.get(email_l)
         plan = l.plan if l else "free"
+        if plan_filter != "all" and plan != plan_filter:
+            continue
         bonus = max(0, min(int(acct.bonus_names if acct else 0), MAX_BONUS_NAMES))
         limit = PLAN_NAME_LIMITS.get(plan, DEFAULT_NAME_LIMIT) + bonus
         addresses = []
@@ -286,7 +338,7 @@ def users_list(request):
             "is_banned": bool(acct and acct.is_banned),
         })
     rows.sort(key=lambda r: (r["joined"] or ""), reverse=True)
-    return JsonResponse({"users": rows[:100], "total_matching": len(rows), "truncated": len(rows) > 100})
+    return rows
 
 
 @admin_endpoint("POST")
@@ -321,9 +373,28 @@ def users_extra(request):
 
 @admin_endpoint("GET")
 def licenses_list(request):
-    now = timezone.now()
     q = (request.GET.get("q") or "").strip().lower()
     status = (request.GET.get("status") or "all").lower()
+    rows, counts = _licenses_filtered(q, status)
+    return JsonResponse({"licenses": rows[:200], "total_matching": len(rows), "truncated": len(rows) > 200, "counts": counts})
+
+
+@admin_endpoint("GET")
+def licenses_csv(request):
+    """Filtrga mos BARCHA litsenziyalar (200 ta cheklovisiz) — CSV."""
+    q = (request.GET.get("q") or "").strip().lower()
+    status = (request.GET.get("status") or "all").lower()
+    rows, _ = _licenses_filtered(q, status)
+    return csv_response(
+        ["Key", "Email", "Plan", "State", "Created", "Expires", "Days left", "Payment note", "Device bound"],
+        [[r["key"], r["email"], r["plan"], r["state"], r["created_at"], r["expires_at"], r["days_left"],
+          r["payment_note"], r["device_bound"]] for r in rows[:10000]],
+        "altb-licenses.csv",
+    )
+
+
+def _licenses_filtered(q, status):
+    now = timezone.now()
     everything = [_lic(l, now) for l in License.objects.all().order_by("-created_at")[:2000]]
     counts = {"active": 0, "expired": 0, "revoked": 0}
     for r in everything:
@@ -331,7 +402,7 @@ def licenses_list(request):
     rows = [r for r in everything
             if (status == "all" or r["state"] == status)
             and (not q or q in r["email"].lower() or q in r["key"].lower())]
-    return JsonResponse({"licenses": rows[:200], "total_matching": len(rows), "truncated": len(rows) > 200, "counts": counts})
+    return rows, counts
 
 
 # ----------------------------------------------------------------- write endpoints
