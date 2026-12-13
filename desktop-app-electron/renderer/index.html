@@ -670,35 +670,85 @@
   .login-screen {
     position: fixed; inset: 0; z-index: 200;
     background:
-      radial-gradient(920px 560px at 50% -12%, rgba(245,165,36,.17), transparent 62%),
-      radial-gradient(760px 480px at 96% 110%, rgba(52,211,153,.10), transparent 62%),
+      radial-gradient(1000px 620px at 50% -16%, rgba(245,165,36,.20), transparent 64%),
+      radial-gradient(780px 540px at 98% 112%, rgba(52,211,153,.12), transparent 64%),
       var(--bg);
     display: grid; place-items: center;
-    padding: 40px 24px; overflow-y: auto;
+    padding: 44px 28px; overflow-y: auto;
   }
   .login-glow {
     position: absolute; inset: 0; pointer-events: none;
     background-image:
-      linear-gradient(rgba(255,255,255,.03) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(255,255,255,.03) 1px, transparent 1px);
-    background-size: 46px 46px;
-    -webkit-mask-image: radial-gradient(620px 420px at 50% 42%, #000 15%, transparent 78%);
-    mask-image: radial-gradient(620px 420px at 50% 42%, #000 15%, transparent 78%);
+      linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+    background-size: 48px 48px;
+    -webkit-mask-image: radial-gradient(760px 520px at 50% 40%, #000 12%, transparent 76%);
+    mask-image: radial-gradient(760px 520px at 50% 40%, #000 12%, transparent 76%);
   }
-  .login-box {
+  .login-shell {
     position: relative; z-index: 1;
-    width: 100%; max-width: 402px;
+    width: 100%; max-width: 884px;
+    display: grid; grid-template-columns: minmax(0, 1.03fr) minmax(0, .97fr);
     background: var(--bg-card);
-    border: 1px solid rgba(255,255,255,.08);
-    border-radius: 20px;
-    padding: 34px 34px 28px;
-    box-shadow: 0 32px 80px -24px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.05);
-    animation: loginIn .32s cubic-bezier(.2,.7,.3,1) both;
+    border: 1px solid rgba(255,255,255,.09);
+    border-radius: 24px; overflow: hidden;
+    box-shadow:
+      0 48px 110px -38px rgba(0,0,0,.9),
+      inset 0 1px 0 rgba(255,255,255,.06);
+    animation: loginIn .34s cubic-bezier(.2,.7,.3,1) both;
   }
   @keyframes loginIn {
-    from { opacity: 0; transform: translateY(10px) scale(.985); }
+    from { opacity: 0; transform: translateY(12px) scale(.985); }
     to { opacity: 1; transform: none; }
   }
+
+  /* chap tomon: brend va mahsulot haqida */
+  .login-hero {
+    position: relative; overflow: hidden;
+    padding: 40px 38px 34px;
+    display: flex; flex-direction: column;
+    background: #10161D;
+    box-shadow:
+      inset 150px 120px 240px -140px rgba(245,165,36,.32),
+      inset -140px -160px 240px -140px rgba(52,211,153,.16),
+      inset 0 1px 0 rgba(255,255,255,.04);
+  }
+  .hero-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 36px; }
+  .hero-wordmark { font-size: 13px; font-weight: 700; letter-spacing: .32em; color: var(--text); }
+  .hero-tag {
+    margin-left: auto; font-size: 9.5px; font-weight: 700; letter-spacing: .18em;
+    text-transform: uppercase; color: var(--amber);
+    background: rgba(245,165,36,.10); border: 1px solid rgba(245,165,36,.28);
+    border-radius: 999px; padding: 5px 10px;
+  }
+  .hero-title {
+    font-size: 30px; line-height: 1.16; font-weight: 700; letter-spacing: -0.03em;
+    color: var(--text); margin-bottom: 14px; max-width: 16ch;
+  }
+  .hero-lead {
+    font-size: 13px; line-height: 1.65; color: var(--text-dim);
+    max-width: 34ch; margin-bottom: 30px;
+  }
+  .hero-feats { display: grid; gap: 16px; margin-top: auto; }
+  .hero-feat { display: flex; gap: 12px; align-items: flex-start; }
+  .feat-ic {
+    width: 30px; height: 30px; flex: none; border-radius: 9px;
+    display: grid; place-items: center;
+    color: var(--amber);
+    background: linear-gradient(150deg, rgba(245,165,36,.16), rgba(245,165,36,.05));
+    border: 1px solid rgba(245,165,36,.22);
+  }
+  .feat-ic svg { width: 15px; height: 15px; }
+  .feat-t { font-size: 12.5px; font-weight: 600; color: var(--text); margin-bottom: 2px; }
+  .feat-d { font-size: 11.5px; line-height: 1.5; color: var(--text-dim); }
+
+  /* o'ng tomon: kirish kartasi */
+  .login-box {
+    position: relative; min-width: 0;
+    padding: 40px 36px 30px;
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  .login-box > .login-brand { display: none; }
   .login-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
   .login-mark {
     width: 42px; height: 42px; border-radius: 12px;
@@ -711,7 +761,6 @@
   .login-wordmark { font-size: 12.5px; font-weight: 700; letter-spacing: .3em; color: var(--text-dim); }
   .login-box h1 { font-size: 25px; font-weight: 700; letter-spacing: -0.025em; margin-bottom: 8px; }
   .login-sub { font-size: 13.5px; color: var(--text-dim); line-height: 1.6; margin-bottom: 24px; }
-  .login-sub strong { color: var(--text); font-weight: 600; }
   .login-error {
     background: var(--danger-dim); color: #FCA5A5;
     border: 1px solid rgba(239,68,68,.3); border-radius: 10px;
@@ -736,9 +785,10 @@
   .provider-google:hover { background: #f2f3f5; }
   .provider-github { background: #24292f; color: #fff; border-color: rgba(255,255,255,.16); }
   .provider-github:hover { background: #30363d; }
-  .login-box.gh-active { padding-top: 28px; padding-bottom: 22px; }
+  .login-box.gh-active { padding-top: 30px; padding-bottom: 24px; }
   .login-box.gh-active .login-sub { display: none; }
-  .login-box.gh-active .login-brand { margin-bottom: 18px; }
+  .login-box.gh-active .login-foot { display: none; }
+  .login-box.gh-active .provider-google { display: none; }
   .gh-panel {
     margin-top: 14px; padding: 14px;
     background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 12px;
@@ -801,8 +851,16 @@
     border-top: 1px solid rgba(255,255,255,.06);
     font-size: 11.5px; color: var(--text-faint); line-height: 1.6;
   }
+  @media (max-width: 900px) {
+    .login-screen { padding: 32px 20px; }
+    .login-shell { grid-template-columns: minmax(0, 1fr); max-width: 410px; border-radius: 20px; }
+    .login-hero { display: none; }
+    .login-box { padding: 32px 26px 26px; justify-content: flex-start; }
+    .login-box > .login-brand { display: flex; }
+  }
   @media (max-width: 440px) {
-    .login-box { padding: 28px 22px 22px; border-radius: 16px; }
+    .login-screen { padding: 22px 14px; }
+    .login-box { padding: 26px 20px 22px; }
     .login-box h1 { font-size: 22px; }
   }
   .sb-signout {
@@ -817,48 +875,75 @@
 
 <div class="login-screen" id="loginScreen" hidden>
   <div class="login-glow" aria-hidden="true"></div>
-  <button class="login-lang" data-lang-toggle data-no-i18n>🌐 UZ</button>
-  <div class="login-box">
-    <div class="login-brand">
-      <div class="login-mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L3 14h8l-1 8 10-12h-8l1-8z"/></svg>
+  <button class="login-lang" data-lang-toggle data-no-i18n>&#127760; UZ</button>
+  <div class="login-shell">
+    <aside class="login-hero">
+      <div class="hero-brand">
+        <div class="login-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L3 14h8l-1 8 10-12h-8l1-8z"/></svg>
+        </div>
+        <span class="hero-wordmark" data-no-i18n>ALTB</span>
+        <span class="hero-tag" data-no-i18n>Desktop</span>
       </div>
-      <span class="login-wordmark" data-no-i18n>ALTB</span>
-    </div>
-    <h1>Welcome to ALTB</h1>
-    <p class="login-sub">Sign in to apply your plan automatically and get your invite link.</p>
-
-    <div class="login-error" id="loginError" hidden></div>
-    <div class="login-note" id="slowNote" hidden>The server is waking up. The first request can take up to a minute.</div>
-    <div class="login-status" id="loginStatus" hidden>
-      <span class="dot" id="loginStatusDot"></span>
-      <span id="loginStatusText"></span>
-      <span id="loginStatusTime" data-no-i18n hidden></span>
-      <button class="login-status-test" id="loginTestBtn" type="button">Test connection</button>
-    </div>
-
-    <div class="login-providers">
-      <button class="provider-btn provider-google" id="googleLoginBtn">
-        <svg viewBox="0 0 48 48" width="18" height="18"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.9 32.6 29.4 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.1 8 3l5.7-5.7C34.5 6.5 29.5 4.5 24 4.5 13 4.5 4.5 13 4.5 24S13 43.5 24 43.5 43.5 35 43.5 24c0-1.2-.1-2.3-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.5 15.9 18.9 13 24 13c3.1 0 5.8 1.1 8 3l5.7-5.7C34.5 7.5 29.5 5.5 24 5.5c-7.7 0-14.3 4.4-17.7 10.8z"/><path fill="#4CAF50" d="M24 43.5c5.3 0 10.1-1.8 13.8-5l-6.4-5.4c-2 1.4-4.6 2.2-7.4 2.2-5.4 0-9.9-3.4-11.5-8.1l-6.6 5C8.5 39 15.6 43.5 24 43.5z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.9 2.6-2.6 4.8-4.8 6.4l6.4 5.4c3.7-3.4 6.6-8.5 6.6-15.8 0-1.2-.1-2.3-.4-3.5z"/></svg>
-        <span id="googleBtnLabel">Continue with Google</span>
-      </button>
-      <button class="provider-btn provider-github" id="githubLoginBtn" hidden>
-        <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
-        <span id="githubBtnLabel">Continue with GitHub</span>
-      </button>
-    </div>
-
-    <div class="gh-panel" id="githubPanel" hidden>
-      <p class="gh-title">Enter this code on GitHub</p>
-      <div class="gh-code-row">
-        <code class="gh-code" id="githubCode" data-no-i18n></code>
-        <button class="gh-copy" id="githubCopyBtn" type="button">Copy code</button>
+      <p class="hero-title">Your localhost, live on the internet.</p>
+      <p class="hero-lead">Share a local server in seconds. No router setup, no port forwarding, no surprises.</p>
+      <div class="hero-feats">
+        <div class="hero-feat">
+          <span class="feat-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h8l-1 8 10-12h-8l1-8z"/></svg></span>
+          <div><p class="feat-t">One-click tunnels</p><p class="feat-d">Expose any local port with a stable public URL.</p></div>
+        </div>
+        <div class="hero-feat">
+          <span class="feat-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.5 4 5.6 4 9s-1.4 6.5-4 9c-2.6-2.5-4-5.6-4-9s1.4-6.5 4-9z"/></svg></span>
+          <div><p class="feat-t">Your own domain</p><p class="feat-d">Bring a domain and keep it after restarts.</p></div>
+        </div>
+        <div class="hero-feat">
+          <span class="feat-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>
+          <div><p class="feat-t">Encrypted relay</p><p class="feat-d">Traffic is tunnelled securely and never stored.</p></div>
+        </div>
       </div>
-      <p class="gh-sub">We opened github.com/login/device in your browser. Paste the code there to finish.</p>
-      <button class="linklike" id="githubCancelBtn" type="button">Cancel</button>
-    </div>
+    </aside>
+    <div class="login-box">
+      <div class="login-brand">
+        <div class="login-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L3 14h8l-1 8 10-12h-8l1-8z"/></svg>
+        </div>
+        <span class="login-wordmark" data-no-i18n>ALTB</span>
+      </div>
+      <h1>Welcome to ALTB</h1>
+      <p class="login-sub">Sign in to apply your plan automatically and get your invite link.</p>
 
-    <p class="login-foot">We use your email to sign you in, apply your plan and count invites.</p>
+      <div class="login-error" id="loginError" hidden></div>
+      <div class="login-note" id="slowNote" hidden>The server is waking up. The first request can take up to a minute.</div>
+      <div class="login-status" id="loginStatus" hidden>
+        <span class="dot" id="loginStatusDot"></span>
+        <span id="loginStatusText"></span>
+        <span id="loginStatusTime" data-no-i18n hidden></span>
+        <button class="login-status-test" id="loginTestBtn" type="button">Test connection</button>
+      </div>
+
+      <div class="login-providers">
+        <button class="provider-btn provider-google" id="googleLoginBtn">
+          <svg viewBox="0 0 48 48" width="18" height="18"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.9 32.6 29.4 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.1 8 3l5.7-5.7C34.5 6.5 29.5 4.5 24 4.5 13 4.5 4.5 13 4.5 24S13 43.5 24 43.5 43.5 35 43.5 24c0-1.2-.1-2.3-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.5 15.9 18.9 13 24 13c3.1 0 5.8 1.1 8 3l5.7-5.7C34.5 7.5 29.5 5.5 24 5.5c-7.7 0-14.3 4.4-17.7 10.8z"/><path fill="#4CAF50" d="M24 43.5c5.3 0 10.1-1.8 13.8-5l-6.4-5.4c-2 1.4-4.6 2.2-7.4 2.2-5.4 0-9.9-3.4-11.5-8.1l-6.6 5C8.5 39 15.6 43.5 24 43.5z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.9 2.6-2.6 4.8-4.8 6.4l6.4 5.4c3.7-3.4 6.6-8.5 6.6-15.8 0-1.2-.1-2.3-.4-3.5z"/></svg>
+          <span id="googleBtnLabel">Continue with Google</span>
+        </button>
+        <button class="provider-btn provider-github" id="githubLoginBtn" hidden>
+          <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+          <span id="githubBtnLabel">Continue with GitHub</span>
+        </button>
+      </div>
+
+      <div class="gh-panel" id="githubPanel" hidden>
+        <p class="gh-title">Enter this code on GitHub</p>
+        <div class="gh-code-row">
+          <code class="gh-code" id="githubCode" data-no-i18n></code>
+          <button class="gh-copy" id="githubCopyBtn" type="button">Copy code</button>
+        </div>
+        <p class="gh-sub">We opened github.com/login/device in your browser. Paste the code there to finish.</p>
+        <button class="linklike" id="githubCancelBtn" type="button">Cancel</button>
+      </div>
+
+      <p class="login-foot">We use your email to sign you in, apply your plan and count invites.</p>
+    </div>
   </div>
 </div>
 
@@ -3325,7 +3410,16 @@ Object.assign(window.ALTB_DICT || (window.ALTB_DICT = {}), {
   "GitHub sign-in failed.": "GitHub orqali kirish amalga oshmadi.",
   "Couldn't verify this token with GitHub.": "Bu tokenni GitHub bilan tekshirib bo'lmadi.",
   "Couldn't read your GitHub email. Sign in again and allow email access.": "GitHub email'ingizni o'qib bo'lmadi. Qayta kiring va email'ga ruxsat bering.",
-  "GitHub account has no verified email.": "GitHub hisobida tasdiqlangan email yo'q."
+  "GitHub account has no verified email.": "GitHub hisobida tasdiqlangan email yo'q.",
+  "Your localhost, live on the internet.": "Localhost'ingiz — internetda jonli.",
+  "Share a local server in seconds. No router setup, no port forwarding, no surprises.": "Mahalliy serverni bir necha soniyada ulashing. Router sozlamasi yo'q, port forwarding yo'q, kutilmagan holat yo'q.",
+  "One-click tunnels": "Bir bosishda tunnellar",
+  "Expose any local port with a stable public URL.": "Har qanday mahalliy portni barqaror ochiq havola bilan oching.",
+  "Your own domain": "Shaxsiy domen",
+  "Bring a domain and keep it after restarts.": "Domeningizni ulang — qayta ishga tushirgandan keyin ham saqlanadi.",
+  "Encrypted relay": "Shifrlangan relay",
+  "Desktop": "Desktop",
+  "Traffic is tunnelled securely and never stored.": "Trafik xavfsiz uzatiladi va hech qachon saqlanmaydi."
 });
 </script>
 <script>
