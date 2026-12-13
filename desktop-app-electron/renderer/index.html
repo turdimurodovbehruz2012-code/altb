@@ -736,6 +736,29 @@
   .provider-google:hover { background: #f2f3f5; }
   .provider-github { background: #24292f; color: #fff; border-color: rgba(255,255,255,.16); }
   .provider-github:hover { background: #30363d; }
+  .login-box.gh-active { padding-top: 28px; padding-bottom: 22px; }
+  .login-box.gh-active .login-sub { display: none; }
+  .login-box.gh-active .login-brand { margin-bottom: 18px; }
+  .gh-panel {
+    margin-top: 14px; padding: 14px;
+    background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 12px;
+  }
+  .gh-title { font-size: 12.5px; font-weight: 600; color: var(--text); margin-bottom: 10px; }
+  .gh-code-row { display: flex; align-items: stretch; gap: 10px; }
+  .gh-code {
+    flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center;
+    font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 20px; font-weight: 600;
+    letter-spacing: .14em; color: var(--amber);
+    background: rgba(245,165,36,.08); border: 1px dashed rgba(245,165,36,.4);
+    border-radius: 9px; padding: 10px 12px; user-select: all;
+  }
+  .gh-copy {
+    flex: none; background: var(--bg-card); color: var(--text); border: 1px solid var(--border);
+    border-radius: 9px; padding: 0 12px; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .gh-copy:hover { border-color: var(--text-faint); }
+  .gh-sub { font-size: 12px; color: var(--text-dim); line-height: 1.55; margin-top: 10px; }
+  .gh-panel .linklike { margin-top: 12px; }
   .login-note {
     background: var(--bg-card); color: var(--text-dim);
     border: 1px solid var(--border); border-radius: 10px;
@@ -819,6 +842,20 @@
         <svg viewBox="0 0 48 48" width="18" height="18"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.9 32.6 29.4 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.1 8 3l5.7-5.7C34.5 6.5 29.5 4.5 24 4.5 13 4.5 4.5 13 4.5 24S13 43.5 24 43.5 43.5 35 43.5 24c0-1.2-.1-2.3-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.5 15.9 18.9 13 24 13c3.1 0 5.8 1.1 8 3l5.7-5.7C34.5 7.5 29.5 5.5 24 5.5c-7.7 0-14.3 4.4-17.7 10.8z"/><path fill="#4CAF50" d="M24 43.5c5.3 0 10.1-1.8 13.8-5l-6.4-5.4c-2 1.4-4.6 2.2-7.4 2.2-5.4 0-9.9-3.4-11.5-8.1l-6.6 5C8.5 39 15.6 43.5 24 43.5z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.9 2.6-2.6 4.8-4.8 6.4l6.4 5.4c3.7-3.4 6.6-8.5 6.6-15.8 0-1.2-.1-2.3-.4-3.5z"/></svg>
         <span id="googleBtnLabel">Continue with Google</span>
       </button>
+      <button class="provider-btn provider-github" id="githubLoginBtn" hidden>
+        <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+        <span id="githubBtnLabel">Continue with GitHub</span>
+      </button>
+    </div>
+
+    <div class="gh-panel" id="githubPanel" hidden>
+      <p class="gh-title">Enter this code on GitHub</p>
+      <div class="gh-code-row">
+        <code class="gh-code" id="githubCode" data-no-i18n></code>
+        <button class="gh-copy" id="githubCopyBtn" type="button">Copy code</button>
+      </div>
+      <p class="gh-sub">We opened github.com/login/device in your browser. Paste the code there to finish.</p>
+      <button class="linklike" id="githubCancelBtn" type="button">Cancel</button>
     </div>
 
     <p class="login-foot">We use your email to sign you in, apply your plan and count invites.</p>
@@ -2898,6 +2935,78 @@ renderStarters();
     }
   });
 
+  // ---- GitHub bilan kirish (device flow: kod brauzerda tasdiqlanadi) ----
+  const githubBtn = $("githubLoginBtn"), githubPanel = $("githubPanel");
+  const githubCodeEl = $("githubCode"), githubCopyBtn = $("githubCopyBtn");
+  let githubBusy = false, githubCancelled = false;
+
+  function resetGithubUI() {
+    if (!githubBtn) return;
+    githubBusy = false;
+    githubBtn.disabled = false;
+    $("githubBtnLabel").textContent = "Continue with GitHub";
+    githubPanel.hidden = true;
+    document.querySelector(".login-box").classList.remove("gh-active");
+  }
+
+  if (githubBtn && window.electronAPI.onGithubCode) {
+    window.electronAPI.onGithubCode((data) => {
+      if (!data || !data.userCode) return;
+      githubCodeEl.textContent = data.userCode;
+      githubPanel.hidden = false;
+      document.querySelector(".login-box").classList.add("gh-active");
+      githubCopyBtn.textContent = "Copy code";
+    });
+
+    githubCopyBtn.addEventListener("click", async () => {
+      const code = githubCodeEl.textContent.trim();
+      let ok = false;
+      try { await navigator.clipboard.writeText(code); ok = true; } catch (e) {
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = code; ta.setAttribute("readonly", "");
+          ta.style.cssText = "position:fixed;top:-1000px;";
+          document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove();
+          ok = true;
+        } catch (e2) { /* nusxalab bo'lmadi — kod ekranda qoladi */ }
+      }
+      if (ok) {
+        githubCopyBtn.textContent = "Copied!";
+        setTimeout(() => { githubCopyBtn.textContent = "Copy code"; }, 1600);
+      }
+    });
+
+    $("githubCancelBtn").addEventListener("click", () => {
+      githubCancelled = true;
+      try { window.electronAPI.cancelGithubLogin(); } catch (e) {}
+      resetGithubUI();
+    });
+
+    githubBtn.addEventListener("click", async () => {
+      if (githubBusy) return;
+      clearError();
+      githubCancelled = false;
+      githubBusy = true;
+      githubBtn.disabled = true;
+      $("githubBtnLabel").textContent = "Waiting for GitHub...";
+      try {
+        const acc = await withSlowHint(window.electronAPI.githubLogin());
+        enterApp(acc);
+      } catch (err) {
+        if (!githubCancelled) showError(err.message);
+      } finally {
+        resetGithubUI();
+      }
+    });
+
+    (async () => {
+      try {
+        const providers = await window.electronAPI.getAuthProviders();
+        if (providers && providers.github) githubBtn.hidden = false;
+      } catch (e) { /* eski build — GitHub tugmasi ko'rinmaydi */ }
+    })();
+  }
+
   (async () => {
     let acc = null;
     try { acc = await window.electronAPI.getAccount(); } catch (e) {}
@@ -3201,7 +3310,22 @@ Object.assign(window.ALTB_DICT || (window.ALTB_DICT = {}), {
   "ALTB address (optional)": "ALTB manzili (ixtiyoriy)",
   "Local port to check": "Tekshiriladigan mahalliy port",
   "Relay WebSocket URL": "Relay WebSocket manzili",
-  "Relay domain": "Relay domeni"
+  "Relay domain": "Relay domeni",
+  "Continue with GitHub": "GitHub bilan davom etish",
+  "Waiting for GitHub...": "GitHub kutilmoqda...",
+  "Enter this code on GitHub": "Bu kodni GitHub'da kiriting",
+  "Copy code": "Kodni nusxalash",
+  "We opened github.com/login/device in your browser. Paste the code there to finish.": "Brauzerda github.com/login/device sahifasini ochdik. Yakunlash uchun kodni o'sha yerga qo'ying.",
+  "GitHub sign-in was cancelled.": "GitHub orqali kirish bekor qilindi.",
+  "The GitHub code expired. Please try again.": "GitHub kodi muddati tugadi. Qayta urinib ko'ring.",
+  "Timed out waiting for GitHub sign-in.": "GitHub orqali kirish vaqti tugadi.",
+  "GitHub sign-in isn't configured yet.": "GitHub orqali kirish hali sozlanmagan.",
+  "GitHub didn't return a sign-in code.": "GitHub kirish kodini qaytarmadi.",
+  "GitHub returned an unexpected response.": "GitHub kutilmagan javob qaytardi.",
+  "GitHub sign-in failed.": "GitHub orqali kirish amalga oshmadi.",
+  "Couldn't verify this token with GitHub.": "Bu tokenni GitHub bilan tekshirib bo'lmadi.",
+  "Couldn't read your GitHub email. Sign in again and allow email access.": "GitHub email'ingizni o'qib bo'lmadi. Qayta kiring va email'ga ruxsat bering.",
+  "GitHub account has no verified email.": "GitHub hisobida tasdiqlangan email yo'q."
 });
 </script>
 <script>

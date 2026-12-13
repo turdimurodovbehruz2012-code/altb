@@ -64,6 +64,12 @@ contextBridge.exposeInMainWorld("electronAPI", {
   deactivateLicense: () => ipcRenderer.invoke("deactivate-license"),
 
   googleLogin: () => ipcRenderer.invoke("google-login"),
+  getAuthProviders: () => ipcRenderer.invoke("auth-providers"),
+  githubLogin: () => ipcRenderer.invoke("github-login"),
+  cancelGithubLogin: () => ipcRenderer.invoke("github-login-cancel"),
+  onGithubCode: (callback) => {
+    ipcRenderer.on("github-code", (event, data) => callback(data));
+  },
   getAccount: () => ipcRenderer.invoke("get-account"),
   syncLicense: () => ipcRenderer.invoke("sync-license"),
   getPrefs: () => ipcRenderer.invoke("get-prefs"),

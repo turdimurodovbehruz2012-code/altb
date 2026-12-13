@@ -6,7 +6,7 @@
  * URL'ni renderer'ga qaytaradi.
  */
 
-const { app, BrowserWindow, ipcMain, shell, dialog, Tray, Menu, nativeImage, globalShortcut } = require("electron");
+const { app, BrowserWindow, ipcMain, shell, dialog, Tray, Menu, nativeImage, globalShortcut, clipboard } = require("electron");
 const { spawn } = require("child_process");
 const path = require("path");
 const fs = require("fs");
@@ -315,6 +315,103 @@ handle("google-login", async () => {
   // Backend Google bilan MUSTAQIL tekshiradi
   const { status, body } = await httpPostJson(`${apiBase()}/auth/google/`, {
     access_token: tokenRes.access_token,
+    referral_code: store.get("pendingReferralCode", ""),
+  });
+  if (status !== 200) throw new Error(body.error || "Sign-in failed.");
+
+  store.set("accountEmail", body.email);
+  store.set("accountToken", body.token || "");
+  store.set("accountName", body.name || "");
+  store.set("accountPicture", body.picture || "");
+  return body;
+});
+
+// -----------------------------------------------------------------
+// GITHUB ORQALI KIRISH — device flow (Client Secret kerak emas)
+// -----------------------------------------------------------------
+// Foydalanuvchi brauzerda 8 belgili kodni tasdiqlaydi; ilova tokenni
+// GitHub'dan oladi va backend uni GitHub'ning o'zidan tekshiradi.
+let GITHUB_CLIENT_ID = "";
+try {
+  const githubCfg = JSON.parse(fs.readFileSync(path.join(__dirname, "github-config.json"), "utf8"));
+  if (githubCfg.client_id) GITHUB_CLIENT_ID = githubCfg.client_id;
+} catch (_) { /* github-config.json yo'q — GitHub kirish o'chirilgan */ }
+if (process.env.ALTB_GITHUB_CLIENT_ID) GITHUB_CLIENT_ID = process.env.ALTB_GITHUB_CLIENT_ID;
+
+let githubLoginGeneration = 0;
+
+handle("auth-providers", () => ({
+  github: !!GITHUB_CLIENT_ID && !GITHUB_CLIENT_ID.startsWith("YOUR_"),
+}));
+
+handle("github-login-cancel", () => {
+  githubLoginGeneration += 1;
+  return true;
+});
+
+async function githubPost(url, payload) {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { Accept: "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const text = await res.text();
+  try { return JSON.parse(text); } catch (e) { throw new Error("GitHub returned an unexpected response."); }
+}
+
+handle("github-login", async () => {
+  if (!GITHUB_CLIENT_ID || GITHUB_CLIENT_ID.startsWith("YOUR_")) {
+    throw new Error("GitHub sign-in isn't configured yet.");
+  }
+  const generation = ++githubLoginGeneration;
+
+  const codeData = await githubPost("https://github.com/login/device/code", {
+    client_id: GITHUB_CLIENT_ID,
+    scope: "read:user user:email",
+  });
+  if (!codeData.device_code) {
+    throw new Error(codeData.error_description || "GitHub didn't return a sign-in code.");
+  }
+
+  const userCode = String(codeData.user_code || "");
+  const verificationUri = codeData.verification_uri || "https://github.com/login/device";
+  try { clipboard.writeText(userCode); } catch (e) { /* clipboard yo'q — kod ekranda ko'rinadi */ }
+
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send("github-code", {
+      userCode,
+      verificationUri,
+      expiresIn: codeData.expires_in || 900,
+    });
+  }
+  shell.openExternal(verificationUri);
+
+  const deadline = Date.now() + (codeData.expires_in || 900) * 1000;
+  let interval = Math.max(5, Number(codeData.interval) || 5) * 1000;
+
+  let accessToken = "";
+  while (Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, interval));
+    if (generation !== githubLoginGeneration) throw new Error("GitHub sign-in was cancelled.");
+
+    const tokenData = await githubPost("https://github.com/login/oauth/access_token", {
+      client_id: GITHUB_CLIENT_ID,
+      device_code: codeData.device_code,
+      grant_type: "urn:ietf:params:oauth:grant-type:device_code",
+    });
+
+    if (tokenData.access_token) { accessToken = tokenData.access_token; break; }
+    if (tokenData.error === "authorization_pending") continue;
+    if (tokenData.error === "slow_down") { interval += 5000; continue; }
+    if (tokenData.error === "expired_token") throw new Error("The GitHub code expired. Please try again.");
+    if (tokenData.error === "access_denied") throw new Error("GitHub sign-in was cancelled.");
+    throw new Error(tokenData.error_description || tokenData.error || "GitHub sign-in failed.");
+  }
+  if (!accessToken) throw new Error("Timed out waiting for GitHub sign-in.");
+
+  // Backend tokenni GitHub'ning o'zidan tekshiradi
+  const { status, body } = await httpPostJson(`${apiBase()}/auth/github/`, {
+    access_token: accessToken,
     referral_code: store.get("pendingReferralCode", ""),
   });
   if (status !== 200) throw new Error(body.error || "Sign-in failed.");

@@ -1,6 +1,6 @@
 {
   "name": "altb-desktop",
-  "version": "1.0.18",
+  "version": "1.0.19",
   "description": "ALTB вЂ” the desktop tunnel app that gets localhost online instantly",
   "main": "main.js",
   "author": "Behruz Turdimurodov",
@@ -32,7 +32,8 @@
       "main.js",
       "preload.js",
       "renderer/**/*",
-      "google-config.json"
+      "google-config.json",
+      "github-config.json"
     ],
     "publish": {
       "provider": "github",

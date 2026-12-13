@@ -33,6 +33,10 @@
   kod ekranda ko'rinib qolardi. Google hisobi hisobni yaratadi, tarifni yoqadi va takliflarni
   sinxronlaydi. Saytdagi `join.html` email-kod oqimi backend'da saqlanib qolgan (kelajakda
   Brevo/Resend ulansa ishlaydi), lekin ilova endi unga bog'lanmaydi.
+- **GitHub bilan kirish:** `Continue with GitHub` device flow orqali ishlaydi ? brauzerda
+  8 belgili kod tasdiqlanadi, Client Secret kerak emas. `desktop-app-electron/github-config.json`
+  ichida `{"client_id": "..."}` bo'lishi kerak (repo'ga commit qilinmaydi). Tugma faqat
+  Client ID sozlangan build'da ko'rinadi; backend tokenni GitHub'ning o'zidan tekshiradi.
 - **Email yuborish (kelajak uchun):** `accounts/mailer.py` Brevo/Resend/SendGrid HTTPS API'ni
   qo'llab-quvvatlaydi; Render'ga `BREVO_API_KEY` va `BREVO_SENDER_EMAIL` qo'shilsa, email
   kodlari haqiqiy yuboriladi. Hozir hech qanday provayder sozlanmagan.
