@@ -2,7 +2,7 @@
 
 > Bu fayl faqat **joriy holatni** tasvirlaydi. Eski bosqichlar yozuvi `docs/HISTORY.md`da (ba'zi joylari eskirgan, unga tayanmang).
 
-## 🚀 Jonli deployment (2026-12-12, v1.0.14)
+## 🚀 Jonli deployment (2026-12-13, v1.0.15)
 
 | Nima | Manzil |
 | --- | --- |
@@ -39,6 +39,10 @@
   15 daqiqa / IP limiti; claim limiti soatiga 120 ta; HSTS, CSP, `X-Frame-Options: DENY`,
   `nosniff`, `Permissions-Policy`, `Referrer-Policy` yoqilgan. Admin panel paroli Render'dagi
   `ADMIN_PASSWORD` env orqali beriladi (repo'da saqlanmaydi).
+- **v1.0.15 (so'rovlar filtri):** Requests bo'limida jonli qidiruv, metod va status filtrlari;
+  umumiy so'rovlar/xatolar/o'rtacha javob vaqti qatori; "12s ago" kabi nisbiy vaqtlar avtomatik
+  yangilanadi; yo'l matn sifatida render qilinadi (HTML inyeksiyasiga qarshi); oynada 200 ta
+  so'rov saqlanadi; filtrlar EN/UZ.
 - **v1.0.14 (accessibility + UZ):** klaviatura fokusi ko'rinadi (barcha tugma/input/switch), `Esc`
   so'rov tafsiloti, QR va yangi tunnel oynalarini yopadi; ikonka-tugmalar, maydonlar va 4 ta
   switch ekran o'quvchi uchun yorliqlangan (`role="switch"`, `aria-checked`), sahifa sarlavhalari
@@ -50,7 +54,7 @@
   tugmalar, dialoglar), eslatma oynasi select'i yorliqlangan, `lang="uz"`.
 - **Admin panel (2026-12-12):** ro'yxatlarda filtrlar (manzillar: holat/tarif, foydalanuvchilar: tarif, shikoyatlar: matn qidiruvi) va to'rt xil **CSV eksport** (`tunnels.csv`, `users.csv`, `licenses.csv`, `abuse.csv`). CSV joriy filtrga mos barcha qatorlarni beradi, UTF-8 BOM va Excel formula himoyasi bilan; yuklash `X-Admin-Session` sarlavhasi orqali (token URL'da ko'rinmaydi).
 - **Sayt (2026-12-12):** `troubleshooting.html` (diagnostika, 404/502, relay qayta ulanish, kirish, limitlar, yangilanish),
-  `changelog.html` (v1.0.11–v1.0.14), `sitemap.xml`, `robots.txt`; bosh sahifadagi eski mojibake ("???") tuzatildi.
+  `changelog.html` (v1.0.11–v1.0.15), `sitemap.xml`, `robots.txt`; bosh sahifadagi eski mojibake ("???") tuzatildi.
 - **v1.0.13:** Sozlamalarda to'liq diagnostika: bitta tugmada ALTB serveri, relay (health + WebSocket),
   DNS, ochiq HTTPS va mahalliy port tekshiriladi; natijani "Copy report" bilan nusxalab yuborish mumkin.
   Manzil va port ixtiyoriy ? tunnel ishlab turgan bo'lsa o'zi to'ldiriladi.
@@ -60,7 +64,7 @@
 - **v1.0.11:** kirgan foydalanuvchida "ALTB manzili" standart yoqiladi va relay tunneli
   cloudflared yuklab olmasdan ishlaydi. O'z domeni — Pro: Sozlamalarda Cloudflare'ni bir marta
   ulash kifoya (eski "CNAME → relay" varianti Render bepul tarifida ishlamaydi, olib tashlandi).
-- **Installer/portable:** GitHub Release `v1.0.14` (one-click NSIS + portable). Eski qotib qolgan
+- **Installer/portable:** GitHub Release `v1.0.15` (one-click NSIS + portable). Eski qotib qolgan
   ALTB jarayonlari bo'lsa, avval kompyuterni qayta yoqing.
 
 ```
