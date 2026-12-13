@@ -18,10 +18,11 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core import signing
 from django.core.cache import cache
-from django.core.mail import send_mail
 from django.http import HttpResponse, JsonResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
+
+from .mailer import send_mail
 
 from .models import (
     License, MAX_BONUS_NAMES, PLAN_NAME_LIMITS, ReferredUser, Subdomain, TunnelAccount,

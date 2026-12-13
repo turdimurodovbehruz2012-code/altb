@@ -246,6 +246,29 @@ try:
 finally:
     settings.EMAIL_HOST_USER = None
 
+# --- HTTPS email API (Brevo): kod emailga ketadi, dev_code qaytmaydi (Render Free SMTP'ni bloklaydi)
+class _ApiResp:
+    status = 201
+    def __enter__(self): return self
+    def __exit__(self, *a): return False
+    def read(self): return b'{"messageId":"x"}'
+
+settings.BREVO_API_KEY = "test-key"
+settings.BREVO_SENDER_EMAIL = "altb@x.uz"
+_brevo_calls = []
+def _fake_brevo(req, timeout=None):
+    _brevo_calls.append(req.full_url)
+    return _ApiResp()
+
+try:
+    with mock.patch("accounts.mailer.urllib.request.urlopen", _fake_brevo):
+        r = post("/api/auth/send-code/", {"email": "brevo-test@x.uz"})
+    check(r.status_code == 200 and "dev_code" not in r.json(), "Brevo sozlangan -> dev_code qaytmaydi")
+    check(_brevo_calls == ["https://api.brevo.com/v3/smtp/email"], "Brevo API'ga HTTPS so'rov yuboriladi")
+finally:
+    settings.BREVO_API_KEY = None
+    settings.BREVO_SENDER_EMAIL = None
+
 # --- admin: foydalanuvchiga +7 tagacha bonus manzil
 r = post("/api/admin/users/extra/", {"email": "limit@x.uz", "bonus": 7}, **A)
 check(r.status_code == 200 and r.json()["name_limit"] == 14, "admin: 7 ta bonus manzil beriladi")

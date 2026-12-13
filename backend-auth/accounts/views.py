@@ -12,7 +12,7 @@ import re
 import hmac
 import urllib.request
 import urllib.parse
-from django.core.mail import send_mail
+from .mailer import send_mail, configured as mail_configured
 from django.conf import settings
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
@@ -55,7 +55,7 @@ def send_code(request):
     # demo allowlist'idagi emaillarga ishlaydi. Boshqalarga aniq xabar
     # qaytaramiz (kod yuborilmaydi) — "sent" deb yolg'on aytmaymiz.
     demo_emails = getattr(settings, "ALTB_DEMO_EMAILS", []) or []
-    smtp_ready = bool(getattr(settings, "EMAIL_HOST_USER", ""))
+    smtp_ready = mail_configured()
     demo_allowed = getattr(settings, "ALTB_DEMO_CODE", False) and email in demo_emails
     if not smtp_ready and not demo_allowed:
         return JsonResponse(
@@ -113,7 +113,7 @@ def send_code(request):
     demo_emails = getattr(settings, "ALTB_DEMO_EMAILS", []) or []
     if (
         getattr(settings, "ALTB_DEMO_CODE", False)
-        and not settings.EMAIL_HOST_USER
+        and not mail_configured()
         and email in demo_emails
     ):
         payload["dev_code"] = verification.code

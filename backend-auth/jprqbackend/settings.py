@@ -147,6 +147,18 @@ if EMAIL_HOST_USER:
 else:
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
+# Render Free SMTP portlarini (25/465/587) bloklaydi. Shu sabab HTTPS API
+# provayderlari qo'llab-quvvatlanadi: EMAIL_PROVIDER=brevo|resend|sendgrid.
+# EMAIL_PROVIDER bo'sh bo'lsa, mavjud API kalitiga qarab avtomatik tanlanadi.
+EMAIL_PROVIDER = os.environ.get("EMAIL_PROVIDER", "")
+BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "")
+BREVO_SENDER_EMAIL = os.environ.get("BREVO_SENDER_EMAIL", "")
+BREVO_SENDER_NAME = os.environ.get("BREVO_SENDER_NAME", "ALTB")
+RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")
+RESEND_FROM = os.environ.get("RESEND_FROM", "")
+SENDGRID_API_KEY = os.environ.get("SENDGRID_API_KEY", "")
+SENDGRID_FROM = os.environ.get("SENDGRID_FROM", "")
+
 # Demo rejimi: SMTP sozlanmagan bo'lsa, tasdiqlash kodini API javobida qaytarish.
 # XAVFSIZLIK: kod faqat ALTB_DEMO_EMAILS ro'yxatidagi emaillarga qaytariladi.
 # Ro'yxat bo'sh bo'lsa — hech kimga qaytarilmaydi (fail-closed).
