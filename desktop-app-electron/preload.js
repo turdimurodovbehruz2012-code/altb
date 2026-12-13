@@ -69,8 +69,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
   getPrefs: () => ipcRenderer.invoke("get-prefs"),
   setPref: (key, value) => ipcRenderer.invoke("set-pref", { key, value }),
   signOut: () => ipcRenderer.invoke("sign-out"),
-  sendLoginCode: (email) => ipcRenderer.invoke("send-login-code", { email }),
-  verifyLoginCode: (email, code) => ipcRenderer.invoke("verify-login-code", { email, code }),
 
   getReferralEmail: () => ipcRenderer.invoke("get-referral-email"),
   getReferralStatus: (email) => ipcRenderer.invoke("get-referral-status", { email }),

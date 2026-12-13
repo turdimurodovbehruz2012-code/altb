@@ -2,7 +2,7 @@
 
 > Bu fayl faqat **joriy holatni** tasvirlaydi. Eski bosqichlar yozuvi `docs/HISTORY.md`da (ba'zi joylari eskirgan, unga tayanmang).
 
-## 🚀 Jonli deployment (2026-12-13, v1.0.16)
+## 🚀 Jonli deployment (2026-12-13, v1.0.17)
 
 | Nima | Manzil |
 | --- | --- |
@@ -28,10 +28,14 @@
 - **7 ta bepul manzil:** har bir hisob 7 ta `yourname.altb.bbroot.com` manzilini oladi.
   Ilovadagi **Sozlamalar → Mening ALTB manzillarim** bo'limida nusxalash, ochish, QR, o'chirish
   va "Asosiy qilish" mavjud. Admin panel har bir foydalanuvchiga 7 tagacha bonus manzil beradi.
-- **Email bilan kirish:** hozircha faqat `ALTB_DEMO_EMAILS` ro'yxatidagi manzillar uchun ishlaydi
-  (`ALTB_DEMO_CODE=true` — kod API javobida qaytadi). Boshqa foydalanuvchilarga SMTP sozlanmaguncha
-  "Email login isn't configured yet" xabari chiqadi. SMTP (Brevo/Resend) qo'shilgach, hamma
-  email-kod bilan kira oladi.
+- **Kirish — faqat Google:** v1.0.17 dan boshlab desktop ilovada email-kod bilan kirish
+  bo'limi olib tashlandi (Google'siz kirish yo'q). Sabab: Render Free SMTP portlarini bloklaydi,
+  kod ekranda ko'rinib qolardi. Google hisobi hisobni yaratadi, tarifni yoqadi va takliflarni
+  sinxronlaydi. Saytdagi `join.html` email-kod oqimi backend'da saqlanib qolgan (kelajakda
+  Brevo/Resend ulansa ishlaydi), lekin ilova endi unga bog'lanmaydi.
+- **Email yuborish (kelajak uchun):** `accounts/mailer.py` Brevo/Resend/SendGrid HTTPS API'ni
+  qo'llab-quvvatlaydi; Render'ga `BREVO_API_KEY` va `BREVO_SENDER_EMAIL` qo'shilsa, email
+  kodlari haqiqiy yuboriladi. Hozir hech qanday provayder sozlanmagan.
 - **Ilova yangilanishi:** Sozlamalarda haqiqiy versiya, "Tekshirish" va server/relay uchun
   "Sinash" (kechikish bilan) bor. Ilova ochilganda server/relay bir marta avtomatik uyg'onadi
   (5 daqiqalik keep-alive emas).
@@ -39,6 +43,10 @@
   15 daqiqa / IP limiti; claim limiti soatiga 120 ta; HSTS, CSP, `X-Frame-Options: DENY`,
   `nosniff`, `Permissions-Policy`, `Referrer-Policy` yoqilgan. Admin panel paroli Render'dagi
   `ADMIN_PASSWORD` env orqali beriladi (repo'da saqlanmaydi).
+- **v1.0.17 (faqat Google kirish):** login ekranidan "Continue with email" va kod kiritish
+  bosqichi olib tashlandi — endi faqat "Continue with Google". Email-only yorliqlar, tarjimalar
+  va IPC handler'lar tozalandi; Google kirishda server uyg'onayotgani haqidagi eslatma ham
+  ko'rsatiladi. Eski sessiyalar saqlanadi, qayta kirish shart emas.
 - **v1.0.16 (jonli trafik boshqaruvi):** Requests oqimini \"Pause/Resume\" bilan to'xtatish
   (pauza paytida yangi so'rovlar navbatda saqlanadi va \"N new while paused\" ko'rsatiladi),
   \"Clear history\", Ctrl+1/2/3 va Ctrl+K klaviatura yorliqlari; so'rov tafsilotida JSON'ni
@@ -59,7 +67,7 @@
   tugmalar, dialoglar), eslatma oynasi select'i yorliqlangan, `lang="uz"`.
 - **Admin panel (2026-12-12):** ro'yxatlarda filtrlar (manzillar: holat/tarif, foydalanuvchilar: tarif, shikoyatlar: matn qidiruvi) va to'rt xil **CSV eksport** (`tunnels.csv`, `users.csv`, `licenses.csv`, `abuse.csv`). CSV joriy filtrga mos barcha qatorlarni beradi, UTF-8 BOM va Excel formula himoyasi bilan; yuklash `X-Admin-Session` sarlavhasi orqali (token URL'da ko'rinmaydi).
 - **Sayt (2026-12-12):** `troubleshooting.html` (diagnostika, 404/502, relay qayta ulanish, kirish, limitlar, yangilanish),
-  `changelog.html` (v1.0.11–v1.0.16), `sitemap.xml`, `robots.txt`; bosh sahifadagi eski mojibake ("???") tuzatildi.
+  `changelog.html` (v1.0.11–v1.0.17), `sitemap.xml`, `robots.txt`; bosh sahifadagi eski mojibake ("???") tuzatildi.
 - **v1.0.13:** Sozlamalarda to'liq diagnostika: bitta tugmada ALTB serveri, relay (health + WebSocket),
   DNS, ochiq HTTPS va mahalliy port tekshiriladi; natijani "Copy report" bilan nusxalab yuborish mumkin.
   Manzil va port ixtiyoriy ? tunnel ishlab turgan bo'lsa o'zi to'ldiriladi.
@@ -69,7 +77,7 @@
 - **v1.0.11:** kirgan foydalanuvchida "ALTB manzili" standart yoqiladi va relay tunneli
   cloudflared yuklab olmasdan ishlaydi. O'z domeni — Pro: Sozlamalarda Cloudflare'ni bir marta
   ulash kifoya (eski "CNAME → relay" varianti Render bepul tarifida ishlamaydi, olib tashlandi).
-- **Installer/portable:** GitHub Release `v1.0.16` (one-click NSIS + portable). Eski qotib qolgan
+- **Installer/portable:** GitHub Release `v1.0.17` (one-click NSIS + portable). Eski qotib qolgan
   ALTB jarayonlari bo'lsa, avval kompyuterni qayta yoqing.
 
 ```

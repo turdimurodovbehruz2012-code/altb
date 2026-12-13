@@ -667,31 +667,6 @@ handle("set-default-altb-name", (event, { name }) => {
   return { ok: true, name: next };
 });
 
-// EMAIL + KOD orqali kirish — Google'siz muqobil yo'l
-handle("send-login-code", async (event, { email }) => {
-  try {
-    const { status, body } = await httpPostJson(`${apiBase()}/auth/send-code/`, { email });
-    if (status !== 200) return { ok: false, error: body.error || "Couldn't send code." };
-    return { ok: true, devCode: body.dev_code || null };
-  } catch (err) {
-    return { ok: false, error: "Couldn't reach the server: " + err.message };
-  }
-});
-
-handle("verify-login-code", async (event, { email, code }) => {
-  try {
-    const { status, body } = await httpPostJson(`${apiBase()}/auth/verify-code/`, {
-      email, code, referral_code: store.get("pendingReferralCode", ""),
-    });
-    if (status !== 200) return { ok: false, error: body.error || "Incorrect code." };
-    store.set("accountEmail", body.email || email);
-    store.set("accountToken", body.token || "");
-    return { ok: true, ...body };
-  } catch (err) {
-    return { ok: false, error: "Couldn't reach the server: " + err.message };
-  }
-});
-
 handle("deactivate-license", async () => {
   const lic = store.get("license");
   // Kalitni serverda ham bo'shatamiz, aks holda uni boshqa qurilmada faollashtirib bo'lmaydi.
