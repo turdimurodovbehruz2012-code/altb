@@ -34,6 +34,7 @@ urlpatterns = [
     path("auth/send-code/", views.send_code, name="send-code"),
     path("auth/verify-code/", views.verify_code, name="verify-code"),
     path("auth/google/", views.google_auth, name="google-auth"),
+    path("auth/github/", views.github_auth, name="github-auth"),
     path("license/activate/", views.activate_license, name="license-activate"),
     path("license/mine/", views.license_mine, name="license-mine"),
     path("license/deactivate/", views.license_deactivate, name="license-deactivate"),

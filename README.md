@@ -2,7 +2,7 @@
 
 > Bu fayl faqat **joriy holatni** tasvirlaydi. Eski bosqichlar yozuvi `docs/HISTORY.md`da (ba'zi joylari eskirgan, unga tayanmang).
 
-## 🚀 Jonli deployment (2026-12-13, v1.0.17)
+## 🚀 Jonli deployment (2026-12-13, v1.0.18)
 
 | Nima | Manzil |
 | --- | --- |
@@ -43,6 +43,9 @@
   15 daqiqa / IP limiti; claim limiti soatiga 120 ta; HSTS, CSP, `X-Frame-Options: DENY`,
   `nosniff`, `Permissions-Policy`, `Referrer-Policy` yoqilgan. Admin panel paroli Render'dagi
   `ADMIN_PASSWORD` env orqali beriladi (repo'da saqlanmaydi).
+- **v1.0.18 (yangi login dizayni):** kirish ekrani bitta kartaga yig'ildi ? ALTB belgisi,
+  yumshoq amber glow, katta va aniq "Continue with Google" tugmasi, burchakda ixcham UZ/EN
+  pill'i. Kichik oynada ham sig'adi, klaviatura fokusi va kontrast saqlangan.
 - **v1.0.17 (faqat Google kirish):** login ekranidan "Continue with email" va kod kiritish
   bosqichi olib tashlandi — endi faqat "Continue with Google". Email-only yorliqlar, tarjimalar
   va IPC handler'lar tozalandi; Google kirishda server uyg'onayotgani haqidagi eslatma ham
@@ -67,7 +70,7 @@
   tugmalar, dialoglar), eslatma oynasi select'i yorliqlangan, `lang="uz"`.
 - **Admin panel (2026-12-12):** ro'yxatlarda filtrlar (manzillar: holat/tarif, foydalanuvchilar: tarif, shikoyatlar: matn qidiruvi) va to'rt xil **CSV eksport** (`tunnels.csv`, `users.csv`, `licenses.csv`, `abuse.csv`). CSV joriy filtrga mos barcha qatorlarni beradi, UTF-8 BOM va Excel formula himoyasi bilan; yuklash `X-Admin-Session` sarlavhasi orqali (token URL'da ko'rinmaydi).
 - **Sayt (2026-12-12):** `troubleshooting.html` (diagnostika, 404/502, relay qayta ulanish, kirish, limitlar, yangilanish),
-  `changelog.html` (v1.0.11–v1.0.17), `sitemap.xml`, `robots.txt`; bosh sahifadagi eski mojibake ("???") tuzatildi.
+  `changelog.html` (v1.0.11–v1.0.18), `sitemap.xml`, `robots.txt`; bosh sahifadagi eski mojibake ("???") tuzatildi.
 - **v1.0.13:** Sozlamalarda to'liq diagnostika: bitta tugmada ALTB serveri, relay (health + WebSocket),
   DNS, ochiq HTTPS va mahalliy port tekshiriladi; natijani "Copy report" bilan nusxalab yuborish mumkin.
   Manzil va port ixtiyoriy ? tunnel ishlab turgan bo'lsa o'zi to'ldiriladi.
@@ -77,7 +80,7 @@
 - **v1.0.11:** kirgan foydalanuvchida "ALTB manzili" standart yoqiladi va relay tunneli
   cloudflared yuklab olmasdan ishlaydi. O'z domeni — Pro: Sozlamalarda Cloudflare'ni bir marta
   ulash kifoya (eski "CNAME → relay" varianti Render bepul tarifida ishlamaydi, olib tashlandi).
-- **Installer/portable:** GitHub Release `v1.0.17` (one-click NSIS + portable). Eski qotib qolgan
+- **Installer/portable:** GitHub Release `v1.0.18` (one-click NSIS + portable). Eski qotib qolgan
   ALTB jarayonlari bo'lsa, avval kompyuterni qayta yoqing.
 
 ```

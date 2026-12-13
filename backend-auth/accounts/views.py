@@ -248,6 +248,74 @@ def google_auth(request):
     return JsonResponse(result)
 
 
+GITHUB_API = "https://api.github.com"
+
+
+def _github_get(path, access_token):
+    req = urllib.request.Request(
+        GITHUB_API + path,
+        headers={
+            "Authorization": "Bearer " + access_token,
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "User-Agent": "ALTB-Desktop",
+        },
+    )
+    return json.loads(urllib.request.urlopen(req, timeout=8).read().decode("utf-8"))
+
+
+@csrf_exempt
+@require_POST
+def github_auth(request):
+    """POST /api/auth/github/  { "access_token": "...", "referral_code": "..." }
+
+    Desktop ilova GitHub device-flow orqali olgan access_token'ni yuboradi.
+    Token'ni GitHub'ning o'zidan tekshiramiz va faqat tasdiqlangan email'ni
+    qabul qilamiz (ilova aytgan email'ga ishonmaymiz).
+    """
+    try:
+        data = json.loads(request.body)
+    except json.JSONDecodeError:
+        return JsonResponse({"error": "Invalid request"}, status=400)
+
+    access_token = (data.get("access_token") or "").strip()
+    referral_code = (data.get("referral_code") or "").strip().upper()
+
+    if not access_token:
+        return JsonResponse({"error": "Missing access token."}, status=400)
+
+    try:
+        profile = _github_get("/user", access_token)
+    except Exception:
+        return JsonResponse({"error": "Couldn't verify this token with GitHub."}, status=401)
+
+    try:
+        emails = _github_get("/user/emails", access_token)
+    except Exception:
+        return JsonResponse({
+            "error": "Couldn't read your GitHub email. Sign in again and allow email access."
+        }, status=401)
+
+    pick = None
+    for item in emails or []:
+        if not isinstance(item, dict) or not item.get("verified"):
+            continue
+        if item.get("primary"):
+            pick = item
+            break
+        if pick is None:
+            pick = item
+
+    if not pick:
+        return JsonResponse({"error": "GitHub account has no verified email."}, status=401)
+
+    email = pick["email"].strip().lower()
+    result = establish_session(request, email, referral_code)
+    result["name"] = profile.get("name") or profile.get("login") or ""
+    result["picture"] = profile.get("avatar_url") or ""
+    return JsonResponse(result)
+
+
 # =====================================================================
 # LITSENZIYA — Pro/Team faollashtirish
 # =====================================================================

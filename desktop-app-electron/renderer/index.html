@@ -669,34 +669,76 @@
   /* ---- sign-in screen ---- */
   .login-screen {
     position: fixed; inset: 0; z-index: 200;
-    background: var(--bg);
-    display: grid; place-items: center; padding: 24px; overflow-y: auto;
+    background:
+      radial-gradient(920px 560px at 50% -12%, rgba(245,165,36,.17), transparent 62%),
+      radial-gradient(760px 480px at 96% 110%, rgba(52,211,153,.10), transparent 62%),
+      var(--bg);
+    display: grid; place-items: center;
+    padding: 40px 24px; overflow-y: auto;
   }
-  .login-box { width: 100%; max-width: 380px; }
+  .login-glow {
+    position: absolute; inset: 0; pointer-events: none;
+    background-image:
+      linear-gradient(rgba(255,255,255,.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.03) 1px, transparent 1px);
+    background-size: 46px 46px;
+    -webkit-mask-image: radial-gradient(620px 420px at 50% 42%, #000 15%, transparent 78%);
+    mask-image: radial-gradient(620px 420px at 50% 42%, #000 15%, transparent 78%);
+  }
+  .login-box {
+    position: relative; z-index: 1;
+    width: 100%; max-width: 402px;
+    background: var(--bg-card);
+    border: 1px solid rgba(255,255,255,.08);
+    border-radius: 20px;
+    padding: 34px 34px 28px;
+    box-shadow: 0 32px 80px -24px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.05);
+    animation: loginIn .32s cubic-bezier(.2,.7,.3,1) both;
+  }
+  @keyframes loginIn {
+    from { opacity: 0; transform: translateY(10px) scale(.985); }
+    to { opacity: 1; transform: none; }
+  }
+  .login-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
   .login-mark {
-    width: 44px; height: 44px; border-radius: 12px;
-    background: var(--amber); color: var(--amber-ink);
-    display: grid; place-items: center; margin-bottom: 24px;
+    width: 42px; height: 42px; border-radius: 12px;
+    background: linear-gradient(150deg, #FFC862, var(--amber) 62%, #E08A0C);
+    color: var(--amber-ink);
+    display: grid; place-items: center; flex: none;
+    box-shadow: 0 10px 24px -8px rgba(245,165,36,.6), inset 0 1px 0 rgba(255,255,255,.5);
   }
-  .login-mark svg { width: 22px; height: 22px; }
-  .login-box h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 8px; }
-  .login-sub { font-size: 14px; color: var(--text-dim); line-height: 1.55; margin-bottom: 26px; }
+  .login-mark svg { width: 21px; height: 21px; }
+  .login-wordmark { font-size: 12.5px; font-weight: 700; letter-spacing: .3em; color: var(--text-dim); }
+  .login-box h1 { font-size: 25px; font-weight: 700; letter-spacing: -0.025em; margin-bottom: 8px; }
+  .login-sub { font-size: 13.5px; color: var(--text-dim); line-height: 1.6; margin-bottom: 24px; }
   .login-sub strong { color: var(--text); font-weight: 600; }
   .login-error {
     background: var(--danger-dim); color: #FCA5A5;
-    border: 1px solid rgba(239,68,68,.3); border-radius: 9px;
+    border: 1px solid rgba(239,68,68,.3); border-radius: 10px;
     padding: 10px 12px; font-size: 13px; margin-bottom: 14px; line-height: 1.45;
   }
-  .google-btn {
+  .login-providers { display: grid; gap: 10px; }
+  .provider-btn {
     display: flex; align-items: center; justify-content: center; gap: 10px;
-    width: 100%; background: #fff; color: #1f1f1f; border: none; border-radius: 10px;
-    padding: 12px; font-family: inherit; font-size: 14.5px; font-weight: 600; cursor: pointer;
+    width: 100%; min-height: 46px; border-radius: 11px;
+    border: 1px solid transparent; padding: 12px 14px;
+    font-family: inherit; font-size: 14.5px; font-weight: 600; cursor: pointer;
+    transition: background .15s ease, border-color .15s ease, transform .12s ease, box-shadow .15s ease;
   }
-  .google-btn:hover { background: #f1f1f1; }
-  .google-btn:disabled { opacity: .65; cursor: progress; }
+  .provider-btn svg { width: 18px; height: 18px; flex: none; }
+  .provider-btn:hover { transform: translateY(-1px); }
+  .provider-btn:active { transform: none; }
+  .provider-btn:disabled { opacity: .65; cursor: progress; transform: none; }
+  .provider-google {
+    background: #fff; color: #1f1f1f;
+    box-shadow: 0 10px 24px -14px rgba(0,0,0,.9);
+  }
+  .provider-google:hover { background: #f2f3f5; }
+  .provider-github { background: #24292f; color: #fff; border-color: rgba(255,255,255,.16); }
+  .provider-github:hover { background: #30363d; }
   .login-note {
     background: var(--bg-card); color: var(--text-dim);
-    border: 1px solid var(--border); border-radius: 9px;
+    border: 1px solid var(--border); border-radius: 10px;
     padding: 10px 12px; font-size: 13px; margin-bottom: 14px; line-height: 1.45;
   }
   .login-status {
@@ -720,16 +762,26 @@
     padding: 10px 16px; border-radius: 999px; font-size: 13px; box-shadow: 0 10px 30px rgba(0,0,0,.4);
   }
   .login-lang {
-    position: absolute; top: 18px; right: 18px; background: var(--bg-card); color: var(--text-dim);
-    border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px;
-    font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap;
+    position: absolute; top: 20px; right: 20px; z-index: 2;
+    background: var(--bg-card); color: var(--text-dim);
+    border: 1px solid rgba(255,255,255,.09); border-radius: 999px;
+    padding: 7px 13px; font-family: inherit; font-size: 12.5px; font-weight: 600;
+    cursor: pointer; white-space: nowrap; backdrop-filter: blur(8px);
   }
-  .login-lang:hover { color: var(--text); }
+  .login-lang:hover { color: var(--text); border-color: rgba(255,255,255,.16); }
   .lang-select {
     background: var(--bg-card); color: var(--text); border: 1px solid var(--border);
     border-radius: 8px; padding: 8px 10px; font-family: inherit; font-size: 13px; cursor: pointer;
   }
-  .login-foot { margin-top: 28px; font-size: 11.5px; color: var(--text-faint); line-height: 1.55; }
+  .login-foot {
+    margin-top: 22px; padding-top: 18px;
+    border-top: 1px solid rgba(255,255,255,.06);
+    font-size: 11.5px; color: var(--text-faint); line-height: 1.6;
+  }
+  @media (max-width: 440px) {
+    .login-box { padding: 28px 22px 22px; border-radius: 16px; }
+    .login-box h1 { font-size: 22px; }
+  }
   .sb-signout {
     display: block; background: none; border: none; padding: 0; margin-top: 2px;
     color: var(--text-faint); font-family: inherit; font-size: 11.5px; cursor: pointer; text-align: left;
@@ -741,10 +793,14 @@
 <body>
 
 <div class="login-screen" id="loginScreen" hidden>
+  <div class="login-glow" aria-hidden="true"></div>
   <button class="login-lang" data-lang-toggle data-no-i18n>🌐 UZ</button>
   <div class="login-box">
-    <div class="login-mark">
-      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L3 14h8l-1 8 10-12h-8l1-8z"/></svg>
+    <div class="login-brand">
+      <div class="login-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L3 14h8l-1 8 10-12h-8l1-8z"/></svg>
+      </div>
+      <span class="login-wordmark" data-no-i18n>ALTB</span>
     </div>
     <h1>Welcome to ALTB</h1>
     <p class="login-sub">Sign in to apply your plan automatically and get your invite link.</p>
@@ -758,10 +814,12 @@
       <button class="login-status-test" id="loginTestBtn" type="button">Test connection</button>
     </div>
 
-    <button class="google-btn" id="googleLoginBtn">
-      <svg viewBox="0 0 48 48" width="18" height="18"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.9 32.6 29.4 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.1 8 3l5.7-5.7C34.5 6.5 29.5 4.5 24 4.5 13 4.5 4.5 13 4.5 24S13 43.5 24 43.5 43.5 35 43.5 24c0-1.2-.1-2.3-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.5 15.9 18.9 13 24 13c3.1 0 5.8 1.1 8 3l5.7-5.7C34.5 7.5 29.5 5.5 24 5.5c-7.7 0-14.3 4.4-17.7 10.8z"/><path fill="#4CAF50" d="M24 43.5c5.3 0 10.1-1.8 13.8-5l-6.4-5.4c-2 1.4-4.6 2.2-7.4 2.2-5.4 0-9.9-3.4-11.5-8.1l-6.6 5C8.5 39 15.6 43.5 24 43.5z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.9 2.6-2.6 4.8-4.8 6.4l6.4 5.4c3.7-3.4 6.6-8.5 6.6-15.8 0-1.2-.1-2.3-.4-3.5z"/></svg>
-      <span id="googleBtnLabel">Continue with Google</span>
-    </button>
+    <div class="login-providers">
+      <button class="provider-btn provider-google" id="googleLoginBtn">
+        <svg viewBox="0 0 48 48" width="18" height="18"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.9 32.6 29.4 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.1 8 3l5.7-5.7C34.5 6.5 29.5 4.5 24 4.5 13 4.5 4.5 13 4.5 24S13 43.5 24 43.5 43.5 35 43.5 24c0-1.2-.1-2.3-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.5 15.9 18.9 13 24 13c3.1 0 5.8 1.1 8 3l5.7-5.7C34.5 7.5 29.5 5.5 24 5.5c-7.7 0-14.3 4.4-17.7 10.8z"/><path fill="#4CAF50" d="M24 43.5c5.3 0 10.1-1.8 13.8-5l-6.4-5.4c-2 1.4-4.6 2.2-7.4 2.2-5.4 0-9.9-3.4-11.5-8.1l-6.6 5C8.5 39 15.6 43.5 24 43.5z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.9 2.6-2.6 4.8-4.8 6.4l6.4 5.4c3.7-3.4 6.6-8.5 6.6-15.8 0-1.2-.1-2.3-.4-3.5z"/></svg>
+        <span id="googleBtnLabel">Continue with Google</span>
+      </button>
+    </div>
 
     <p class="login-foot">We use your email to sign you in, apply your plan and count invites.</p>
   </div>
