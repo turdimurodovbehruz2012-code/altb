@@ -1,0 +1,7 @@
+Contact: mailto:turdimurodovbehruz2012@gmail.com
+Contact: https://altb-project.vercel.app/abuse.html
+Expires: 2027-12-14T00:00:00Z
+Preferred-Languages: en, uz
+Canonical: https://altb-project.vercel.app/.well-known/security.txt
+Policy: https://altb-project.vercel.app/legal/terms.html
+Acknowledgements: https://altb-project.vercel.app/changelog.html
