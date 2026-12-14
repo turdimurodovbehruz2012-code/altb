@@ -1236,7 +1236,7 @@
 
   /* ---- smoother motion ---- */
   html { scroll-behavior: smooth; }
-  [id] { scroll-margin-top: 80px; }
+  [id] { scroll-margin-top: 96px; }
   .reveal, .reveal-stagger > * { will-change: opacity, transform; }
   .reveal.in-view, .reveal-stagger.in-view > * { will-change: auto; }
 
@@ -2075,9 +2075,21 @@ navBurger.addEventListener("click", () => {
   mobileMenu.classList.toggle("open");
 });
 mobileMenu.querySelectorAll("a").forEach((link) => {
-  link.addEventListener("click", () => {
+  link.addEventListener("click", (event) => {
+    const href = link.getAttribute("href") || "";
+    const id = href.charAt(0) === "#" ? href.slice(1) : "";
+    const target = id ? document.getElementById(id) : null;
+    if (!target) return;
+    event.preventDefault();
     navBurger.classList.remove("open");
     mobileMenu.classList.remove("open");
+    // The menu sits in normal flow, so wait for its height to collapse before
+    // scrolling; otherwise the anchor lands one menu-height too far down.
+    window.setTimeout(() => {
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      target.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+      history.pushState(null, "", href);
+    }, 280);
   });
 });
 
