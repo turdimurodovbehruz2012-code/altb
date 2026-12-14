@@ -77,9 +77,8 @@ services:
           type: web
           name: altb-backend
           property: host
-      # Bo'sh: har tunnel o'z /__altb/abuse sahifasini ko'rsatadi (eski saytga bog'lanmaydi).
-      - key: ABUSE_URL
-        value: ""
+      # Shikoyat manzili ataylab berilmagan: bo'sh bo'lsa har tunnel o'z
+      # /__altb/abuse sahifasini ko'rsatadi (eski saytga bog'lanmaydi).
       - key: RELAY_API_KEY
         fromService:
           type: web
