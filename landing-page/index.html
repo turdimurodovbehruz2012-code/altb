@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -8,6 +8,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <title>ALTB — Localhost, Live in Seconds</title>
 <link rel="canonical" href="https://altb-project.vercel.app/">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<meta name="theme-color" content="#141A22">
 <meta name="description" content="Get your local server online in seconds. ALTB is a desktop tunnel app with live request inspection, replay, and password-protected links.">
 
 <!-- Open Graph / Telegram / Facebook -->
@@ -16,6 +18,7 @@
 <meta property="og:description" content="Share a server running on your computer with a public link in seconds. A desktop app with a live request inspector.">
 <meta property="og:image" content="https://altb-project.vercel.app/og-image.png">
 <meta property="og:url" content="https://altb-project.vercel.app">
+<meta property="og:site_name" content="ALTB">
 
 <!-- Twitter -->
 <meta name="twitter:card" content="summary_large_image">
@@ -30,7 +33,7 @@
     --border: #2E3B4A;
     --text: #E8EDF2;
     --text-dim: #94A3B2;
-    --text-faint: #61707F;
+    --text-faint: #8A99A8;
     --accent: #34D399;
     --accent-dim: rgba(52,211,153,0.14);
     --amber: #F5A524;
@@ -91,7 +94,7 @@
     font-family: inherit;
   }
 
-  @media (max-width: 860px) {
+  @media (max-width: 960px) {
     .nav-links { display: none; }
   }
 
@@ -1010,7 +1013,7 @@
     border-bottom: 1px solid var(--border);
   }
 
-  @media (max-width: 860px) {
+  @media (max-width: 960px) {
     .nav-links { display: none; }
     .nav-burger { display: flex; }
     .mobile-menu { display: flex; }
@@ -1268,13 +1271,186 @@
     .footer-col ul { gap: 0; }
     .final-cta { margin-left: 16px !important; margin-right: 16px !important; }
   }
+
+  /* ================= 2026 POLISH PASS ================= */
+
+  /* brand mark */
+  .brand { display: inline-flex; align-items: center; gap: 9px; text-decoration: none; color: var(--text); }
+  .brand-mark { width: 26px; height: 26px; flex-shrink: 0; display: block; }
+  footer .brand-mark { width: 24px; height: 24px; }
+
+  /* hero: glow + gradient headline */
+  h1 { font-size: clamp(36px, 5.6vw, 58px); }
+  .hero { position: relative; }
+  .hero::before {
+    content: ""; position: absolute; z-index: 0; pointer-events: none;
+    left: 0; right: 0; top: -120px; height: 560px;
+    background:
+      radial-gradient(ellipse at 26% 0%, rgba(52,211,153,0.13), transparent 62%),
+      radial-gradient(ellipse at 84% 10%, rgba(96,165,250,0.07), transparent 60%);
+  }
+  .hero > * { position: relative; z-index: 1; }
+  h1 .grad {
+    background: linear-gradient(100deg, #A7F3D0 0%, #34D399 55%, #6EE7B7 100%);
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent; color: transparent;
+  }
+  @supports not ((-webkit-background-clip: text) or (background-clip: text)) {
+    h1 .grad { color: var(--accent); -webkit-text-fill-color: currentColor; }
+  }
+
+  /* platform availability */
+  .soon-tag {
+    margin-left: auto; font-family: "JetBrains Mono", monospace;
+    font-size: 10px; font-weight: 600; letter-spacing: .02em;
+    color: var(--amber); background: rgba(245,165,36,.12);
+    border: 1px solid rgba(245,165,36,.28);
+    padding: 2px 7px; border-radius: 999px;
+  }
+  .os-note { color: var(--amber); margin-top: 7px; line-height: 1.5; }
+  .get.soon { background: var(--bg-elevated); color: var(--text); border: 1px solid var(--border); }
+  .get.soon:hover { background: #2A3746; }
+  .dropdown-item.soon { color: var(--text-dim); }
+  .tag.soon { color: var(--amber); background: rgba(245,165,36,.12); }
+  .dl-item.soon { border-style: dashed; }
+  .dl-item.soon .dl-meta { color: var(--amber); }
+
+  /* trust strip */
+  .proofbar { list-style: none; display: flex; flex-wrap: wrap; gap: 10px 26px; margin-top: 22px; }
+  .proof { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-dim); }
+  .proof svg { width: 14px; height: 14px; color: var(--accent); flex-shrink: 0; }
+
+  /* preview titlebar */
+  .tb-title { margin-left: 10px; font-size: 12px; font-weight: 600; color: var(--text-dim); }
+  .tb-live { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-family: "JetBrains Mono", monospace; font-size: 11px; color: var(--accent); }
+
+  /* how it works */
+  .how { max-width: 1040px; margin: 96px auto 0; padding: 0 24px; }
+  .how-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; position: relative; margin-top: 0; }
+  .how-grid::before {
+    content: ""; position: absolute; z-index: 0; top: 29px; left: 10%; right: 10%; height: 1px;
+    background: linear-gradient(90deg, transparent, var(--border) 16%, var(--border) 84%, transparent);
+  }
+  .how-step {
+    position: relative; z-index: 1;
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 16px; padding: 22px 22px 24px;
+  }
+  .how-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+  .how-num {
+    font-family: "JetBrains Mono", monospace; font-size: 12px; font-weight: 500;
+    color: var(--accent); background: var(--accent-dim);
+    border: 1px solid rgba(52,211,153,.24);
+    padding: 4px 9px; border-radius: 999px;
+  }
+  .how-icon {
+    width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center;
+    background: var(--bg); border: 1px solid var(--border);
+  }
+  .how-icon svg { width: 17px; height: 17px; stroke: var(--accent); }
+  .how-step h3 { font-size: 16.5px; font-weight: 700; letter-spacing: -.01em; margin-bottom: 8px; }
+  .how-step p { font-size: 13.5px; line-height: 1.6; color: var(--text-dim); min-height: 66px; }
+  .how-time {
+    display: block; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border);
+    font-family: "JetBrains Mono", monospace; font-size: 11px; color: var(--text-faint);
+  }
+  .stack-row {
+    display: flex; align-items: center; gap: 12px 22px; flex-wrap: wrap;
+    margin-top: 26px; padding: 16px 20px;
+    border: 1px dashed var(--border); border-radius: 12px;
+    background: rgba(255,255,255,0.015);
+  }
+  .stack-label { font-size: 13px; color: var(--text-dim); }
+  .stack-chips { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
+  .stack-chips li {
+    font-family: "JetBrains Mono", monospace; font-size: 11.5px; color: var(--text-dim);
+    background: var(--bg-card); border: 1px solid var(--border);
+    padding: 4px 9px; border-radius: 6px;
+  }
+
+  /* section numbering */
+  body { counter-reset: section; }
+  .features-head { counter-increment: section; }
+  .features-eyebrow::before {
+    content: counter(section, decimal-leading-zero);
+    font-family: "JetBrains Mono", monospace; font-size: 11px;
+    color: var(--accent); margin-right: 9px;
+  }
+
+  /* feature card hover fix */
+  .feature-card:hover { background: var(--bg-elevated); border-color: #3A4A5C; }
+
+  /* footer finish */
+  .footer-end { display: inline-flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .footer-gh { display: inline-flex; align-items: center; gap: 7px; color: var(--text-dim); text-decoration: none; font-size: 12.5px; }
+  .footer-gh:hover { color: var(--text); }
+  .footer-gh svg { width: 15px; height: 15px; }
+  .footer-ver { font-family: "JetBrains Mono", monospace; font-size: 11.5px; color: var(--text-faint); }
+
+  /* mobile sticky download bar */
+  .mobile-cta { display: none; }
+  @media (max-width: 600px) {
+    body { padding-bottom: calc(78px + env(safe-area-inset-bottom)); }
+    .mobile-cta {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 70;
+      padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+      background: rgba(20,26,34,.94);
+      backdrop-filter: saturate(150%) blur(12px);
+      border-top: 1px solid var(--border);
+    }
+    .mc-copy { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+    .mc-copy strong { font-size: 14px; font-weight: 800; letter-spacing: -.02em; }
+    .mc-copy span { font-size: 10.5px; color: var(--text-faint); font-family: "JetBrains Mono", monospace; }
+    .mc-btn {
+      background: var(--amber); color: #1A1206; border: none; border-radius: 9px;
+      padding: 11px 16px; font-family: inherit; font-size: 13.5px; font-weight: 700;
+      white-space: nowrap; cursor: pointer; max-width: 62%;
+      overflow: hidden; text-overflow: ellipsis;
+    }
+    .mc-btn:hover { background: #FFB733; }
+  }
+  .mc-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+  @media (max-width: 880px) {
+    .how { margin-top: 72px; }
+    .how-grid { grid-template-columns: 1fr; gap: 14px; margin-top: 0; }
+    .how-grid::before { display: none; }
+    .how-step p { min-height: 0; }
+  }
+  @media (max-width: 600px) {
+    .hero::before { height: 420px; }
+    .proofbar { gap: 8px 18px; }
+    .stack-row { padding: 14px 16px; }
+    .how-step { padding: 20px; }
+    .footer-end { gap: 12px; }
+  }
 </style>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "ALTB",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "Windows",
+  "description": "Share a server running on your computer with a public HTTPS link in seconds, and watch every request arrive in a live inspector.",
+  "url": "https://altb-project.vercel.app/",
+  "downloadUrl": "https://github.com/turdimurodovbehruz2012-code/altb/releases/latest/download/ALTB-Setup.exe",
+  "softwareVersion": "1.0.21",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "license": "https://github.com/turdimurodovbehruz2012-code/altb"
+}
+</script>
 </head>
 <body>
 
 <nav>
-  <div class="logo">ALTB</div>
+  <a class="logo brand" href="/" aria-label="ALTB">
+    <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#34D399"/><path d="M10 25V15a6 6 0 0 1 12 0v10" fill="none" stroke="#0B1117" stroke-width="3.2" stroke-linecap="round"/><circle cx="16" cy="19.2" r="2.2" fill="#0B1117"/></svg>
+    <span>ALTB</span>
+  </a>
   <ul class="nav-links">
+    <li><a href="#how">How it works</a></li>
     <li><a href="#features">Features</a></li>
     <li><a href="#usecases">Use cases</a></li>
     <li><a href="#pricing">Pricing</a></li>
@@ -1292,6 +1468,7 @@
   </div>
 </nav>
 <div class="mobile-menu" id="mobileMenu">
+  <a href="#how">How it works</a>
   <a href="#features">Features</a>
   <a href="#usecases">Use cases</a>
   <a href="#pricing">Pricing</a>
@@ -1300,7 +1477,7 @@
 
 <div class="hero reveal in-view">
   <div class="eyebrow"><span class="signal"></span> Detects your OS automatically</div>
-  <h1>Your Localhost,<br>Live in Seconds.</h1>
+  <h1>Your Localhost,<br><span class="grad">Live in Seconds.</span></h1>
   <p class="sub">Point ALTB at a port and get a working public link right away — no router settings, no config files, no waiting around.</p>
 
   <div class="route" id="download">
@@ -1313,11 +1490,11 @@
         </button>
         <button class="platform" data-os="mac" aria-pressed="false">
           <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.572-2.27 1.206-2.98.804-.94 2.142-1.64 3.248-1.68.03.13.05.28.05.43zm4.565 15.71c-.03.07-.463 1.58-1.518 3.12-.945 1.34-1.94 2.71-3.43 2.71-1.517 0-1.9-.88-3.63-.88-1.698 0-2.302.91-3.67.91-1.377 0-2.332-1.26-3.428-2.8-1.287-1.82-2.323-4.63-2.323-7.28 0-4.28 2.797-6.55 5.552-6.55 1.448 0 2.675.95 3.6.95.865 0 2.222-1.01 3.902-1.01.63 0 2.958.06 4.51 2.22-.116.07-2.678 1.53-2.678 4.73 0 3.61 3.185 4.88 3.113 4.88z"/></svg>
-          macOS<span class="detected-tag"></span>
+          macOS<span class="soon-tag">Soon</span>
         </button>
         <button class="platform" data-os="linux" aria-pressed="false">
           <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.5 2c-1.5 0-2.5 1.5-2.5 3.5 0 1.2.4 2 .5 3-1 .5-2 1.5-2.5 3-.5 1.5-.5 3-1.5 4-1 1-1.5 2-1 3.5.5 1.5 2 2 3.5 1.5.8-.3 1.3-.7 2-.7s1.2.4 2 .7c1.5.5 3 0 3.5-1.5.5-1.5 0-2.5-1-3.5-1-1-1-2.5-1.5-4-.5-1.5-1.5-2.5-2.5-3 .1-1 .5-1.8.5-3C15 3.5 14 2 12.5 2z"/></svg>
-          Linux<span class="detected-tag"></span>
+          Linux<span class="soon-tag">Soon</span>
         </button>
       </div>
       <button class="get" id="mainDownloadBtn">
@@ -1325,7 +1502,8 @@
         <span id="mainOsLabel">Download for Windows</span>
       </button>
       <div class="meta">Free · <span id="detectedLabel">—</span> detected</div>
-      <div class="meta" style="margin-top:6px; font-size:11.5px;">Windows: portable — no install needed · <a href="https://github.com/turdimurodovbehruz2012-code/altb/releases/latest/download/ALTB-Setup.exe?v=1.0.13" style="color:var(--accent);text-decoration:underline;">installer (.exe)</a></div>
+      <div class="meta os-note" id="osNote" hidden>Windows build available today · macOS &amp; Linux coming soon.</div>
+      <div class="meta" style="margin-top:6px; font-size:11.5px;">Windows: portable — no install needed · <a href="https://github.com/turdimurodovbehruz2012-code/altb/releases/latest/download/ALTB-Setup.exe?v=1.0.21" style="color:var(--accent);text-decoration:underline;">installer (.exe)</a></div>
       <button class="btn-caret" id="caretBtn" hidden></button>
       <div class="dropdown" id="dropdown" hidden></div>
     </div>
@@ -1358,6 +1536,13 @@
     <a href="cli-docs.html">CLI docs</a>
     <a href="#" data-open-downloads>All downloads</a>
   </div>
+
+  <ul class="proofbar" aria-label="Product highlights">
+    <li class="proof"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>HTTPS on every tunnel</li>
+    <li class="proof"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>No port forwarding</li>
+    <li class="proof"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Free to start</li>
+    <li class="proof"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Open source</li>
+  </ul>
 </div>
 
 <div class="preview reveal">
@@ -1365,6 +1550,8 @@
     <span class="tb-dot red"></span>
     <span class="tb-dot yellow"></span>
     <span class="tb-dot green"></span>
+    <span class="tb-title">ALTB</span>
+    <span class="tb-live"><span class="signal" style="width:6px;height:6px;"></span>live</span>
   </div>
   <div class="preview-body">
     <div class="preview-sidebar">
@@ -1384,6 +1571,53 @@
       </div>
       <div id="requestFeed"></div>
     </div>
+  </div>
+</div>
+
+<div class="how reveal" id="how">
+  <div class="features-head">
+    <div class="features-eyebrow">How it works</div>
+    <h2>From port to public link in three steps.</h2>
+    <p>No config files, no dashboard maze. The whole setup takes about a minute.</p>
+  </div>
+
+  <div class="how-grid reveal-stagger">
+    <div class="how-step">
+      <div class="how-top">
+        <span class="how-num">01</span>
+        <span class="how-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 21h16"/></svg></span>
+      </div>
+      <h3>Install &amp; sign in</h3>
+      <p>Download the Windows app and sign in with Google. The relay connection is ready in the background.</p>
+      <span class="how-time">~1 minute</span>
+    </div>
+
+    <div class="how-step">
+      <div class="how-top">
+        <span class="how-num">02</span>
+        <span class="how-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3"/><path d="M13 15h4"/></svg></span>
+      </div>
+      <h3>Pick a port</h3>
+      <p>Choose the port your server is running on and the ALTB address you want to share.</p>
+      <span class="how-time">~10 seconds</span>
+    </div>
+
+    <div class="how-step">
+      <div class="how-top">
+        <span class="how-num">03</span>
+        <span class="how-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span>
+      </div>
+      <h3>Share the link</h3>
+      <p>Send the HTTPS link. Requests appear in the live inspector the moment they arrive.</p>
+      <span class="how-time">instant</span>
+    </div>
+  </div>
+
+  <div class="stack-row">
+    <span class="stack-label">Works with any stack that speaks HTTP.</span>
+    <ul class="stack-chips" data-no-i18n>
+      <li>Node.js</li><li>Next.js</li><li>Vite</li><li>React</li><li>Django</li><li>Laravel</li><li>Go</li><li>Docker</li>
+    </ul>
   </div>
 </div>
 
@@ -1618,7 +1852,10 @@ document.querySelectorAll(".faq-item").forEach((item) => {
 <footer>
   <div class="footer-top">
     <div class="footer-brand">
-      <div class="logo">ALTB</div>
+      <a class="logo brand" href="/" aria-label="ALTB">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#34D399"/><path d="M10 25V15a6 6 0 0 1 12 0v10" fill="none" stroke="#0B1117" stroke-width="3.2" stroke-linecap="round"/><circle cx="16" cy="19.2" r="2.2" fill="#0B1117"/></svg>
+        <span>ALTB</span>
+      </a>
       <p>Share a server from your own machine with a public link.</p>
     </div>
     <div class="footer-cols">
@@ -1653,38 +1890,61 @@ document.querySelectorAll(".faq-item").forEach((item) => {
   </div>
   <div class="footer-bottom">
     <span class="copyright">© 2026 ALTB. All rights reserved.</span>
-    
+    <div class="footer-end" data-no-i18n>
+      <a class="footer-gh" href="https://github.com/turdimurodovbehruz2012-code/altb" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.73.5.5 5.73.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.39-5.25 5.68.41.35.78 1.05.78 2.12 0 1.53-.01 2.77-.01 3.15 0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.73 18.27.5 12 .5z"/></svg>
+        GitHub
+      </a>
+      <span class="footer-ver">v1.0.21</span>
+    </div>
   </div>
 </footer>
+
+<div class="mobile-cta" id="mobileCta">
+  <div class="mc-copy">
+    <strong>ALTB</strong>
+    <span>Free to start</span>
+  </div>
+  <button class="mc-btn" id="mobileDownloadBtn">
+    <span id="mobileOsLabel">Download</span>
+  </button>
+</div>
 
 <script>
 /**
  * jprq — Smart Download Button + OS Detection
  * ---------------------------------------------------
  */
+const RELEASES_URL = "https://github.com/turdimurodovbehruz2012-code/altb/releases";
 const OS_DATA = {
   windows: {
     label: "Windows",
     downloadLabel: "Download for Windows",
-    url: "https://github.com/turdimurodovbehruz2012-code/altb/releases/latest/download/ALTB-Portable.exe?v=1.0.13",
+    available: true,
+    url: "https://github.com/turdimurodovbehruz2012-code/altb/releases/latest/download/ALTB-Portable.exe?v=1.0.21",
     icon: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5L10.5 4.4V11.3H3V5.5M11.4 4.3L21 3V11.2H11.4V4.3M3 12.3H10.5V19.2L3 18.1V12.3M11.4 12.3H21V20.6L11.4 19.3V12.3Z"/></svg>`
   },
   windowsSetup: {
     label: "Windows (installer)",
     downloadLabel: "Windows installer (.exe)",
-    url: "https://github.com/turdimurodovbehruz2012-code/altb/releases/latest/download/ALTB-Setup.exe?v=1.0.13",
+    available: true,
+    url: "https://github.com/turdimurodovbehruz2012-code/altb/releases/latest/download/ALTB-Setup.exe?v=1.0.21",
     icon: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5L10.5 4.4V11.3H3V5.5M11.4 4.3L21 3V11.2H11.4V4.3M3 12.3H10.5V19.2L3 18.1V12.3M11.4 12.3H21V20.6L11.4 19.3V12.3Z"/></svg>`
   },
   mac: {
     label: "macOS",
     downloadLabel: "Download for Mac",
-    url: "https://github.com/turdimurodovbehruz2012-code/altb/releases/latest/download/ALTB.dmg",
+    soonLabel: "macOS — coming soon",
+    available: false,
+    url: RELEASES_URL,
     icon: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.572-2.27 1.206-2.98.804-.94 2.142-1.64 3.248-1.68.03.13.05.28.05.43zm4.565 15.71c-.03.07-.463 1.58-1.518 3.12-.945 1.34-1.94 2.71-3.43 2.71-1.517 0-1.9-.88-3.63-.88-1.698 0-2.302.91-3.67.91-1.377 0-2.332-1.26-3.428-2.8-1.287-1.82-2.323-4.63-2.323-7.28 0-4.28 2.797-6.55 5.552-6.55 1.448 0 2.675.95 3.6.95.865 0 2.222-1.01 3.902-1.01.63 0 2.958.06 4.51 2.22-.116.07-2.678 1.53-2.678 4.73 0 3.61 3.185 4.88 3.113 4.88z"/></svg>`
   },
   linux: {
     label: "Linux",
     downloadLabel: "Download for Linux",
-    url: "https://github.com/turdimurodovbehruz2012-code/altb/releases/latest/download/ALTB.AppImage",
+    soonLabel: "Linux — coming soon",
+    available: false,
+    url: RELEASES_URL,
     icon: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.5 2c-1.5 0-2.5 1.5-2.5 3.5 0 1.2.4 2 .5 3-1 .5-2 1.5-2.5 3-.5 1.5-.5 3-1.5 4-1 1-1.5 2-1 3.5.5 1.5 2 2 3.5 1.5.8-.3 1.3-.7 2-.7s1.2.4 2 .7c1.5.5 3 0 3.5-1.5.5-1.5 0-2.5-1-3.5-1-1-1-2.5-1.5-4-.5-1.5-1.5-2.5-2.5-3 .1-1 .5-1.8.5-3C15 3.5 14 2 12.5 2z"/></svg>`
   }
 };
@@ -1698,29 +1958,44 @@ function detectOS() {
   return "windows";
 }
 
+function labelFor(data) {
+  return data.available ? data.downloadLabel : (data.soonLabel || data.downloadLabel);
+}
+
+function openDownloadsSheet() {
+  if (typeof window.ALTB_OPEN_SHEET === "function") window.ALTB_OPEN_SHEET("downloads");
+  else window.location.href = RELEASES_URL;
+}
+
+function goDownload(data) {
+  if (!data.available) { openDownloadsSheet(); return; }
+  window.location.href = data.url;
+}
+
 const detected = detectOS();
+const initial = OS_DATA[detected].available ? detected : "windows";
 
-document.getElementById("mainOsIcon").innerHTML = OS_DATA[detected].icon;
-document.getElementById("mainOsLabel").textContent = OS_DATA[detected].downloadLabel;
+document.getElementById("mainOsIcon").innerHTML = OS_DATA[initial].icon;
+document.getElementById("mainOsLabel").textContent = labelFor(OS_DATA[initial]);
 document.getElementById("detectedLabel").textContent = OS_DATA[detected].label;
-document.getElementById("navOsIcon").innerHTML = OS_DATA[detected].icon;
-document.getElementById("ctaOsIcon").innerHTML = OS_DATA[detected].icon;
-document.getElementById("ctaOsLabel").textContent = OS_DATA[detected].downloadLabel;
+document.getElementById("navOsIcon").innerHTML = OS_DATA[initial].icon;
+document.getElementById("ctaOsIcon").innerHTML = OS_DATA[initial].icon;
+document.getElementById("ctaOsLabel").textContent = OS_DATA[initial].downloadLabel;
+if (!OS_DATA[detected].available) document.getElementById("osNote").hidden = false;
 
-[document.getElementById("mainDownloadBtn"), document.getElementById("navDownloadBtn"), document.getElementById("ctaDownloadBtn")].forEach(btn => {
-  btn.addEventListener("click", () => { window.location.href = OS_DATA[detected].url; });
+[document.getElementById("mainDownloadBtn"), document.getElementById("navDownloadBtn"), document.getElementById("ctaDownloadBtn"), document.getElementById("mobileDownloadBtn")].forEach(btn => {
+  if (btn) btn.addEventListener("click", () => goDownload(OS_DATA[initial]));
 });
 
 const dropdown = document.getElementById("dropdown");
 Object.entries(OS_DATA).forEach(([key, data]) => {
   const item = document.createElement("button");
-  item.className = "dropdown-item";
-  item.innerHTML = `
-    <span class="os-icon">${data.icon}</span>
-    <span>${data.downloadLabel}</span>
-    ${key === detected ? '<span class="tag">Recommended</span>' : ""}
-  `;
-  item.addEventListener("click", () => { window.location.href = data.url; });
+  item.className = "dropdown-item" + (data.available ? "" : " soon");
+  const tag = data.available
+    ? (key === initial ? '<span class="tag">Recommended</span>' : "")
+    : '<span class="tag soon">Soon</span>';
+  item.innerHTML = `<span class="os-icon">${data.icon}</span><span>${data.downloadLabel}</span>${tag}`;
+  item.addEventListener("click", () => goDownload(data));
   dropdown.appendChild(item);
 });
 
@@ -1812,25 +2087,25 @@ mobileMenu.querySelectorAll("a").forEach((link) => {
   const buttons = document.querySelectorAll(".platform");
   if (!buttons.length || typeof OS_DATA === "undefined") return;
 
-  let current = detected;
+  let current = initial;
 
   function apply(os) {
     current = os;
+    const data = OS_DATA[os];
     buttons.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.os === os)));
-    document.getElementById("mainOsLabel").textContent = OS_DATA[os].downloadLabel;
-    document.getElementById("detectedLabel").textContent = OS_DATA[os].label;
+    document.getElementById("mainOsLabel").textContent = labelFor(data);
+    document.getElementById("mainDownloadBtn").classList.toggle("soon", !data.available);
   }
 
   const tag = document.querySelector('.platform[data-os="' + detected + '"] .detected-tag');
   if (tag) tag.textContent = "detected";
 
-  buttons.forEach(b => b.addEventListener("click", () => apply(b.dataset.os)));
-  apply(detected);
+  apply(initial);
 
   const main = document.getElementById("mainDownloadBtn");
   const fresh = main.cloneNode(true);
   main.parentNode.replaceChild(fresh, main);
-  fresh.addEventListener("click", () => { window.location.href = OS_DATA[current].url; });
+  fresh.addEventListener("click", () => goDownload(OS_DATA[current]));
   buttons.forEach(b => b.addEventListener("click", () => apply(b.dataset.os)));
 })();
 
@@ -1873,6 +2148,7 @@ function initSheets() {
     if (f) f.focus();
     document.body.style.overflow = "hidden";
   }
+  window.ALTB_OPEN_SHEET = open;
 
   function close() {
     if (!openSheet) return;
@@ -1913,12 +2189,13 @@ function initSheets() {
   /* all downloads sheet */
   const dlList = document.getElementById("dlList");
   if (dlList && typeof OS_DATA !== "undefined") {
-    const sizes = { windows: "79 MB · portable", windowsSetup: "79 MB · setup .exe", mac: "82 MB · .dmg", linux: "80 MB · .AppImage" };
+    const sizes = { windows: "79 MB · portable", windowsSetup: "79 MB · setup .exe" };
     Object.entries(OS_DATA).forEach(([key, data]) => {
       const a = document.createElement("a");
-      a.className = "dl-item";
+      a.className = "dl-item" + (data.available ? "" : " soon");
       a.href = data.url;
-      a.innerHTML = `<span style="display:flex">${data.icon}</span>${data.label}<span class="dl-meta">${sizes[key] || ""}</span>`;
+      a.innerHTML = `<span style="display:flex">${data.icon}</span>${data.label}<span class="dl-meta">${data.available ? (sizes[key] || "") : "Soon"}</span>`;
+      if (!data.available) a.setAttribute("title", "Coming soon");
       dlList.appendChild(a);
     });
   }
@@ -1969,11 +2246,12 @@ if (document.readyState === "loading") {
   <h3 id="dlTitle">All downloads</h3>
   <p class="sheet-lede">Every build comes from the same release, published automatically.</p>
   <div class="dl-list" id="dlList"></div>
+  <p class="sheet-foot">Windows builds are available today. macOS and Linux are coming soon.</p>
   <p class="sheet-foot">Or install the CLI: <code>npm install -g altb-cli</code></p>
 </div>
 
 <!-- ALTB-I18N-START -->
-<script>window.ALTB_DICT={"ALTB — Localhost, Live in Seconds":"ALTB — Localhost bir necha soniyada onlayn","Features":"Imkoniyatlar","Use cases":"Qo'llanilishi","Pricing":"Narxlar","FAQ":"Savol-javob","Download for":"Yuklab olish","Toggle menu":"Menyuni ochish","Detects your OS automatically":"Tizimingizni o'zi aniqlaydi","Your Localhost,":"Localhost'ingiz,","Live in Seconds.":"bir necha soniyada onlayn.","Point ALTB at a port and get a working public link right away — no router settings, no config files, no waiting around.":"ALTB'ga portni ko'rsating va darhol ishlaydigan ochiq havolani oling. Router sozlamalari ham, konfiguratsiya fayllari ham, kutish ham shart emas.","your machine":"sizning kompyuteringiz","Choose your operating system":"Operatsion tizimni tanlang","Free ·":"Bepul ·","detected":"aniqlandi","live":"faol","Anyone with this link reaches the port you chose. Close the app and the link goes dark.":"Bu havolaga ega bo'lgan har kim siz tanlagan portga kira oladi. Ilovani yopsangiz, havola o'chadi.","Prefer the terminal?":"Terminalni afzal ko'rasizmi?","CLI docs":"CLI hujjatlari","All downloads":"Barcha yuklamalar","Tunnels":"Tunnellar","Requests":"So'rovlar","Live Requests":"Jonli so'rovlar","Everything a tunnel needs. Nothing it doesn't.":"Tunnel uchun kerak bo'lgan hamma narsa. Ortiqchasi yo'q.","Built for the moment you need localhost online — and want to watch exactly what happens next.":"Localhost'ingizni onlayn qilish kerak bo'lgan lahza uchun yaratilgan. Keyin nima bo'lishini aniq ko'rib turasiz.","Instant public URL":"Bir zumda ochiq havola","One click opens a secure tunnel through the ALTB relay — no port forwarding, no router config.":"Bir bosishda ALTB relay orqali xavfsiz tunnel ochiladi. Port yo'naltirish ham, router sozlamasi ham kerak emas.","Live in seconds":"Soniyalarda ishga tushadi","See every request":"Har bir so'rovni ko'ring","A live inspector streams each request as it hits your tunnel — method, path, status, and timing.":"Jonli inspektor tunnelingizga kelgan har bir so'rovni darhol ko'rsatadi: metod, yo'l, status va vaqt.","Password protection":"Parol bilan himoya","Lock a tunnel behind a username and password, so only the people you share it with can open it. Available on Pro.":"Tunnelni login va parol bilan yoping, shunda uni faqat siz ulashgan odamlar ocha oladi. Pro tarifida mavjud.","Replay any request":"Istalgan so'rovni qayta yuboring","Send a captured request to your local server again with one click. Ideal for debugging webhooks. Available on Pro.":"Qayd etilgan so'rovni bir bosishda mahalliy serveringizga qayta yuboring. Webhook'larni sozlash uchun qulay. Pro tarifida mavjud.","One command, a dozen situations.":"Bitta buyruq, o'nlab vaziyat.","Wherever localhost needs to leave your machine, ALTB gets it there.":"Localhost kompyuteringizdan tashqariga chiqishi kerak bo'lgan har qanday joyda ALTB yordam beradi.","Most common":"Eng ko'p uchraydi","Sharing work-in-progress with a client":"Tugallanmagan ishni mijozga ko'rsatish","Show a live build running on your machine without deploying — no staging server, no waiting on CI.":"Kompyuteringizda ishlayotgan versiyani deploy qilmasdan ko'rsating: sinov serveri ham, CI kutish ham kerak emas.","Testing webhooks locally":"Webhook'larni lokal sinash","Point Stripe, Telegram, or GitHub webhooks at your machine and watch every payload arrive live.":"Stripe, Telegram yoki GitHub webhook'larini kompyuteringizga yo'naltiring va har bir ma'lumot jonli kelishini kuzating.","Mobile device testing":"Telefonda sinash","Open your local dev server on a real phone over the internet, no matter which wifi it's on.":"Mahalliy serveringizni haqiqiy telefonda internet orqali oching, u qaysi wifi'da bo'lishidan qat'i nazar.","Free to start. Fair as you grow.":"Bepul boshlang. O'sganingiz sayin adolatli.","No credit card for the first tunnel. Pay only when ALTB becomes part of your workflow.":"Birinchi tunnel uchun karta kerak emas. ALTB ish jarayoningizning bir qismiga aylangandagina to'laysiz.","Free":"Bepul","/forever":"/doimiy","/month":"/oy","For trying things out and personal projects.":"Sinab ko'rish va shaxsiy loyihalar uchun.","Get started":"Boshlash","7 ALTB addresses (*.altb.bbroot.com)":"7 ta ALTB manzil (*.altb.bbroot.com)","Live request inspector":"Jonli so'rovlar inspektori","Support by email":"Email orqali yordam","Most popular":"Eng ommabop","For developers shipping demos and client work weekly.":"Har hafta demo va mijoz ishlarini topshiradigan dasturchilar uchun.","Upgrade to Pro":"Pro'ga o'tish","Custom domain":"O'z domeningiz","Request replay & export":"So'rovni qayta yuborish va eksport","Password-protected tunnels":"Parol bilan himoyalangan tunnellar","For teams sharing tunnels across a project.":"Loyiha bo'yicha tunnellarni birga ishlatadigan jamoalar uchun.","Contact us":"Biz bilan bog'laning","Unlimited tunnels":"Cheksiz tunnellar","Everything in Pro":"Pro'dagi hamma narsa","Shared workspace (coming soon)":"Umumiy workspace (tez orada)","Roles and SSO (coming soon)":"Rollar va SSO (tez orada)","Questions, answered.":"Savollaringizga javob.","Still unsure about something? The CLI docs cover the rest.":"Biror narsa hali noaniqmi? Qolganini CLI hujjatlarida topasiz.","Do I need to install anything?":"Biror narsa o'rnatish kerakmi?","The desktop app is a regular Windows installer. Install it, sign in, and pick the port you want to share. The ALTB relay and HTTPS are handled for you — no Node.js, no extra helper, no router setup.":"Desktop ilova Windows uchun oddiy o'rnatuvchi. Uni o'rnating, kiring va ulashmoqchi bo'lgan portni tanlang. ALTB relay va HTTPS o'zi hal qilinadi — Node.js ham, qo'shimcha yordamchi ham, router sozlamasi ham kerak emas.","Who can open my tunnel?":"Tunnelimni kim ocha oladi?","Anyone who has the link. Free addresses are readable names you pick (yourname.altb.bbroot.com), so treat them as public. On Pro you can add a password, so only people you give it to can get in.":"Havolaga ega bo'lgan har kim. Bepul manzillar o'zingiz tanlagan o'qiladigan nomlardan iborat (ismingiz.altb.bbroot.com), shuning uchun ularni ochiq deb hisoblang. Pro tarifida parol qo'yish mumkin, shunda faqat parolni bilganlar kira oladi.","Can I use my own domain?":"O'z domenimdan foydalana olamanmi?","What happens if I close the app mid-tunnel?":"Tunnel ochiqligida ilovani yopsam nima bo'ladi?","Closing the window keeps your tunnels running from the system tray. Quit ALTB from the tray (or stop the CLI) and the tunnels close with it.":"Oynani yopsangiz, tunnellar tizim tray'ida ishlashda davom etadi. ALTB'ni tray'dan o'chirsangiz (yoki CLI'ni to'xtatsangiz), tunnellar ham yopiladi.","Your localhost, one tunnel away.":"Localhost'ingiz bitta tunnel narida.","Free forever plan. No credit card. Ready in under a minute.":"Doimiy bepul tarif. Karta kerak emas. Bir daqiqadan kamda tayyor.","Share a server from your own machine with a public link.":"O'z kompyuteringizdagi serverni ochiq havola bilan ulashing.","Product":"Mahsulot","Changelog":"O'zgarishlar tarixi","Company":"Kompaniya","What it does":"Nima qiladi","Source":"Manba kodi","Contact":"Aloqa","Legal":"Huquqiy","Privacy":"Maxfiylik","Terms":"Shartlar","© 2026 ALTB. All rights reserved.":"© 2026 ALTB. Barcha huquqlar himoyalangan.","Close":"Yopish","Getting Pro":"Pro olish","Card payments aren't automated yet, so this takes one message. It's quick.":"Karta to'lovi hali avtomatik emas, shuning uchun bu bitta xabar bilan hal bo'ladi. Tez.","Send $5":"$5 yuboring","for the month to the card below.":"bir oy uchun pastdagi kartaga.","Message us":"Bizga yozing","with the email you'll use in ALTB.":"ALTB'da ishlatadigan email'ingiz bilan.","You get a":"Siz","license key":"litsenziya kalitini","— paste it into Settings → License key.":"olasiz va uni Sozlamalar → Litsenziya kaliti maydoniga qo'yasiz.","Card":"Karta","Copy":"Nusxalash","Copied":"Nusxalandi","Prefer not to pay? Invite 3 friends and Pro is free for a month.":"To'lashni xohlamaysizmi? 3 do'stingizni taklif qiling, Pro bir oy bepul bo'ladi.","Every build comes from the same release, published automatically.":"Har bir versiya bir xil reliz'dan, avtomatik e'lon qilinadi.","Or install the CLI:":"Yoki CLI'ni o'rnating:","Recommended":"Tavsiya etiladi","Report abuse":"Shikoyat qilish","I can't sign in with Google. What should I do?":"Google bilan kira olmayapman. Nima qilishim kerak?","The ALTB Google app is published, so any Google account can sign in. If you still see “Access blocked”, allow cookies for accounts.google.com, leave incognito mode, or ask your Google Workspace admin to permit the app.":"ALTB Google ilovasi e'lon qilingan, shuning uchun istalgan Google hisobi bilan kirish mumkin. Agar baribir “Access blocked” ko'rsangiz, accounts.google.com uchun cookie'larni yoqing, inkognito rejimidan chiqing yoki Google Workspace administratoringizdan ilovaga ruxsat so'rang.","Why does the first connection take a while?":"Nega birinchi ulanish biroz vaqt oladi?","The free cloud server sleeps after 15 minutes without traffic. The first request after that wakes it up and can take up to a minute. Just wait and try again.":"Bepul bulut serveri 15 daqiqa harakatsizlikdan keyin uxlab qoladi. Shundan keyingi birinchi so'rov uni uyg'otadi va bir daqiqagacha cho'zilishi mumkin. Bir oz kutib, qayta urinib ko'ring.","How many addresses do I get for free?":"Bepul nechta manzil olaman?","Every account gets 7 free *.altb.bbroot.com addresses. You can manage them in Settings: copy, open, show a QR code, set a default, or delete.":"Har bir akkaunt 7 ta bepul *.altb.bbroot.com manziliga ega. Ularni Sozlamalar bo'limida boshqarasiz: nusxalash, ochish, QR kod ko'rsatish, asosiy qilish yoki o'chirish.","Custom domains are a Pro feature. In Settings, connect Cloudflare once (ALTB downloads the helper for you), then turn off \"Use an ALTB address\" in New tunnel and enter your domain. Free accounts get 7 free *.altb.bbroot.com addresses instead.":"O'z domeni Pro imkoniyati. Sozlamalarda Cloudflare'ni bir marta ulang (ALTB yordamchi dasturni o'zi yuklab oladi), so'ng Yangi tunnelda \"ALTB manzilidan foydalanish\"ni o'chirib, domeningizni kiriting. Bepul hisobda 7 ta bepul *.altb.bbroot.com manzili bor."};window.ALTB_KEEP=["ALTB","Windows","macOS","Linux","GET","POST","/api/session","/webhooks/stripe","/assets/app.css","https://sunny-fox-42.altb.bbroot.com","altb relay","altb http 3000","tunnel ready →","Pro","Team","78 MB · .exe","82 MB · .dmg","80 MB · .AppImage","🌐 UZ","🌐 EN"];window.ALTB_PATTERNS=[["^Download for (.+)$","$1 uchun yuklab olish"],["^(\\d+) active tunnels?$","$1 ta faol tunnel"]];</script>
+<script>window.ALTB_DICT={"ALTB — Localhost, Live in Seconds":"ALTB — Localhost bir necha soniyada onlayn","Features":"Imkoniyatlar","Use cases":"Qo'llanilishi","Pricing":"Narxlar","FAQ":"Savol-javob","Download for":"Yuklab olish","Toggle menu":"Menyuni ochish","Detects your OS automatically":"Tizimingizni o'zi aniqlaydi","Your Localhost,":"Localhost'ingiz,","Live in Seconds.":"bir necha soniyada onlayn.","Point ALTB at a port and get a working public link right away — no router settings, no config files, no waiting around.":"ALTB'ga portni ko'rsating va darhol ishlaydigan ochiq havolani oling. Router sozlamalari ham, konfiguratsiya fayllari ham, kutish ham shart emas.","your machine":"sizning kompyuteringiz","Choose your operating system":"Operatsion tizimni tanlang","Free ·":"Bepul ·","detected":"aniqlandi","live":"faol","Anyone with this link reaches the port you chose. Close the app and the link goes dark.":"Bu havolaga ega bo'lgan har kim siz tanlagan portga kira oladi. Ilovani yopsangiz, havola o'chadi.","Prefer the terminal?":"Terminalni afzal ko'rasizmi?","CLI docs":"CLI hujjatlari","All downloads":"Barcha yuklamalar","Tunnels":"Tunnellar","Requests":"So'rovlar","Live Requests":"Jonli so'rovlar","Everything a tunnel needs. Nothing it doesn't.":"Tunnel uchun kerak bo'lgan hamma narsa. Ortiqchasi yo'q.","Built for the moment you need localhost online — and want to watch exactly what happens next.":"Localhost'ingizni onlayn qilish kerak bo'lgan lahza uchun yaratilgan. Keyin nima bo'lishini aniq ko'rib turasiz.","Instant public URL":"Bir zumda ochiq havola","One click opens a secure tunnel through the ALTB relay — no port forwarding, no router config.":"Bir bosishda ALTB relay orqali xavfsiz tunnel ochiladi. Port yo'naltirish ham, router sozlamasi ham kerak emas.","Live in seconds":"Soniyalarda ishga tushadi","See every request":"Har bir so'rovni ko'ring","A live inspector streams each request as it hits your tunnel — method, path, status, and timing.":"Jonli inspektor tunnelingizga kelgan har bir so'rovni darhol ko'rsatadi: metod, yo'l, status va vaqt.","Password protection":"Parol bilan himoya","Lock a tunnel behind a username and password, so only the people you share it with can open it. Available on Pro.":"Tunnelni login va parol bilan yoping, shunda uni faqat siz ulashgan odamlar ocha oladi. Pro tarifida mavjud.","Replay any request":"Istalgan so'rovni qayta yuboring","Send a captured request to your local server again with one click. Ideal for debugging webhooks. Available on Pro.":"Qayd etilgan so'rovni bir bosishda mahalliy serveringizga qayta yuboring. Webhook'larni sozlash uchun qulay. Pro tarifida mavjud.","One command, a dozen situations.":"Bitta buyruq, o'nlab vaziyat.","Wherever localhost needs to leave your machine, ALTB gets it there.":"Localhost kompyuteringizdan tashqariga chiqishi kerak bo'lgan har qanday joyda ALTB yordam beradi.","Most common":"Eng ko'p uchraydi","Sharing work-in-progress with a client":"Tugallanmagan ishni mijozga ko'rsatish","Show a live build running on your machine without deploying — no staging server, no waiting on CI.":"Kompyuteringizda ishlayotgan versiyani deploy qilmasdan ko'rsating: sinov serveri ham, CI kutish ham kerak emas.","Testing webhooks locally":"Webhook'larni lokal sinash","Point Stripe, Telegram, or GitHub webhooks at your machine and watch every payload arrive live.":"Stripe, Telegram yoki GitHub webhook'larini kompyuteringizga yo'naltiring va har bir ma'lumot jonli kelishini kuzating.","Mobile device testing":"Telefonda sinash","Open your local dev server on a real phone over the internet, no matter which wifi it's on.":"Mahalliy serveringizni haqiqiy telefonda internet orqali oching, u qaysi wifi'da bo'lishidan qat'i nazar.","Free to start. Fair as you grow.":"Bepul boshlang. O'sganingiz sayin adolatli.","No credit card for the first tunnel. Pay only when ALTB becomes part of your workflow.":"Birinchi tunnel uchun karta kerak emas. ALTB ish jarayoningizning bir qismiga aylangandagina to'laysiz.","Free":"Bepul","/forever":"/doimiy","/month":"/oy","For trying things out and personal projects.":"Sinab ko'rish va shaxsiy loyihalar uchun.","Get started":"Boshlash","7 ALTB addresses (*.altb.bbroot.com)":"7 ta ALTB manzil (*.altb.bbroot.com)","Live request inspector":"Jonli so'rovlar inspektori","Support by email":"Email orqali yordam","Most popular":"Eng ommabop","For developers shipping demos and client work weekly.":"Har hafta demo va mijoz ishlarini topshiradigan dasturchilar uchun.","Upgrade to Pro":"Pro'ga o'tish","Custom domain":"O'z domeningiz","Request replay & export":"So'rovni qayta yuborish va eksport","Password-protected tunnels":"Parol bilan himoyalangan tunnellar","For teams sharing tunnels across a project.":"Loyiha bo'yicha tunnellarni birga ishlatadigan jamoalar uchun.","Contact us":"Biz bilan bog'laning","Unlimited tunnels":"Cheksiz tunnellar","Everything in Pro":"Pro'dagi hamma narsa","Shared workspace (coming soon)":"Umumiy workspace (tez orada)","Roles and SSO (coming soon)":"Rollar va SSO (tez orada)","Questions, answered.":"Savollaringizga javob.","Still unsure about something? The CLI docs cover the rest.":"Biror narsa hali noaniqmi? Qolganini CLI hujjatlarida topasiz.","Do I need to install anything?":"Biror narsa o'rnatish kerakmi?","The desktop app is a regular Windows installer. Install it, sign in, and pick the port you want to share. The ALTB relay and HTTPS are handled for you — no Node.js, no extra helper, no router setup.":"Desktop ilova Windows uchun oddiy o'rnatuvchi. Uni o'rnating, kiring va ulashmoqchi bo'lgan portni tanlang. ALTB relay va HTTPS o'zi hal qilinadi — Node.js ham, qo'shimcha yordamchi ham, router sozlamasi ham kerak emas.","Who can open my tunnel?":"Tunnelimni kim ocha oladi?","Anyone who has the link. Free addresses are readable names you pick (yourname.altb.bbroot.com), so treat them as public. On Pro you can add a password, so only people you give it to can get in.":"Havolaga ega bo'lgan har kim. Bepul manzillar o'zingiz tanlagan o'qiladigan nomlardan iborat (ismingiz.altb.bbroot.com), shuning uchun ularni ochiq deb hisoblang. Pro tarifida parol qo'yish mumkin, shunda faqat parolni bilganlar kira oladi.","Can I use my own domain?":"O'z domenimdan foydalana olamanmi?","What happens if I close the app mid-tunnel?":"Tunnel ochiqligida ilovani yopsam nima bo'ladi?","Closing the window keeps your tunnels running from the system tray. Quit ALTB from the tray (or stop the CLI) and the tunnels close with it.":"Oynani yopsangiz, tunnellar tizim tray'ida ishlashda davom etadi. ALTB'ni tray'dan o'chirsangiz (yoki CLI'ni to'xtatsangiz), tunnellar ham yopiladi.","Your localhost, one tunnel away.":"Localhost'ingiz bitta tunnel narida.","Free forever plan. No credit card. Ready in under a minute.":"Doimiy bepul tarif. Karta kerak emas. Bir daqiqadan kamda tayyor.","Share a server from your own machine with a public link.":"O'z kompyuteringizdagi serverni ochiq havola bilan ulashing.","Product":"Mahsulot","Changelog":"O'zgarishlar tarixi","Company":"Kompaniya","What it does":"Nima qiladi","Source":"Manba kodi","Contact":"Aloqa","Legal":"Huquqiy","Privacy":"Maxfiylik","Terms":"Shartlar","© 2026 ALTB. All rights reserved.":"© 2026 ALTB. Barcha huquqlar himoyalangan.","Close":"Yopish","Getting Pro":"Pro olish","Card payments aren't automated yet, so this takes one message. It's quick.":"Karta to'lovi hali avtomatik emas, shuning uchun bu bitta xabar bilan hal bo'ladi. Tez.","Send $5":"$5 yuboring","for the month to the card below.":"bir oy uchun pastdagi kartaga.","Message us":"Bizga yozing","with the email you'll use in ALTB.":"ALTB'da ishlatadigan email'ingiz bilan.","You get a":"Siz","license key":"litsenziya kalitini","— paste it into Settings → License key.":"olasiz va uni Sozlamalar → Litsenziya kaliti maydoniga qo'yasiz.","Card":"Karta","Copy":"Nusxalash","Copied":"Nusxalandi","Prefer not to pay? Invite 3 friends and Pro is free for a month.":"To'lashni xohlamaysizmi? 3 do'stingizni taklif qiling, Pro bir oy bepul bo'ladi.","Every build comes from the same release, published automatically.":"Har bir versiya bir xil reliz'dan, avtomatik e'lon qilinadi.","Or install the CLI:":"Yoki CLI'ni o'rnating:","Recommended":"Tavsiya etiladi","Report abuse":"Shikoyat qilish","I can't sign in with Google. What should I do?":"Google bilan kira olmayapman. Nima qilishim kerak?","The ALTB Google app is published, so any Google account can sign in. If you still see “Access blocked”, allow cookies for accounts.google.com, leave incognito mode, or ask your Google Workspace admin to permit the app.":"ALTB Google ilovasi e'lon qilingan, shuning uchun istalgan Google hisobi bilan kirish mumkin. Agar baribir “Access blocked” ko'rsangiz, accounts.google.com uchun cookie'larni yoqing, inkognito rejimidan chiqing yoki Google Workspace administratoringizdan ilovaga ruxsat so'rang.","Why does the first connection take a while?":"Nega birinchi ulanish biroz vaqt oladi?","The free cloud server sleeps after 15 minutes without traffic. The first request after that wakes it up and can take up to a minute. Just wait and try again.":"Bepul bulut serveri 15 daqiqa harakatsizlikdan keyin uxlab qoladi. Shundan keyingi birinchi so'rov uni uyg'otadi va bir daqiqagacha cho'zilishi mumkin. Bir oz kutib, qayta urinib ko'ring.","How many addresses do I get for free?":"Bepul nechta manzil olaman?","Every account gets 7 free *.altb.bbroot.com addresses. You can manage them in Settings: copy, open, show a QR code, set a default, or delete.":"Har bir akkaunt 7 ta bepul *.altb.bbroot.com manziliga ega. Ularni Sozlamalar bo'limida boshqarasiz: nusxalash, ochish, QR kod ko'rsatish, asosiy qilish yoki o'chirish.","Custom domains are a Pro feature. In Settings, connect Cloudflare once (ALTB downloads the helper for you), then turn off \"Use an ALTB address\" in New tunnel and enter your domain. Free accounts get 7 free *.altb.bbroot.com addresses instead.":"O'z domeni Pro imkoniyati. Sozlamalarda Cloudflare'ni bir marta ulang (ALTB yordamchi dasturni o'zi yuklab oladi), so'ng Yangi tunnelda \"ALTB manzilidan foydalanish\"ni o'chirib, domeningizni kiriting. Bepul hisobda 7 ta bepul *.altb.bbroot.com manzili bor.","How it works":"Qanday ishlaydi","From port to public link in three steps.":"Portdan ochiq havolagacha — uch qadam.","No config files, no dashboard maze. The whole setup takes about a minute.":"Konfiguratsiya fayllari ham, chalkash panel ham yo'q. Butun sozlash bir daqiqacha vaqt oladi.","Install & sign in":"O'rnating va kiring","Download the Windows app and sign in with Google. The relay connection is ready in the background.":"Windows ilovasini yuklab oling va Google bilan kiring. Relay ulanishi fonda tayyorlanadi.","~1 minute":"~1 daqiqa","Pick a port":"Portni tanlang","Choose the port your server is running on and the ALTB address you want to share.":"Serveringiz ishlayotgan portni va ulashmoqchi bo'lgan ALTB manzilini tanlang.","~10 seconds":"~10 soniya","Share the link":"Havolani ulashing","Send the HTTPS link. Requests appear in the live inspector the moment they arrive.":"HTTPS havolasini yuboring. So'rovlar kelgan zahoti jonli inspektorda ko'rinadi.","instant":"darhol","Works with any stack that speaks HTTP.":"HTTP bilan ishlaydigan har qanday stack bilan mos.","HTTPS on every tunnel":"Har bir tunnelda HTTPS","No port forwarding":"Port yo'naltirish yo'q","Free to start":"Bepul boshlash","Open source":"Ochiq kod","Windows build available today · macOS & Linux coming soon.":"Windows versiyasi bugun mavjud · macOS va Linux tez orada.","Product highlights":"Mahsulot afzalliklari","Windows builds are available today. macOS and Linux are coming soon.":"Windows versiyalari bugun mavjud. macOS va Linux tez orada.","Coming soon":"Tez orada paydo bo'ladi","Soon":"Tez orada","macOS — coming soon":"macOS — tez orada","Linux — coming soon":"Linux — tez orada","Windows installer (.exe)":"Windows o'rnatuvchisi (.exe)","Windows (installer)":"Windows (o'rnatuvchi)","Windows: portable — no install needed ·":"Windows: portable — o'rnatish shart emas ·","installer (.exe)":"o'rnatuvchi (.exe)","Troubleshooting":"Muammolarni hal qilish","Releases":"Relizlar","Download":"Yuklab olish"};window.ALTB_KEEP=["ALTB","Windows","macOS","Linux","GET","POST","/api/session","/webhooks/stripe","/assets/app.css","https://sunny-fox-42.altb.bbroot.com","altb relay","altb http 3000","tunnel ready →","Pro","Team","78 MB · .exe","82 MB · .dmg","80 MB · .AppImage","🌐 UZ","🌐 EN","79 MB · portable","79 MB · setup .exe"];window.ALTB_PATTERNS=[["^Download for (.+)$","$1 uchun yuklab olish"],["^(\\d+) active tunnels?$","$1 ta faol tunnel"]];</script>
 <script>
 /* ALTB i18n engine — DOM'dagi barcha matnni (va placeholder/title/aria-label) tarjima qiladi.
    Inglizcha matn manba hisoblanadi; tilni almashtirganda asl matn aynan tiklanadi.
