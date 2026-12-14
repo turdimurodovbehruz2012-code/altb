@@ -2,7 +2,7 @@
 
 > Bu fayl faqat **joriy holatni** tasvirlaydi. Eski bosqichlar yozuvi `docs/HISTORY.md`da (ba'zi joylari eskirgan, unga tayanmang).
 
-## 🚀 Jonli deployment (2026-12-13, v1.0.20)
+## 🚀 Jonli deployment (2026-12-14, v1.0.21)
 
 | Nima | Manzil |
 | --- | --- |
@@ -47,6 +47,12 @@
   15 daqiqa / IP limiti; claim limiti soatiga 120 ta; HSTS, CSP, `X-Frame-Options: DENY`,
   `nosniff`, `Permissions-Policy`, `Referrer-Policy` yoqilgan. Admin panel paroli Render'dagi
   `ADMIN_PASSWORD` env orqali beriladi (repo'da saqlanmaydi).
+- **v1.0.21 (kirish animatsiyasi + welcome):** Google hisobi tanlangach ALTB belgisi ekran
+  markaziga "uchib" o'tadi, login kartasi so'nadi va ilova ortdan yumshoq chiqadi (transform +
+  opacity, ~0.7 s). Yangi hisobga bir marta "ALTB'ga xush kelibsiz" kartasi ko'rsatiladi (avatar,
+  email, uchta qisqa afzallik, "ALTB'ni ochish"); keyingi ochilishlarda to'g'ridan-to'g'ri ilova.
+  `prefers-reduced-motion` bo'lsa animatsiyasiz. Relay: har tunnel o'z `/__altb/abuse` shikoyat
+  sahifasini beradi va `X-ALTB-Report-Abuse` sarlavhasini qaytaradi (tunnel o'chiq bo'lsa ham).
 - **v1.0.20 (GitHub tugmasi):** kirish kartasida Google ostida “Continue with GitHub”
   turadi. GitHub kirish hali yoqilmagani uchun bosilganda “hali qo’shilmagan, hozircha
   Google orqali davom eting” degan yumshoq eslatma chiqadi; yonida “Soon” belgisi bor.
@@ -80,7 +86,7 @@
   tugmalar, dialoglar), eslatma oynasi select'i yorliqlangan, `lang="uz"`.
 - **Admin panel (2026-12-12):** ro'yxatlarda filtrlar (manzillar: holat/tarif, foydalanuvchilar: tarif, shikoyatlar: matn qidiruvi) va to'rt xil **CSV eksport** (`tunnels.csv`, `users.csv`, `licenses.csv`, `abuse.csv`). CSV joriy filtrga mos barcha qatorlarni beradi, UTF-8 BOM va Excel formula himoyasi bilan; yuklash `X-Admin-Session` sarlavhasi orqali (token URL'da ko'rinmaydi).
 - **Sayt (2026-12-12):** `troubleshooting.html` (diagnostika, 404/502, relay qayta ulanish, kirish, limitlar, yangilanish),
-  `changelog.html` (v1.0.11–v1.0.20), `sitemap.xml`, `robots.txt`; bosh sahifadagi eski mojibake ("???") tuzatildi.
+  `changelog.html` (v1.0.11–v1.0.21), `sitemap.xml`, `robots.txt`; bosh sahifadagi eski mojibake ("???") tuzatildi.
 - **v1.0.13:** Sozlamalarda to'liq diagnostika: bitta tugmada ALTB serveri, relay (health + WebSocket),
   DNS, ochiq HTTPS va mahalliy port tekshiriladi; natijani "Copy report" bilan nusxalab yuborish mumkin.
   Manzil va port ixtiyoriy ? tunnel ishlab turgan bo'lsa o'zi to'ldiriladi.
@@ -90,7 +96,7 @@
 - **v1.0.11:** kirgan foydalanuvchida "ALTB manzili" standart yoqiladi va relay tunneli
   cloudflared yuklab olmasdan ishlaydi. O'z domeni — Pro: Sozlamalarda Cloudflare'ni bir marta
   ulash kifoya (eski "CNAME → relay" varianti Render bepul tarifida ishlamaydi, olib tashlandi).
-- **Installer/portable:** GitHub Release `v1.0.20` (one-click NSIS + portable). Eski qotib qolgan
+- **Installer/portable:** GitHub Release `v1.0.21` (one-click NSIS + portable). Eski qotib qolgan
   ALTB jarayonlari bo'lsa, avval kompyuterni qayta yoqing.
 
 ```
@@ -161,7 +167,8 @@ xuddi shu: siz bitta domen olasiz (masalan `altb.dev`, yiliga taxminan $10–15)
   ilovada bosiladigan chip bo'lib chiqadi. 30 kun ishlatilmagan nom boshqaga o'tadi.
 - **Noqonuniy narsalarga qarshi:** bank/to'lov/brend/kirish sahifasiga o'xshash nomlar rad etiladi (`paypal-login`,
   `kapitalbank-uz`, `my-bank`, `payme`...), har tunnelga daqiqasiga 600 so'rov limiti, har javobda shikoyat havolasi
-  (`X-ALTB-Report-Abuse`), ommaviy shikoyat sahifasi `landing-page/abuse.html`, **24 soatda 3 xil IP'dan shikoyat →
+  (`X-ALTB-Report-Abuse`), har tunnelning o'z sahifasi `https://nom.altb.bbroot.com/__altb/abuse` (tunnel o'chiq
+  bo'lsa ham ochiladi) va ommaviy `landing-page/abuse.html`, **24 soatda 3 xil IP'dan shikoyat →
   manzil avtomatik to'xtatiladi**, to'xtatilgan/bloklangan manzillar relay'da 60 soniya ichida uziladi.
   Bu kontentni o'qib tekshirmaydi (tunnel trafigini skanerlash maxfiylik va texnik jihatdan to'g'ri emas):
   himoya — egasi ma'lumligi + tez shikoyat + bloklash.
@@ -182,7 +189,7 @@ xuddi shu: siz bitta domen olasiz (masalan `altb.dev`, yiliga taxminan $10–15)
    yuklaydi. Sayt (Vercel) yuklab olish havolalari `releases/latest`ga qarasa, o'zi yangilanadi.
 
 **Testlar:** `python backend-auth/tests/test_tunnels_django.py` (haqiqiy Django + SQLite, 42 tekshiruv),
-`node altb-relay/tests/relay.test.js` (soxta backend + soxta ilova, 14 tekshiruv),
+`node altb-relay/tests/relay.test.js` (soxta backend + soxta ilova, 25 tekshiruv; shikoyat sahifasi ham),
 `node desktop-app-electron/tests/relay-reconnect.test.js` (real WebSocket server, 4 tekshiruv),
 `node desktop-app-electron/tests/diagnostics.test.js` (real TCP/HTTPS/WebSocket, 5 tekshiruv). Admin panelni soxta
 ma'lumot bilan ko'rish: `python backend-auth/tests/dev_admin_server.py` → http://localhost:8765/api/admin/ (kalit `admin-key`).

@@ -1,102 +1,96 @@
-# ALTB Relay — markazlashtirilgan *.altb.dev tizimi
+# ALTB Relay — `*.altb.bbroot.com` tizimi
 
-Bu — ngrok/jprq.io qanday ishlaganining aynan o'zi. Siz domenni sotib
-olganingizdan keyin, quyidagi qadamlarni bajarsangiz, **har bir
-foydalanuvchi hech qanday sozlashsiz** `nom.altb.dev` (yoki tanlagan
-domeningiz) manzilini olishi mumkin bo'ladi.
-
-## Qanday ishlaydi
+Relay — foydalanuvchi kompyuteridagi ilovaga tashqi dunyodan kirishni
+ochadigan kichik Node.js server. Har bir ilova unga WebSocket orqali
+ulanadi, nomini so'raydi va shu nomga kelgan so'rovlarni qabul qiladi.
 
 ```
-Internet → Cloudflare (*.altb.dev wildcard) → SIZNING relay serveringiz
-                                                        ↕ WebSocket
-                                              Har bir foydalanuvchi ilovasi
+Internet → Cloudflare (*.altb.bbroot.com) → relay (Render)
+                                                ↕ WebSocket
+                                      foydalanuvchi ilovasi
 ```
 
-Relay server — bu doim ishlab turadigan (24/7) kichik Node.js dasturi.
-Har bir ALTB ilova unga WebSocket orqali ulanadi, o'zining nomini
-so'raydi, va shu nomga kelgan barcha so'rovlarni qabul qiladi.
+Har bir ulanishni **backend tekshiradi**: token haqiqiymi, nom kimga
+tegishli, muddati tugamaganmi, egasi bloklanmaganmi. Relay o'zi qaror
+qabul qilmaydi.
 
-## 1-qadam: Relay serverni joylashtirish (Render.com, bepul)
+## Muhit o'zgaruvchilari
 
-1. https://render.com da bepul hisob oching (GitHub bilan kirsangiz tez)
-2. Bu `altb-relay/` papkasini **alohida GitHub repositoriyaga** yuklang
-   (yoki asosiy `jprq2` repo ichida subfolder sifatida qoldirib, Render'da
-   "Root Directory" ni `altb-relay` qilib ko'rsatsangiz ham bo'ladi)
-3. Render'da "New +" → "Web Service"
-4. Repository'ni tanlang
-5. Sozlamalar:
-   - **Root Directory**: `altb-relay`
-   - **Build Command**: `npm install`
-   - **Start Command**: `npm start`
-   - **Instance Type**: Free
-6. "Create Web Service" bosing
+| O'zgaruvchi | Ma'nosi |
+|---|---|
+| `PUBLIC_DOMAIN` | Asosiy domen, portsiz: `altb.bbroot.com` (lokal: `localhost`) |
+| `PUBLIC_DOMAINS` | Vergul bilan qo'shimcha domenlar (ixtiyoriy) |
+| `BACKEND_API` | Django backend: `https://<backend>.onrender.com/api` |
+| `RELAY_API_KEY` | Backend'dagi `RELAY_API_KEY` bilan **aynan bir xil** kalit |
+| `ABUSE_URL` | Ixtiyoriy. Bo'sh bo'lsa har tunnel o'z `/__altb/abuse` sahifasini ko'rsatadi |
+| `ALLOW_ANON=1` | **Faqat lokal sinov:** backend/kalitsiz ishlash. Productionda yoqmang |
+| `MAX_REQ_PER_MIN` | Har tunnel uchun daqiqalik so'rov limiti (standart 600) |
+| `PORT` | Standart 4000 |
 
-Bir necha daqiqadan keyin sizga manzil beriladi, masalan:
-```
-https://altb-relay.onrender.com
-```
+Kalitlar yo'q bo'lsa relay **fail-closed**: hech kimni kiritmaydi
+(`relay_misconfigured`), faqat `ALLOW_ANON=1` bilan ochiladi.
 
-## 2-qadam: Domenni Cloudflare'ga ulash
+## Render'da joylashtirish
 
-1. Domeningizni (masalan `altb.dev`) sotib olgan joyingizdan (aHost va h.k.)
-   Cloudflare'ga nameserver'larni almashtiring (avvalgi
-   `CUSTOM_DOMAIN_SETUP.md` faylida bosqichma-bosqich yozilgan)
-2. Cloudflare DNS bo'limida **wildcard CNAME** yozuvi qo'shing:
-   - Type: `CNAME`
-   - Name: `*`
-   - Target: `altb-relay.onrender.com` (Render bergan manzil)
-   - Proxy status: **Proxied** (turuncha bulut yoqilgan bo'lsin)
+1. Repozitoriyda `render.yaml` bor — Render'da **New → Blueprint** qilib
+   repo'ni tanlang. `altb-backend` va `altb-relay` birga yaratiladi.
+   `RELAY_API_KEY` ikkala xizmatga bir xil qiymat bilan beriladi.
+2. Relay'ga `*.altb.bbroot.com` domenini qo'shing (blueprintda bor).
+3. Cloudflare DNS: `*` CNAME → `altb-relay.onrender.com`, **Proxied**.
+4. Tekshirish: `https://altb-relay.onrender.com/_health` → `ok`.
 
-Endi `*.altb.dev`ga kelgan har qanday so'rov Render'dagi relay
-serveringizga boradi.
+⚠️ Render'ning **bepul** tarifi 15 daqiqa trafiksiz uxlaydi — birinchi
+ulanish ~1 daqiqa kutishi mumkin, uxlaganda tunnellar uziladi. Doimiy
+ishlatish uchun pullik tarif yoki arzon VPS + `Caddyfile` kerak.
 
-## 3-qadam: Ilovada relay manzilini yangilash
+## Lokal sinov (domen va internet shart emas)
 
-`desktop-app-electron/main.js` faylida:
+Brauzerlar `*.localhost`ni o'zi `127.0.0.1` deb biladi.
 
-```javascript
-const RELAY_URL = store.get("relayUrl", "ws://localhost:4000/connect");
-const RELAY_PUBLIC_DOMAIN = store.get("relayDomain", "jprq.run");
-```
+```powershell
+# 1-oyna: backend
+cd backend-auth
+$env:RELAY_API_KEY="demo-key"; $env:ALTB_PUBLIC_DOMAIN="localhost:4000"
+python manage.py migrate; python manage.py runserver
 
-Bu qatorlarni **production** manzilingizga moslang:
+# 2-oyna: relay
+cd altb-relay; npm install
+$env:BACKEND_API="http://localhost:8000/api"; $env:RELAY_API_KEY="demo-key"
+$env:PUBLIC_DOMAIN="localhost"; $env:PORT="4000"; npm start
 
-```javascript
-const RELAY_URL = store.get("relayUrl", "wss://altb-relay.onrender.com/connect");
-const RELAY_PUBLIC_DOMAIN = store.get("relayDomain", "jprq.run");
+# 3-oyna: tunnel qilinadigan sayt boshqa portda (masalan 3000)
 ```
 
-(Diqqat: `ws://` emas, `wss://` — chunki Render HTTPS orqali ishlaydi)
+Ilovada: kiring → **New tunnel** → port → **Use an ALTB address** → nom.
+So'ng `http://nom.localhost:4000` ni oching.
 
-Yoki ilovani qayta build qilmasdan, ilova ichida **Settings → ALTB relay
-server** bo'limidan ham o'zgartirish mumkin — bu maydon aynan shu maqsad
-uchun tayyorlangan.
+## Shikoyat sahifasi
 
-## 4-qadam: Sinab ko'rish
+Har bir tunnel o'zining shikoyat sahifasini beradi:
 
-1. Relay serverni sinash uchun brauzerda oching:
-   ```
-   https://altb-relay.onrender.com/_health
-   ```
-   `ok` deb chiqishi kerak.
+```
+https://nom.altb.bbroot.com/__altb/abuse
+```
 
-2. ALTB ilovasida "New tunnel" oynasini oching, port kiriting, **"Use an
-   ALTB address"** toggle'ni yoqing, xohlasangiz o'z nomingizni yozing
-   (masalan `behruzdd`), "Start tunnel" bosing.
+- Tunnel o'chiq yoki manzil to'xtatilgan bo'lsa ham ochiladi (relay o'zi beradi).
+- Forma to'g'ridan-to'g'ri backend'dagi `/abuse/report/` ga yuboriladi;
+  manzil va tashrif buyuruvchi IP'si relay tomonidan qo'shiladi (soxtalashtirib bo'lmaydi).
+- Relay har javobga `X-ALTB-Report-Abuse` sarlavhasini qo'shadi.
+- 24 soatda 3 xil IP'dan shikoyat kelsa, manzil avtomatik to'xtatiladi;
+  admin panelda **Abuse reports** bo'limi bor.
+- Sahifa `noindex`, CSP va `X-Frame-Options: DENY` bilan beriladi.
 
-3. Bir necha soniyadan keyin `https://behruzdd.altb.dev` manzili chiqishi
-   kerak — buni istalgan qurilmadan ochib ko'rish mumkin.
+## Cheklovlar (halol)
 
-## Cheklovlar (halol aytib qo'yaman)
+- Trafik oqim emas, to'liq buferga olinadi (10 MB gacha). Katta fayl,
+  SSE va WebSocket-ichi-WebSocket to'liq ishlamaydi.
+- Wildcard domen va HTTPS talab qilinadi; `*.vercel.app` bilan bo'lmaydi.
+- Kontentni avtomatik skanerlash yo'q — himoya: login majburiyligi,
+  tez shikoyat, avtomatik va admin to'xtatishi.
+- Bir xil nom ikki oynada ochilmaydi; uzilganda backend'ga release yuboriladi.
 
-- Bu relay **oddiy, streaming bo'lmagan** implementatsiya — katta fayl
-  yuklash/yuklab olish yoki uzoq ochiq turadigan ulanishlar (masalan
-  Server-Sent Events, WebSocket ichida WebSocket) to'liq ishlamasligi
-  mumkin. Oddiy API so'rovlar, webhook'lar, veb-sahifalar uchun to'liq
-  yetarli.
-- Render'ning **bepul** tarifi — foydalanilmasa "uxlab qoladi", birinchi
-  so'rovda 30 soniyagacha kutish kerak bo'lishi mumkin. Agar bu muammo
-  bo'lsa, kelajakda pullik tarifga ($7/oy atrofida) o'tish kerak bo'ladi.
-- Litsenziya (Pro/Team) bilan bog'lab, **doimiy nom** (reserved subdomain)
-  berish hali qo'shilmagan — bu keyingi qadam bo'lishi mumkin.
+## Testlar
+
+```bash
+npm install && npm test     # haqiqiy server + haqiqiy ws mijozlari + soxta backend
+```

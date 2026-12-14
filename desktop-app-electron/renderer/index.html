@@ -883,6 +883,88 @@
   }
   .sb-signout:hover { color: var(--text); }
   .sb-avatar { background-size: cover; background-position: center; }
+
+  /* ---- sign-in -> app handoff + first-run welcome ---- */
+  .login-screen.is-leaving {
+    animation: loginOut .34s cubic-bezier(.4,0,.2,1) forwards;
+    pointer-events: none;
+  }
+  @keyframes loginOut { to { opacity: 0; transform: scale(1.015); } }
+
+  .auth-fly {
+    position: fixed; z-index: 400; pointer-events: none;
+    will-change: transform, opacity;
+    filter: drop-shadow(0 18px 44px rgba(245,165,36,.38));
+  }
+  .auth-fly .login-mark { width: 100%; height: 100%; }
+
+  .app-shell.is-entering { animation: appIn .55s cubic-bezier(.2,.7,.3,1) both; }
+  @keyframes appIn {
+    from { opacity: 0; transform: translateY(10px) scale(.994); }
+    to { opacity: 1; transform: none; }
+  }
+  .app-shell.is-entering .sidebar { animation: appSide .5s cubic-bezier(.2,.7,.3,1) .06s both; }
+  @keyframes appSide {
+    from { opacity: 0; transform: translateX(-8px); }
+    to { opacity: 1; transform: none; }
+  }
+  .app-shell.is-entering .main { animation: appMain .5s cubic-bezier(.2,.7,.3,1) .1s both; }
+  @keyframes appMain {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+
+  .welcome-screen {
+    position: fixed; inset: 0; z-index: 260;
+    display: grid; place-items: center; padding: 26px;
+    background: rgba(6,9,13,.74);
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    animation: welcomeBg .3s ease both;
+  }
+  @keyframes welcomeBg { from { opacity: 0; } to { opacity: 1; } }
+  .welcome-card {
+    position: relative; width: 100%; max-width: 420px; text-align: center;
+    background: var(--bg-card); border: 1px solid rgba(255,255,255,.1); border-radius: 22px;
+    padding: 30px 28px 24px;
+    box-shadow: 0 40px 90px -30px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.06);
+    animation: welcomeCard .45s cubic-bezier(.2,.8,.2,1) both;
+  }
+  @keyframes welcomeCard {
+    from { opacity: 0; transform: translateY(14px) scale(.97); }
+    to { opacity: 1; transform: none; }
+  }
+  .welcome-avatar {
+    width: 62px; height: 62px; border-radius: 50%; margin: 0 auto 14px;
+    display: grid; place-items: center; font-size: 20px; font-weight: 700;
+    color: var(--amber-ink);
+    background: linear-gradient(150deg, #FFC862, var(--amber) 62%, #E08A0C);
+    background-size: cover; background-position: center;
+    box-shadow: 0 12px 28px -10px rgba(245,165,36,.6), inset 0 1px 0 rgba(255,255,255,.5);
+  }
+  .welcome-email {
+    font-size: 12.5px; color: var(--text-faint); margin: 2px 0 18px;
+    word-break: break-all;
+  }
+  .welcome-card h2 { font-size: 23px; font-weight: 700; letter-spacing: -.025em; margin-bottom: 8px; }
+  .welcome-sub { font-size: 13px; line-height: 1.6; color: var(--text-dim); max-width: 32ch; margin: 0 auto; }
+  .welcome-list { list-style: none; display: grid; gap: 9px; text-align: left; margin: 20px 0 22px; }
+  .welcome-list li { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--text-dim); }
+  .welcome-list svg { width: 15px; height: 15px; color: var(--accent); flex: none; }
+  .welcome-start { width: 100%; justify-content: center; }
+  .welcome-foot { margin-top: 12px; font-size: 11.5px; color: var(--text-faint); }
+  @media (max-height: 540px) {
+    .welcome-card { padding: 22px 22px 18px; }
+    .welcome-avatar { width: 48px; height: 48px; margin-bottom: 10px; font-size: 17px; }
+    .welcome-card h2 { font-size: 21px; }
+    .welcome-email { margin-bottom: 12px; }
+    .welcome-list { margin: 14px 0 16px; gap: 6px; }
+    .welcome-foot { margin-top: 9px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .login-screen.is-leaving, .app-shell.is-entering, .app-shell.is-entering .sidebar,
+    .app-shell.is-entering .main, .welcome-screen, .welcome-card { animation: none !important; }
+  }
 </style>
 </head>
 <body>
@@ -964,6 +1046,22 @@
 
       <p class="login-foot">We use your email to sign you in, apply your plan and count invites.</p>
     </div>
+  </div>
+</div>
+
+<div class="welcome-screen" id="welcomeScreen" hidden role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
+  <div class="welcome-card">
+    <div class="welcome-avatar" id="welcomeAvatar" aria-hidden="true">A</div>
+    <p class="welcome-email" id="welcomeEmail"></p>
+    <h2 id="welcomeTitle">Welcome to ALTB</h2>
+    <p class="welcome-sub">Your account is ready. Start your first tunnel in one click.</p>
+    <ul class="welcome-list">
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h8l-1 8 10-12h-8l1-8z"/></svg>One-click tunnels</li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.5 4 5.6 4 9s-1.4 6.5-4 9c-2.6-2.5-4-5.6-4-9s1.4-6.5 4-9z"/></svg>Your own domain</li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Encrypted relay</li>
+    </ul>
+    <button class="btn-primary welcome-start" id="welcomeStart">Open ALTB</button>
+    <p class="welcome-foot">You can change all of this later in Settings.</p>
   </div>
 </div>
 
@@ -2911,6 +3009,9 @@ renderStarters();
 (function () {
   const $ = (id) => document.getElementById(id);
   const loginScreen = $("loginScreen"), appShell = $("appShell"), errEl = $("loginError");
+  const welcomeScreen = $("welcomeScreen"), welcomeStart = $("welcomeStart");
+  const reduceMotion = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
+  let currentAccount = null;
 
   const clean = (m) => String(m || "Something went wrong.")
     .replace(/^Error invoking remote method '[^']+':\s*(Error:\s*)?/, "");
@@ -3018,16 +3119,108 @@ renderStarters();
     }
   }
 
-  function enterApp(acc) {
-    paintAccount(acc);
-    loginScreen.hidden = true;
+  // --- birinchi kirish: "Welcome" kartasi (har hisob uchun bir marta) ---------
+  const welcomeKey = (acc) => "altb_welcomed_" + String((acc && acc.email) || "").toLowerCase();
+  function needsWelcome(acc) {
+    if (!acc || !acc.email) return false;
+    try { return !localStorage.getItem(welcomeKey(acc)); } catch (e) { return false; }
+  }
+  function openWelcome(acc) {
+    if (!welcomeScreen || !acc) return;
+    const av = $("welcomeAvatar");
+    if (av) {
+      const initials = String(acc.name || acc.email || "A").trim().slice(0, 2).toUpperCase();
+      if (acc.picture) { av.style.backgroundImage = `url("${acc.picture}")`; av.textContent = ""; }
+      else { av.style.backgroundImage = ""; av.textContent = initials; }
+    }
+    const em = $("welcomeEmail");
+    if (em) em.textContent = acc.email || "";
+    welcomeScreen.hidden = false;
+    if (welcomeStart) welcomeStart.focus();
+  }
+  function closeWelcome() {
+    if (!welcomeScreen || welcomeScreen.hidden) return;
+    welcomeScreen.hidden = true;
+    if (currentAccount) { try { localStorage.setItem(welcomeKey(currentAccount), "1"); } catch (e) {} }
+    const btn = $("newTunnelBtn");
+    if (btn) btn.focus();
+  }
+  if (welcomeStart) welcomeStart.addEventListener("click", closeWelcome);
+  if (welcomeScreen) welcomeScreen.addEventListener("keydown", (e) => { if (e.key === "Escape") closeWelcome(); });
+
+  // --- login kartasidan ilovaga yumshoq o'tish (~760 ms) ----------------------
+  let enterTimers = [];
+  function clearEnterTimers() { enterTimers.forEach(clearTimeout); enterTimers = []; }
+
+  function playEnter(after) {
+    clearEnterTimers();
+    const marks = Array.from(document.querySelectorAll(".login-mark"));
+    const mark = marks.find((el) => el.offsetParent !== null);
+    const from = mark ? mark.getBoundingClientRect() : null;
+    let fly = null;
+
+    // Brend belgisi ekran markaziga "uchadi" — login yopilib, ilova ortdan chiqadi.
+    if (from && from.width > 0 && typeof Element.prototype.animate === "function") {
+      fly = document.createElement("div");
+      fly.className = "auth-fly";
+      fly.style.left = from.left + "px";
+      fly.style.top = from.top + "px";
+      fly.style.width = from.width + "px";
+      fly.style.height = from.height + "px";
+      fly.appendChild(mark.cloneNode(true));
+      document.body.appendChild(fly);
+      mark.style.opacity = "0";          // asl belgi ustidan nusxa uchadi
+      const dx = window.innerWidth / 2 - (from.left + from.width / 2);
+      const dy = window.innerHeight / 2 - (from.top + from.height / 2);
+      const anim = fly.animate([
+        { transform: "translate(0, 0) scale(1)", opacity: 1 },
+        { transform: `translate(${dx}px, ${dy}px) scale(1.9)`, opacity: 1, offset: .7 },
+        { transform: `translate(${dx}px, ${dy}px) scale(2.1)`, opacity: 0 },
+      ], { duration: 720, easing: "cubic-bezier(.16,1,.3,1)", fill: "forwards" });
+      anim.onfinish = () => { if (fly) fly.remove(); };
+    }
+
+    loginScreen.classList.add("is-leaving");
     appShell.hidden = false;
+    appShell.classList.add("is-entering");
+
+    enterTimers.push(
+      setTimeout(() => { loginScreen.hidden = true; loginScreen.classList.remove("is-leaving"); }, 280),
+      setTimeout(() => { appShell.classList.remove("is-entering"); }, 680),
+      setTimeout(() => {
+        if (fly) fly.remove();
+        if (mark) mark.style.opacity = "";
+        if (after) after();
+      }, 760)
+    );
+  }
+
+  function enterApp(acc, animate = true, allowWelcome = true) {
+    paintAccount(acc);
+    currentAccount = acc;
+    const welcome = allowWelcome && needsWelcome(acc);
+    if (animate && !reduceMotion.matches) {
+      playEnter(welcome ? () => openWelcome(acc) : null);
+    } else {
+      loginScreen.hidden = true;
+      loginScreen.classList.remove("is-leaving");
+      appShell.hidden = false;
+      appShell.classList.remove("is-entering");
+      if (welcome) setTimeout(() => openWelcome(acc), animate ? 60 : 320);
+    }
     syncAccountLicense();
   }
 
   function showLogin() {
+    clearEnterTimers();
+    document.querySelectorAll(".auth-fly").forEach((el) => el.remove());
+    document.querySelectorAll(".login-mark").forEach((el) => { el.style.opacity = ""; });
+    if (welcomeScreen) welcomeScreen.hidden = true;
     appShell.hidden = true;
+    appShell.classList.remove("is-entering");
     loginScreen.hidden = false;
+    loginScreen.classList.remove("is-leaving");
+    currentAccount = null;
     clearError();
     clearNotice();
   }
@@ -3134,7 +3327,7 @@ renderStarters();
   (async () => {
     let acc = null;
     try { acc = await window.electronAPI.getAccount(); } catch (e) {}
-    if (acc && acc.email) enterApp(acc); else showLogin();
+    if (acc && acc.email) enterApp(acc, false, false); else showLogin();
   })();
 })();
 
@@ -3366,7 +3559,7 @@ renderStarters();
 })();
 </script>
 <!-- ALTB-I18N-START -->
-<script>window.ALTB_DICT={"Welcome to ALTB":"ALTB'ga xush kelibsiz","Sign in to apply your plan automatically and get your invite link.":"Tarifingiz avtomatik yoqilishi va taklif havolangizni olish uchun kiring.","The server is waking up. The first request can take up to a minute.":"Server uyg'onmoqda. Birinchi so'rov bir daqiqagacha cho'zilishi mumkin.","Continue with Google":"Google bilan davom etish","We use your email to sign you in, apply your plan and count invites.":"Email'ingizdan tizimga kirish, tarifingizni yoqish va takliflarni hisoblash uchun foydalanamiz.","Tunnels":"Tunnellar","Requests":"So'rovlar","Settings":"Sozlamalar","Update ready — restart":"Yangilanish tayyor — qayta ishga tushiring","Signed in":"Kirgan","No tunnels running yet":"Hali tunnel ishlamayapti","New tunnel":"Yangi tunnel","Nothing is shared yet":"Hali hech narsa ulashilmagan","Pick a server running on your machine, and ALTB gives it a public link.":"Kompyuteringizda ishlayotgan serverni tanlang, ALTB unga ochiq havola beradi.","Start a server first, or":"Avval serverni ishga tushiring yoki","choose a port manually":"portni qo'lda tanlang","Recent":"Oxirgilar","Clear":"Tozalash","Share this":"Ulashish","Relaunch":"Qayta ishga tushirish","Live traffic across all active tunnels":"Barcha faol tunnellardagi jonli trafik","Export":"Eksport","Method":"Metod","Path":"Yo'l","Status":"Status","Time":"Vaqt","No requests yet.":"Hali so'rovlar yo'q.","They'll appear here as soon as someone opens your tunnel URL.":"Kimdir tunnel havolangizni ochishi bilanoq, ular shu yerda ko'rinadi.","App preferences and account":"Ilova sozlamalari va hisob","Free plan":"Bepul tarif","1 tunnel at a time · No custom domains · No password protection":"Bir vaqtda 1 ta tunnel · O'z domeni yo'q · Parol bilan himoya yo'q","FREE":"BEPUL","License key":"Litsenziya kaliti","Paid $5/mo for Pro — 4 tunnels, custom domains, password protection, request export":"Pro — oyiga $5: 4 ta tunnel, o'z domenlari, parol bilan himoya, so'rovlarni eksport qilish","Activate":"Faollashtirish","Remove this license from this device":"Bu qurilmadan litsenziyani olib tashlash","You can reactivate it on another device afterward":"Keyin uni boshqa qurilmada qayta faollashtirishingiz mumkin","Deactivate":"Faolsizlantirish","Invite friends, get free Pro":"Do'stlarni taklif qiling, bepul Pro oling","Invite 3 friends who sign up — you get 1 month of Pro, free.":"3 do'stingiz ro'yxatdan o'tsa — siz 1 oy bepul Pro olasiz.","Get my link":"Havolamni olish","Change email":"Email'ni almashtirish","Copy":"Nusxalash","Copied!":"Nusxalandi!","App version":"Ilova versiyasi","You're on the latest version":"Sizda eng so'nggi versiya","Auto-check for updates":"Yangilanishlarni avtomatik tekshirish","Check for new versions on launch":"Ishga tushganda yangi versiyalarni tekshirish","Launch at login":"Kirishda ishga tushirish","Start ALTB when your computer starts":"Kompyuter yoqilganda ALTB'ni ishga tushirish","Language":"Til","Interface language":"Interfeys tili","Custom domain":"O'z domeningiz","Connect Cloudflare":"Cloudflare'ni ulash","Reconnect":"Qayta ulash","Connected — you can now enter a custom domain when creating a tunnel":"Ulangan — endi tunnel yaratishda o'z domeningizni kiritishingiz mumkin","Enter any domain you've connected to your Cloudflare account.":"Cloudflare hisobingizga ulangan istalgan domenni kiriting.","Opening browser…":"Brauzer ochilmoqda…","ALTB relay server (advanced)":"ALTB relay serveri (ilg'or)","Save":"Saqlash","Report a problem":"Muammo haqida xabar berish","Errors are logged locally on your device — nothing is sent automatically.":"Xatolar faqat qurilmangizda yoziladi — hech narsa avtomatik yuborilmaydi.","Open log folder":"Jurnal papkasini ochish","Point ALTB at a port running on your machine.":"ALTB'ni kompyuteringizda ishlayotgan portga yo'naltiring.","Detected running servers":"Topilgan ishlayotgan serverlar","Local port":"Mahalliy port","The port your Django/Node/etc. server is running on.":"Django/Node va h.k. serveringiz ishlayotgan port.","Enter a valid port between 1 and 65535.":"1 dan 65535 gacha to'g'ri port kiriting.","Scanning for running servers…":"Ishlayotgan serverlar qidirilmoqda…","Or type a port manually below.":"Yoki portni pastga qo'lda yozing.","Use an ALTB address":"ALTB manzilidan foydalanish","Get":"Olish","yourname (optional)":"ismingiz (ixtiyoriy)","Leave blank for a free random URL.":"Bepul tasodifiy havola uchun bo'sh qoldiring.","Enter a valid domain you own and control.":"O'zingiz boshqaradigan to'g'ri domen kiriting.","Password protect this tunnel":"Bu tunnelni parol bilan himoyalash","Pro feature — visitors must enter a username and password before they see anything.":"Pro imkoniyati — tashrif buyuruvchilar biror narsa ko'rishdan oldin foydalanuvchi nomi va parol kiritishi kerak.","🔒 Pro feature —":"🔒 Pro imkoniyati —","upgrade in Settings":"Sozlamalarda yangilang","to protect tunnels with a password.":"tunnellarni parol bilan himoyalash uchun.","Visitors must enter a username and password before they see anything.":"Tashrif buyuruvchilar biror narsa ko'rishdan oldin foydalanuvchi nomi va parol kiritishi kerak.","Username":"Foydalanuvchi nomi","Password":"Parol","First run asks once for permission to detect local ports.":"Birinchi ishga tushirishda mahalliy portlarni aniqlash uchun bir marta ruxsat so'raladi.","Cancel":"Bekor qilish","Start tunnel":"Tunnelni ishga tushirish","Allow ALTB to access your system":"ALTB'ga tizimingizga kirish ruxsatini bering","Detect which local port is active":"Qaysi mahalliy port faolligini aniqlash","Read request traffic passing through the tunnel":"Tunnel orqali o'tayotgan so'rovlar trafigini o'qish","Not now":"Hozir emas","Allow access":"Ruxsat berish","Skip":"O'tkazib yuborish","Next":"Keyingi","Get started":"Boshlash","Request details":"So'rov tafsilotlari","Loading…":"Yuklanmoqda…","Connecting to ALTB relay…":"ALTB relay'ga ulanmoqda…","Tunnel created — waiting for it to go live…":"Tunnel yaratildi — ishga tushishi kutilmoqda…","Get your local server online in seconds — no config files, no network setup.":"Mahalliy serveringizni bir necha soniyada onlayn qiling — konfiguratsiya fayllari ham, tarmoq sozlamalari ham kerak emas.","See every request":"Har bir so'rovni ko'ring","Click New tunnel and ALTB automatically detects what's running on your machine — pick a port, or type one in.":"Yangi tunnel tugmasini bosing, ALTB kompyuteringizda nima ishlayotganini o'zi topadi. Portni tanlang yoki o'zingiz yozing.","Ready when you are":"Doim tayyor","Closing this window keeps your tunnels running in the background — look for ALTB in your system tray.":"Oynani yopsangiz, tunnellar fonda ishlashda davom etadi — ALTB'ni tizim tray'ida qidiring.","Sign out":"Chiqish","Waiting for Google...":"Google kutilmoqda...","Your session expired. Please sign in again.":"Sessiyangiz tugadi. Qayta kiring.","Pro is active on your account":"Hisobingizda Pro faol","Team is active on your account":"Hisobingizda Team faol","Enter a valid email address.":"To'g'ri email manzilini kiriting.","Sign-in failed.":"Kirish amalga oshmadi.","Google sign-in isn't configured yet. Add GOOGLE_CLIENT_ID in main.js (see README).":"Google orqali kirish hali sozlanmagan. main.js'ga GOOGLE_CLIENT_ID qo'shing (README'ga qarang).","Timed out waiting for Google sign-in.":"Google orqali kirish vaqti tugadi.","Google didn't return an access token.":"Google kirish tokenini bermadi.","The server took too long to respond. It may be waking up — try again in a moment.":"Server juda uzoq javob bermadi. U uyg'onayotgan bo'lishi mumkin — birozdan keyin qayta urinib ko'ring.","Invalid server response":"Serverdan noto'g'ri javob keldi","Couldn't activate the license.":"Litsenziyani faollashtirib bo'lmadi.","License key not found.":"Litsenziya kaliti topilmadi.","This license has expired or was revoked.":"Bu litsenziyaning muddati tugagan yoki bekor qilingan.","This license is already activated on another device.":"Bu litsenziya boshqa qurilmada allaqachon faollashtirilgan.","Enter a valid domain you own, e.g. mysite.com":"O'zingizga tegishli to'g'ri domen kiriting, masalan: mysite.com","Enter both a username and password to protect this tunnel.":"Tunnelni himoyalash uchun foydalanuvchi nomi va parolni ikkalasini ham kiriting.","Couldn't set up cloudflared. Check your internet connection and try again.":"cloudflared'ni o'rnatib bo'lmadi. Internetni tekshirib, qayta urinib ko'ring.","cloudflared not found and could not be downloaded.":"cloudflared topilmadi va yuklab bo'lmadi.","Timed out waiting for tunnel URL.":"Tunnel havolasini kutish vaqti tugadi.","Relay support isn't installed. Run: npm install ws":"Relay qo'llab-quvvatlashi o'rnatilmagan. Bajaring: npm install ws","Couldn't reach the ALTB relay server. Is it deployed and running?":"ALTB relay serveriga ulanib bo'lmadi. U joylashtirilgan va ishlayaptimi?","Exporting request history is a Pro feature. Upgrade in Settings.":"So'rovlar tarixini eksport qilish Pro imkoniyati. Sozlamalarda yangilang.","No requests to export yet.":"Eksport qilish uchun hali so'rovlar yo'q.","Replaying requests is a Pro feature. Upgrade in Settings.":"So'rovlarni qayta yuborish Pro imkoniyati. Sozlamalarda yangilang.","Original request not found (it may have been trimmed from history).":"Asl so'rov topilmadi (u tarixdan o'chirilgan bo'lishi mumkin).","Request not found (it may have been trimmed from history).":"So'rov topilmadi (u tarixdan o'chirilgan bo'lishi mumkin).","This tunnel type doesn't support replay.":"Bu turdagi tunnel qayta yuborishni qo'llab-quvvatlamaydi.","This tunnel's local proxy is no longer available.":"Bu tunnelning mahalliy proksisi endi mavjud emas.","Copy URL":"Havolani nusxalash","Open in browser":"Brauzerda ochish","Stop tunnel":"Tunnelni to'xtatish","🔒 protected":"🔒 himoyalangan","Copy as cURL":"cURL sifatida nusxalash","Replay":"Qayta yuborish","Replay this request":"Bu so'rovni qayta yuborish","Replaying…":"Yuborilmoqda…","Request headers":"So'rov sarlavhalari","Request body":"So'rov tanasi","Response headers":"Javob sarlavhalari","Response body":"Javob tanasi","None":"Yo'q","is a Pro feature — resend this exact request with one click.":"Pro imkoniyati — aynan shu so'rovni bir bosishda qayta yuboring.","now":"hozir","ALTB address name":"ALTB manzil nomi","Connecting to ALTB relay… (the first connection can take up to a minute)":"ALTB relay'ga ulanmoqda… (birinchi ulanish bir daqiqagacha cho'zilishi mumkin)","That name is already taken. Try one of these:":"Bu nom band. Quyidagilardan birini sinab ko'ring:","That name isn't allowed (it looks like a bank, brand or login page). Try one of these:":"Bu nomga ruxsat yo'q (bank, brend yoki kirish sahifasiga o'xshaydi). Quyidagilardan birini sinab ko'ring:","Check":"Tekshirish","Connection status":"Ulanish holati","Check that the ALTB server and relay are reachable.":"ALTB serveri va relay yetib borishini tekshiring.","Test":"Sinash","Installed version":"O'rnatilgan versiya","Powers yourname.altb.bbroot.com addresses. Only change this if you're the developer testing a different relay.":"yourname.altb.bbroot.com manzillarini ta'minlaydi. Buni faqat boshqa relay'ni sinayotgan dasturchi o'zgartirsin.","Your 7 free addresses live on":"7 ta bepul manzilingiz shu yerda:",". Pick a name once and keep using it.":". Nomni bir marta tanlang va doimiy ishlating.","Need your own domain? Turn this off, connect Cloudflare once in Settings, then enter the domain (Pro).":"O'z domeningiz kerakmi? Buni o'chiring, Sozlamalarda Cloudflare'ni bir marta ulang, so'ng domenni kiriting (Pro).","Custom domain (Pro)":"O'z domeningiz (Pro)","Leave blank for a random URL. Custom domains need the one-time Cloudflare login in Settings.":"Tasodifiy havola uchun bo'sh qoldiring. O'z domeni uchun Sozlamalarda Cloudflare'ni bir marta ulash kerak.","Not connected — one-time Cloudflare login required for your own domain (Pro).":"Ulanmagan — o'z domeningiz uchun Cloudflare'ni bir marta ulash kerak (Pro).","To open a tunnel, ALTB runs a small local helper on your machine. Nothing from your computer is uploaded except the traffic you choose to share.":"Tunnel ochish uchun ALTB kompyuteringizda kichik mahalliy yordamchi ishga tushiradi. Faqat siz ulashishni tanlagan trafik yuboriladi, boshqa hech narsa yuklanmaydi.","Run the local ALTB helper":"Mahalliy ALTB yordamchisini ishga tushirish","ALTB address suffix":"ALTB manzil qo'shimchasi","relay reconnecting…":"relay qayta ulanmoqda…","relay reconnected":"relay qayta ulandi","Relay connection lost — reconnecting…":"Relay aloqasi uzildi — qayta ulanmoqda…","Relay is asleep — reconnecting…":"Relay uxlab qolgan — qayta ulanmoqda…","Relay reconnected — your link is live again.":"Relay qayta ulandi — havolangiz yana ishlaydi.","Diagnostics":"Diagnostika","Checks the ALTB server, relay, DNS, public HTTPS and a local port in one go.":"ALTB serveri, relay, DNS, ochiq HTTPS va mahalliy portni bir yo'la tekshiradi.","Run":"Tekshirish","your-name.altb.bbroot.com (optional)":"ismingiz.altb.bbroot.com (ixtiyoriy)","Local port, e.g. 8000":"Mahalliy port, masalan 8000","ALTB server (API)":"ALTB serveri (API)","Relay health":"Relay holati","DNS lookup":"DNS tekshiruvi","Public HTTPS":"Ochiq HTTPS","Running checks…":"Tekshirilmoqda…","Checking the server, relay, DNS and network… (the free server may need up to a minute to wake up)":"Server, relay, DNS va tarmoq tekshirilmoqda… (bepul server uyg'onishi uchun bir daqiqagacha vaqt ketishi mumkin)","All checks passed":"Barcha tekshiruvlar muvaffaqiyatli","Some checks failed":"Ba'zi tekshiruvlar muvaffaqiyatsiz","Everything looks good — server, relay and network are reachable.":"Hammasi joyida — server, relay va tarmoq ishlayapti.","Something failed. Fix the red lines below, then run the check again.":"Biror narsa ishlamadi. Quyidagi qizil qatorlarni tuzatib, yana tekshiring.","Diagnostics failed":"Diagnostika bajarilmadi","Diagnostics failed:":"Diagnostika bajarilmadi:","Copy report":"Hisobotni nusxalash","Passed with warnings":"Ogohlantirishlar bilan o'tdi","the tunnel is up but the local server didn't answer":"tunnel ishlayapti, lekin mahalliy server javob bermadi"};window.ALTB_KEEP=["ALTB","ALTB desktop","BT","PRO","TEAM","you@example.com","your@email.com","ALTB-XXXX-XXXX-XXXX","ws://localhost:4000/connect","altb.dev","yourname.altb.dev","mysite.com","app.example.com","relay.altb.dev","Windows","macOS","Linux","React / Next.js / Node","React (alt)","Angular","Flask","Vite","Vite (alt)","Django","Django (alt)","Java / generic","Jupyter / generic","Phoenix / generic","PHP / generic","🌐 UZ","🌐 EN","English","O'zbekcha","Pro","Team"];window.ALTB_PATTERNS=[["^(\\d+) / (\\d+) free ALTB addresses used$","$1 / $2 ta bepul ALTB manzili ishlatilgan"],["^Detecting local server on port (\\d+)…$","$1-portdagi mahalliy server aniqlanmoqda…"],["^(\\d+) / (\\d+) friends invited$","$1 / $2 do'st taklif qilindi"],["^(\\d+) tunnels? running$","$1 ta tunnel ishlayapti"],["^(\\d+) active tunnels?$","$1 ta faol tunnel"],["^(Pro|Team) plan$","$1 tarifi"],["^Unlimited tunnels · Custom domains · Password protection · Renews (.+)$","Cheksiz tunnellar · O'z domenlari · Parol bilan himoya · Yangilanadi: $1"],["^Unlimited tunnels · Custom domains · Password protection$","Cheksiz tunnellar · O'z domenlari · Parol bilan himoya"],["^(\\d+) tunnels · Custom domains · Password protection · Renews (.+)$","$1 ta tunnel · O'z domenlari · Parol bilan himoya · Yangilanadi: $2"],["^(\\d+) tunnels · Custom domains · Password protection$","$1 ta tunnel · O'z domenlari · Parol bilan himoya"],["^Replayed — got (\\d+)$","Qayta yuborildi — $1 javob keldi"],["^Exported (\\d+) requests to (.+)$","$1 ta so'rov eksport qilindi: $2"],["^Update v(.+) ready — click to restart$","v$1 yangilanishi tayyor — qayta ishga tushirish uchun bosing"],["^Downloading v(.+)…$","v$1 yuklab olinmoqda…"],["^Local log file: (\\d+) KB\\. Nothing is sent automatically — open the folder to share it if you're reporting an issue\\.$","Mahalliy jurnal fayli: $1 KB. Hech narsa avtomatik yuborilmaydi — muammo haqida xabar bersangiz, papkani ochib faylni o'zingiz yuboring."],["^Couldn't connect to Cloudflare: (.+)$","Cloudflare'ga ulanib bo'lmadi: $1"],["^Couldn't reach the server: (.+)$","Serverga ulanib bo'lmadi: $1"],["^The server is starting up or unavailable \\(HTTP (\\d+)\\)\\. Try again in a minute\\.$","Server ishga tushmoqda yoki mavjud emas (HTTP $1). Bir daqiqadan keyin qayta urinib ko'ring."],["^Replay failed: (.+)$","Qayta yuborish amalga oshmadi: $1"],["^Tunnel limit reached \\((\\d+) for (\\w+) plan\\)\\. Upgrade to Pro in Settings to run more tunnels at once\\.$","Tunnel limiti tugadi ($2 tarifida $1 ta). Bir vaqtda ko'proq tunnel ishga tushirish uchun Sozlamalarda Pro'ga o'ting."],["^localhost:(\\d+) · just started$","localhost:$1 · hozirgina ishga tushdi"],["^localhost:(\\d+)$","localhost:$1"],["^:(\\d+) — (.+)$",":$1 — $2"],["^Port (\\d+) · ALTB address$","Port $1 · ALTB manzili"],["^Port (\\d+) · random URL$","Port $1 · tasodifiy havola"],["^Port (\\d+) · (.+)$","Port $1 · $2"],["^(\\d+)s ago$","$1 soniya oldin"],["^(\\d+)m ago$","$1 daqiqa oldin"],["^(\\d+) / (\\d+) free ALTB addresses used \\(\\+(\\d+) bonus\\)$","$1 / $2 ta bepul ALTB manzili ishlatilgan (+$3 bonus)"],["^Online · Requests: (\\d+) · Last used: (.+)$","Onlayn · So'rovlar: $1 · Oxirgi ishlatilgan: $2"],["^Offline · Requests: (\\d+) · Last used: (.+)$","Oflayn · So'rovlar: $1 · Oxirgi ishlatilgan: $2"],["^Online · Requests: (\\d+)$","Onlayn · So'rovlar: $1"],["^Offline · Requests: (\\d+)$","Oflayn · So'rovlar: $1"],["^Online · Last used: (.+)$","Onlayn · Oxirgi ishlatilgan: $1"],["^Offline · Last used: (.+)$","Oflayn · Oxirgi ishlatilgan: $1"],["^Requests: (\\d+) · Errors: (\\d+) · Avg: (\\d+) ms$","So'rovlar: $1 · Xatolar: $2 · O'rtacha: $3 ms"],["^Showing (\\d+) of (\\d+) · Errors: (\\d+) · Avg: (\\d+) ms$","$2 tadan $1 tasi · Xatolar: $3 · O'rtacha: $4 ms"],["^(\\d+) new while paused$","To'xtatilgan · $1 ta yangi"]];</script>
+<script>window.ALTB_DICT={"Welcome to ALTB":"ALTB'ga xush kelibsiz","Your account is ready. Start your first tunnel in one click.":"Hisobingiz tayyor. Birinchi tunnellingizni bir bosishda oching.","Open ALTB":"ALTB'ni ochish","You can change all of this later in Settings.":"Bularning hammasini keyin Sozlamalarda o'zgartirishingiz mumkin.","Sign in to apply your plan automatically and get your invite link.":"Tarifingiz avtomatik yoqilishi va taklif havolangizni olish uchun kiring.","The server is waking up. The first request can take up to a minute.":"Server uyg'onmoqda. Birinchi so'rov bir daqiqagacha cho'zilishi mumkin.","Continue with Google":"Google bilan davom etish","We use your email to sign you in, apply your plan and count invites.":"Email'ingizdan tizimga kirish, tarifingizni yoqish va takliflarni hisoblash uchun foydalanamiz.","Tunnels":"Tunnellar","Requests":"So'rovlar","Settings":"Sozlamalar","Update ready — restart":"Yangilanish tayyor — qayta ishga tushiring","Signed in":"Kirgan","No tunnels running yet":"Hali tunnel ishlamayapti","New tunnel":"Yangi tunnel","Nothing is shared yet":"Hali hech narsa ulashilmagan","Pick a server running on your machine, and ALTB gives it a public link.":"Kompyuteringizda ishlayotgan serverni tanlang, ALTB unga ochiq havola beradi.","Start a server first, or":"Avval serverni ishga tushiring yoki","choose a port manually":"portni qo'lda tanlang","Recent":"Oxirgilar","Clear":"Tozalash","Share this":"Ulashish","Relaunch":"Qayta ishga tushirish","Live traffic across all active tunnels":"Barcha faol tunnellardagi jonli trafik","Export":"Eksport","Method":"Metod","Path":"Yo'l","Status":"Status","Time":"Vaqt","No requests yet.":"Hali so'rovlar yo'q.","They'll appear here as soon as someone opens your tunnel URL.":"Kimdir tunnel havolangizni ochishi bilanoq, ular shu yerda ko'rinadi.","App preferences and account":"Ilova sozlamalari va hisob","Free plan":"Bepul tarif","1 tunnel at a time · No custom domains · No password protection":"Bir vaqtda 1 ta tunnel · O'z domeni yo'q · Parol bilan himoya yo'q","FREE":"BEPUL","License key":"Litsenziya kaliti","Paid $5/mo for Pro — 4 tunnels, custom domains, password protection, request export":"Pro — oyiga $5: 4 ta tunnel, o'z domenlari, parol bilan himoya, so'rovlarni eksport qilish","Activate":"Faollashtirish","Remove this license from this device":"Bu qurilmadan litsenziyani olib tashlash","You can reactivate it on another device afterward":"Keyin uni boshqa qurilmada qayta faollashtirishingiz mumkin","Deactivate":"Faolsizlantirish","Invite friends, get free Pro":"Do'stlarni taklif qiling, bepul Pro oling","Invite 3 friends who sign up — you get 1 month of Pro, free.":"3 do'stingiz ro'yxatdan o'tsa — siz 1 oy bepul Pro olasiz.","Get my link":"Havolamni olish","Change email":"Email'ni almashtirish","Copy":"Nusxalash","Copied!":"Nusxalandi!","App version":"Ilova versiyasi","You're on the latest version":"Sizda eng so'nggi versiya","Auto-check for updates":"Yangilanishlarni avtomatik tekshirish","Check for new versions on launch":"Ishga tushganda yangi versiyalarni tekshirish","Launch at login":"Kirishda ishga tushirish","Start ALTB when your computer starts":"Kompyuter yoqilganda ALTB'ni ishga tushirish","Language":"Til","Interface language":"Interfeys tili","Custom domain":"O'z domeningiz","Connect Cloudflare":"Cloudflare'ni ulash","Reconnect":"Qayta ulash","Connected — you can now enter a custom domain when creating a tunnel":"Ulangan — endi tunnel yaratishda o'z domeningizni kiritishingiz mumkin","Enter any domain you've connected to your Cloudflare account.":"Cloudflare hisobingizga ulangan istalgan domenni kiriting.","Opening browser…":"Brauzer ochilmoqda…","ALTB relay server (advanced)":"ALTB relay serveri (ilg'or)","Save":"Saqlash","Report a problem":"Muammo haqida xabar berish","Errors are logged locally on your device — nothing is sent automatically.":"Xatolar faqat qurilmangizda yoziladi — hech narsa avtomatik yuborilmaydi.","Open log folder":"Jurnal papkasini ochish","Point ALTB at a port running on your machine.":"ALTB'ni kompyuteringizda ishlayotgan portga yo'naltiring.","Detected running servers":"Topilgan ishlayotgan serverlar","Local port":"Mahalliy port","The port your Django/Node/etc. server is running on.":"Django/Node va h.k. serveringiz ishlayotgan port.","Enter a valid port between 1 and 65535.":"1 dan 65535 gacha to'g'ri port kiriting.","Scanning for running servers…":"Ishlayotgan serverlar qidirilmoqda…","Or type a port manually below.":"Yoki portni pastga qo'lda yozing.","Use an ALTB address":"ALTB manzilidan foydalanish","Get":"Olish","yourname (optional)":"ismingiz (ixtiyoriy)","Leave blank for a free random URL.":"Bepul tasodifiy havola uchun bo'sh qoldiring.","Enter a valid domain you own and control.":"O'zingiz boshqaradigan to'g'ri domen kiriting.","Password protect this tunnel":"Bu tunnelni parol bilan himoyalash","Pro feature — visitors must enter a username and password before they see anything.":"Pro imkoniyati — tashrif buyuruvchilar biror narsa ko'rishdan oldin foydalanuvchi nomi va parol kiritishi kerak.","🔒 Pro feature —":"🔒 Pro imkoniyati —","upgrade in Settings":"Sozlamalarda yangilang","to protect tunnels with a password.":"tunnellarni parol bilan himoyalash uchun.","Visitors must enter a username and password before they see anything.":"Tashrif buyuruvchilar biror narsa ko'rishdan oldin foydalanuvchi nomi va parol kiritishi kerak.","Username":"Foydalanuvchi nomi","Password":"Parol","First run asks once for permission to detect local ports.":"Birinchi ishga tushirishda mahalliy portlarni aniqlash uchun bir marta ruxsat so'raladi.","Cancel":"Bekor qilish","Start tunnel":"Tunnelni ishga tushirish","Allow ALTB to access your system":"ALTB'ga tizimingizga kirish ruxsatini bering","Detect which local port is active":"Qaysi mahalliy port faolligini aniqlash","Read request traffic passing through the tunnel":"Tunnel orqali o'tayotgan so'rovlar trafigini o'qish","Not now":"Hozir emas","Allow access":"Ruxsat berish","Skip":"O'tkazib yuborish","Next":"Keyingi","Get started":"Boshlash","Request details":"So'rov tafsilotlari","Loading…":"Yuklanmoqda…","Connecting to ALTB relay…":"ALTB relay'ga ulanmoqda…","Tunnel created — waiting for it to go live…":"Tunnel yaratildi — ishga tushishi kutilmoqda…","Get your local server online in seconds — no config files, no network setup.":"Mahalliy serveringizni bir necha soniyada onlayn qiling — konfiguratsiya fayllari ham, tarmoq sozlamalari ham kerak emas.","See every request":"Har bir so'rovni ko'ring","Click New tunnel and ALTB automatically detects what's running on your machine — pick a port, or type one in.":"Yangi tunnel tugmasini bosing, ALTB kompyuteringizda nima ishlayotganini o'zi topadi. Portni tanlang yoki o'zingiz yozing.","Ready when you are":"Doim tayyor","Closing this window keeps your tunnels running in the background — look for ALTB in your system tray.":"Oynani yopsangiz, tunnellar fonda ishlashda davom etadi — ALTB'ni tizim tray'ida qidiring.","Sign out":"Chiqish","Waiting for Google...":"Google kutilmoqda...","Your session expired. Please sign in again.":"Sessiyangiz tugadi. Qayta kiring.","Pro is active on your account":"Hisobingizda Pro faol","Team is active on your account":"Hisobingizda Team faol","Enter a valid email address.":"To'g'ri email manzilini kiriting.","Sign-in failed.":"Kirish amalga oshmadi.","Google sign-in isn't configured yet. Add GOOGLE_CLIENT_ID in main.js (see README).":"Google orqali kirish hali sozlanmagan. main.js'ga GOOGLE_CLIENT_ID qo'shing (README'ga qarang).","Timed out waiting for Google sign-in.":"Google orqali kirish vaqti tugadi.","Google didn't return an access token.":"Google kirish tokenini bermadi.","The server took too long to respond. It may be waking up — try again in a moment.":"Server juda uzoq javob bermadi. U uyg'onayotgan bo'lishi mumkin — birozdan keyin qayta urinib ko'ring.","Invalid server response":"Serverdan noto'g'ri javob keldi","Couldn't activate the license.":"Litsenziyani faollashtirib bo'lmadi.","License key not found.":"Litsenziya kaliti topilmadi.","This license has expired or was revoked.":"Bu litsenziyaning muddati tugagan yoki bekor qilingan.","This license is already activated on another device.":"Bu litsenziya boshqa qurilmada allaqachon faollashtirilgan.","Enter a valid domain you own, e.g. mysite.com":"O'zingizga tegishli to'g'ri domen kiriting, masalan: mysite.com","Enter both a username and password to protect this tunnel.":"Tunnelni himoyalash uchun foydalanuvchi nomi va parolni ikkalasini ham kiriting.","Couldn't set up cloudflared. Check your internet connection and try again.":"cloudflared'ni o'rnatib bo'lmadi. Internetni tekshirib, qayta urinib ko'ring.","cloudflared not found and could not be downloaded.":"cloudflared topilmadi va yuklab bo'lmadi.","Timed out waiting for tunnel URL.":"Tunnel havolasini kutish vaqti tugadi.","Relay support isn't installed. Run: npm install ws":"Relay qo'llab-quvvatlashi o'rnatilmagan. Bajaring: npm install ws","Couldn't reach the ALTB relay server. Is it deployed and running?":"ALTB relay serveriga ulanib bo'lmadi. U joylashtirilgan va ishlayaptimi?","Exporting request history is a Pro feature. Upgrade in Settings.":"So'rovlar tarixini eksport qilish Pro imkoniyati. Sozlamalarda yangilang.","No requests to export yet.":"Eksport qilish uchun hali so'rovlar yo'q.","Replaying requests is a Pro feature. Upgrade in Settings.":"So'rovlarni qayta yuborish Pro imkoniyati. Sozlamalarda yangilang.","Original request not found (it may have been trimmed from history).":"Asl so'rov topilmadi (u tarixdan o'chirilgan bo'lishi mumkin).","Request not found (it may have been trimmed from history).":"So'rov topilmadi (u tarixdan o'chirilgan bo'lishi mumkin).","This tunnel type doesn't support replay.":"Bu turdagi tunnel qayta yuborishni qo'llab-quvvatlamaydi.","This tunnel's local proxy is no longer available.":"Bu tunnelning mahalliy proksisi endi mavjud emas.","Copy URL":"Havolani nusxalash","Open in browser":"Brauzerda ochish","Stop tunnel":"Tunnelni to'xtatish","🔒 protected":"🔒 himoyalangan","Copy as cURL":"cURL sifatida nusxalash","Replay":"Qayta yuborish","Replay this request":"Bu so'rovni qayta yuborish","Replaying…":"Yuborilmoqda…","Request headers":"So'rov sarlavhalari","Request body":"So'rov tanasi","Response headers":"Javob sarlavhalari","Response body":"Javob tanasi","None":"Yo'q","is a Pro feature — resend this exact request with one click.":"Pro imkoniyati — aynan shu so'rovni bir bosishda qayta yuboring.","now":"hozir","ALTB address name":"ALTB manzil nomi","Connecting to ALTB relay… (the first connection can take up to a minute)":"ALTB relay'ga ulanmoqda… (birinchi ulanish bir daqiqagacha cho'zilishi mumkin)","That name is already taken. Try one of these:":"Bu nom band. Quyidagilardan birini sinab ko'ring:","That name isn't allowed (it looks like a bank, brand or login page). Try one of these:":"Bu nomga ruxsat yo'q (bank, brend yoki kirish sahifasiga o'xshaydi). Quyidagilardan birini sinab ko'ring:","Check":"Tekshirish","Connection status":"Ulanish holati","Check that the ALTB server and relay are reachable.":"ALTB serveri va relay yetib borishini tekshiring.","Test":"Sinash","Installed version":"O'rnatilgan versiya","Powers yourname.altb.bbroot.com addresses. Only change this if you're the developer testing a different relay.":"yourname.altb.bbroot.com manzillarini ta'minlaydi. Buni faqat boshqa relay'ni sinayotgan dasturchi o'zgartirsin.","Your 7 free addresses live on":"7 ta bepul manzilingiz shu yerda:",". Pick a name once and keep using it.":". Nomni bir marta tanlang va doimiy ishlating.","Need your own domain? Turn this off, connect Cloudflare once in Settings, then enter the domain (Pro).":"O'z domeningiz kerakmi? Buni o'chiring, Sozlamalarda Cloudflare'ni bir marta ulang, so'ng domenni kiriting (Pro).","Custom domain (Pro)":"O'z domeningiz (Pro)","Leave blank for a random URL. Custom domains need the one-time Cloudflare login in Settings.":"Tasodifiy havola uchun bo'sh qoldiring. O'z domeni uchun Sozlamalarda Cloudflare'ni bir marta ulash kerak.","Not connected — one-time Cloudflare login required for your own domain (Pro).":"Ulanmagan — o'z domeningiz uchun Cloudflare'ni bir marta ulash kerak (Pro).","To open a tunnel, ALTB runs a small local helper on your machine. Nothing from your computer is uploaded except the traffic you choose to share.":"Tunnel ochish uchun ALTB kompyuteringizda kichik mahalliy yordamchi ishga tushiradi. Faqat siz ulashishni tanlagan trafik yuboriladi, boshqa hech narsa yuklanmaydi.","Run the local ALTB helper":"Mahalliy ALTB yordamchisini ishga tushirish","ALTB address suffix":"ALTB manzil qo'shimchasi","relay reconnecting…":"relay qayta ulanmoqda…","relay reconnected":"relay qayta ulandi","Relay connection lost — reconnecting…":"Relay aloqasi uzildi — qayta ulanmoqda…","Relay is asleep — reconnecting…":"Relay uxlab qolgan — qayta ulanmoqda…","Relay reconnected — your link is live again.":"Relay qayta ulandi — havolangiz yana ishlaydi.","Diagnostics":"Diagnostika","Checks the ALTB server, relay, DNS, public HTTPS and a local port in one go.":"ALTB serveri, relay, DNS, ochiq HTTPS va mahalliy portni bir yo'la tekshiradi.","Run":"Tekshirish","your-name.altb.bbroot.com (optional)":"ismingiz.altb.bbroot.com (ixtiyoriy)","Local port, e.g. 8000":"Mahalliy port, masalan 8000","ALTB server (API)":"ALTB serveri (API)","Relay health":"Relay holati","DNS lookup":"DNS tekshiruvi","Public HTTPS":"Ochiq HTTPS","Running checks…":"Tekshirilmoqda…","Checking the server, relay, DNS and network… (the free server may need up to a minute to wake up)":"Server, relay, DNS va tarmoq tekshirilmoqda… (bepul server uyg'onishi uchun bir daqiqagacha vaqt ketishi mumkin)","All checks passed":"Barcha tekshiruvlar muvaffaqiyatli","Some checks failed":"Ba'zi tekshiruvlar muvaffaqiyatsiz","Everything looks good — server, relay and network are reachable.":"Hammasi joyida — server, relay va tarmoq ishlayapti.","Something failed. Fix the red lines below, then run the check again.":"Biror narsa ishlamadi. Quyidagi qizil qatorlarni tuzatib, yana tekshiring.","Diagnostics failed":"Diagnostika bajarilmadi","Diagnostics failed:":"Diagnostika bajarilmadi:","Copy report":"Hisobotni nusxalash","Passed with warnings":"Ogohlantirishlar bilan o'tdi","the tunnel is up but the local server didn't answer":"tunnel ishlayapti, lekin mahalliy server javob bermadi"};window.ALTB_KEEP=["ALTB","ALTB desktop","BT","PRO","TEAM","you@example.com","your@email.com","ALTB-XXXX-XXXX-XXXX","ws://localhost:4000/connect","altb.dev","yourname.altb.dev","mysite.com","app.example.com","relay.altb.dev","Windows","macOS","Linux","React / Next.js / Node","React (alt)","Angular","Flask","Vite","Vite (alt)","Django","Django (alt)","Java / generic","Jupyter / generic","Phoenix / generic","PHP / generic","🌐 UZ","🌐 EN","English","O'zbekcha","Pro","Team"];window.ALTB_PATTERNS=[["^(\\d+) / (\\d+) free ALTB addresses used$","$1 / $2 ta bepul ALTB manzili ishlatilgan"],["^Detecting local server on port (\\d+)…$","$1-portdagi mahalliy server aniqlanmoqda…"],["^(\\d+) / (\\d+) friends invited$","$1 / $2 do'st taklif qilindi"],["^(\\d+) tunnels? running$","$1 ta tunnel ishlayapti"],["^(\\d+) active tunnels?$","$1 ta faol tunnel"],["^(Pro|Team) plan$","$1 tarifi"],["^Unlimited tunnels · Custom domains · Password protection · Renews (.+)$","Cheksiz tunnellar · O'z domenlari · Parol bilan himoya · Yangilanadi: $1"],["^Unlimited tunnels · Custom domains · Password protection$","Cheksiz tunnellar · O'z domenlari · Parol bilan himoya"],["^(\\d+) tunnels · Custom domains · Password protection · Renews (.+)$","$1 ta tunnel · O'z domenlari · Parol bilan himoya · Yangilanadi: $2"],["^(\\d+) tunnels · Custom domains · Password protection$","$1 ta tunnel · O'z domenlari · Parol bilan himoya"],["^Replayed — got (\\d+)$","Qayta yuborildi — $1 javob keldi"],["^Exported (\\d+) requests to (.+)$","$1 ta so'rov eksport qilindi: $2"],["^Update v(.+) ready — click to restart$","v$1 yangilanishi tayyor — qayta ishga tushirish uchun bosing"],["^Downloading v(.+)…$","v$1 yuklab olinmoqda…"],["^Local log file: (\\d+) KB\\. Nothing is sent automatically — open the folder to share it if you're reporting an issue\\.$","Mahalliy jurnal fayli: $1 KB. Hech narsa avtomatik yuborilmaydi — muammo haqida xabar bersangiz, papkani ochib faylni o'zingiz yuboring."],["^Couldn't connect to Cloudflare: (.+)$","Cloudflare'ga ulanib bo'lmadi: $1"],["^Couldn't reach the server: (.+)$","Serverga ulanib bo'lmadi: $1"],["^The server is starting up or unavailable \\(HTTP (\\d+)\\)\\. Try again in a minute\\.$","Server ishga tushmoqda yoki mavjud emas (HTTP $1). Bir daqiqadan keyin qayta urinib ko'ring."],["^Replay failed: (.+)$","Qayta yuborish amalga oshmadi: $1"],["^Tunnel limit reached \\((\\d+) for (\\w+) plan\\)\\. Upgrade to Pro in Settings to run more tunnels at once\\.$","Tunnel limiti tugadi ($2 tarifida $1 ta). Bir vaqtda ko'proq tunnel ishga tushirish uchun Sozlamalarda Pro'ga o'ting."],["^localhost:(\\d+) · just started$","localhost:$1 · hozirgina ishga tushdi"],["^localhost:(\\d+)$","localhost:$1"],["^:(\\d+) — (.+)$",":$1 — $2"],["^Port (\\d+) · ALTB address$","Port $1 · ALTB manzili"],["^Port (\\d+) · random URL$","Port $1 · tasodifiy havola"],["^Port (\\d+) · (.+)$","Port $1 · $2"],["^(\\d+)s ago$","$1 soniya oldin"],["^(\\d+)m ago$","$1 daqiqa oldin"],["^(\\d+) / (\\d+) free ALTB addresses used \\(\\+(\\d+) bonus\\)$","$1 / $2 ta bepul ALTB manzili ishlatilgan (+$3 bonus)"],["^Online · Requests: (\\d+) · Last used: (.+)$","Onlayn · So'rovlar: $1 · Oxirgi ishlatilgan: $2"],["^Offline · Requests: (\\d+) · Last used: (.+)$","Oflayn · So'rovlar: $1 · Oxirgi ishlatilgan: $2"],["^Online · Requests: (\\d+)$","Onlayn · So'rovlar: $1"],["^Offline · Requests: (\\d+)$","Oflayn · So'rovlar: $1"],["^Online · Last used: (.+)$","Onlayn · Oxirgi ishlatilgan: $1"],["^Offline · Last used: (.+)$","Oflayn · Oxirgi ishlatilgan: $1"],["^Requests: (\\d+) · Errors: (\\d+) · Avg: (\\d+) ms$","So'rovlar: $1 · Xatolar: $2 · O'rtacha: $3 ms"],["^Showing (\\d+) of (\\d+) · Errors: (\\d+) · Avg: (\\d+) ms$","$2 tadan $1 tasi · Xatolar: $3 · O'rtacha: $4 ms"],["^(\\d+) new while paused$","To'xtatilgan · $1 ta yangi"]];</script>
 <script>
 /* ALTB manzillar bo'limi uchun qo'shimcha tarjimalar */
 Object.assign(window.ALTB_DICT || (window.ALTB_DICT = {}), {

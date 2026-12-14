@@ -9,12 +9,18 @@ let passed = 0;
 const ok = (cond, label) => { assert.ok(cond, label); passed++; console.log("  ok  " + label); };
 
 const released = [];
+const abuseReports = [];
+let abuseStatus = 200;
 let blocklist = [];
 const backend = http.createServer((req, res) => {
   let body = "";
   req.on("data", (c) => (body += c));
   req.on("end", () => {
     const send = (s, d) => { res.writeHead(s, { "Content-Type": "application/json" }); res.end(JSON.stringify(d)); };
+    if (req.url === "/api/abuse/report/") {
+      abuseReports.push({ ...JSON.parse(body), ip: req.headers["x-forwarded-for"] });
+      return abuseStatus === 200 ? send(200, { ok: true }) : send(abuseStatus, { error: "Too many reports from this network. Try again later." });
+    }
     if (req.headers["x-relay-key"] !== "k") return send(403, { error: "Forbidden" });
     if (req.url === "/api/tunnel/blocklist/") return send(200, { names: blocklist });
     if (req.url === "/api/tunnel/release/") { released.push(JSON.parse(body)); return send(200, { ok: true }); }
@@ -50,6 +56,18 @@ function get(port, host, path = "/") {
   });
 }
 
+function postForm(port, host, path, fields) {
+  const body = new URLSearchParams(fields).toString();
+  return new Promise((resolve, reject) => {
+    const req = http.request({ host: "127.0.0.1", port, path, method: "POST",
+      headers: { Host: host, "Content-Type": "application/x-www-form-urlencoded", "Content-Length": Buffer.byteLength(body) } }, (res) => {
+      let b = ""; res.on("data", (c) => (b += c)); res.on("end", () => resolve({ status: res.statusCode, headers: res.headers, body: b }));
+    });
+    req.on("error", reject);
+    req.end(body);
+  });
+}
+
 (async () => {
   const bport = await listen(backend);
   const relay = createRelay({ backendApi: `http://127.0.0.1:${bport}/api`, relayKey: "k", publicDomain: "altb.dev", maxRequestsPerMinute: 5, blocklistIntervalMs: 999999 });
@@ -73,7 +91,26 @@ function get(port, host, path = "/") {
   const res = await get(port, "behruz.altb.dev:443", "/api/x?y=1");
   ok(res.status === 200 && res.body === "hello /api/x?y=1 https", "so'rov ilovaga yetadi va javob qaytadi");
   ok(res.headers["x-altb-report-abuse"], "javobda shikoyat havolasi bor");
+  ok(res.headers["x-altb-report-abuse"] === "https://behruz.altb.dev/__altb/abuse", "shikoyat havolasi aynan shu tunnel manzilini ko'rsatadi");
   ok(!res.headers["transfer-encoding"] && res.headers["content-length"] === String(res.body.length), "hop-by-hop sarlavhalar tozalanadi, content-length to'g'ri");
+
+  const abuse = await get(port, "behruz.altb.dev", "/__altb/abuse");
+  ok(abuse.status === 200 && /Report abuse/.test(abuse.body) && abuse.body.includes("behruz.altb.dev"), "har tunnel o'z shikoyat sahifasini beradi");
+  ok(abuse.headers["content-security-policy"] && abuse.headers["x-robots-tag"] === "noindex", "shikoyat sahifasi CSP + noindex bilan beriladi");
+  ok(!/hello \/__altb/.test(abuse.body), "shikoyat sahifasi ilovaga yuborilmaydi, relay o'zi beradi");
+
+  const offlineAbuse = await get(port, "offline.altb.dev", "/__altb/abuse");
+  ok(offlineAbuse.status === 200 && offlineAbuse.body.includes("offline.altb.dev"), "tunnel o'chiq bo'lsa ham shikoyat sahifasi ochiladi");
+
+  const sent = await postForm(port, "behruz.altb.dev", "/__altb/abuse", { reason: "phishing", details: "fake login page", contact_email: "me@example.com" });
+  ok(sent.status === 200 && /Thank you/.test(sent.body), "shikoyat backend'ga yuboriladi va minnatdorchilik ko'rsatiladi");
+  ok(abuseReports.length === 1 && abuseReports[0].url === "https://behruz.altb.dev/" && abuseReports[0].reason === "phishing", "backend'ga tunnel manzili va sabab yetib boradi");
+  ok(abuseReports[0].ip === "127.0.0.1", "tashrif buyuruvchi IP'si backend'ga uzatiladi");
+
+  abuseStatus = 429;
+  const flooded = await postForm(port, "behruz.altb.dev", "/__altb/abuse", { reason: "spam" });
+  ok(flooded.status === 429 && /Too many reports/.test(flooded.body), "backend limiti sahifada tushunarli ko'rsatiladi");
+  abuseStatus = 200;
 
   // Cloudflare Worker Host header'ni o'zgartira olmaydi, shuning uchun asl host X-Altb-Host da keladi.
   const viaEdge = await new Promise((resolve, reject) => {

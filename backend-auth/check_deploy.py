@@ -47,8 +47,9 @@ if not mig:
     problems.append("accounts/migrations/ bo'sh — `python manage.py makemigrations accounts` qiling va GitHub'ga yuklang.")
 else:
     blob = "\n".join(read(f) for f in mig)
-    for needle, why in (("Referral", "taklif tizimi"), ("ip_address", "spam himoyasi"), ("License", "litsenziya")):
-        if needle not in blob:
+    for needle, why in (("Referral", "taklif tizimi"), ("ip_address", "spam himoyasi"), ("License", "litsenziya"),
+                        ("Subdomain", "bepul manzillar"), ("AbuseReport", "shikoyatlar"), ("is_banned", "ban holati")):
+        if not re.search(needle, blob):
             problems.append(f"migratsiyalarda '{needle}' ({why}) yo'q — `makemigrations accounts` qilib, yangi faylni yuklang.")
 
 # .env must never be tracked

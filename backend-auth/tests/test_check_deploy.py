@@ -20,7 +20,7 @@ try:
     open(os.path.join(b, "jprqbackend", "settings.py"), "w").write("# >>> ALTB-PRODUCTION-BLOCK (Render) >>>\n")
     open(os.path.join(b, "requirements.txt"), "w").write("Django\n")
     open(os.path.join(b, "build.sh"), "w").write("#!/bin/sh\n")
-    open(os.path.join(b, "accounts", "migrations", "0001_initial.py"), "w").write("License Referral ip_address\n")
+    open(os.path.join(b, "accounts", "migrations", "0001_initial.py"), "w").write("License Referral ip_address Subdomain AbuseReport is_banned\n")
     r = run(b); assert r.returncode == 0, r.stdout
     print("2 complete project -> passes                                OK")
 
@@ -33,8 +33,13 @@ try:
     # 4) stale migrations (models newer than migrations) are caught
     open(os.path.join(b, "accounts", "migrations", "0001_initial.py"), "w").write("License\n")
     r = run(b); assert r.returncode == 1 and "Referral" in r.stdout and "ip_address" in r.stdout
-    open(os.path.join(b, "accounts", "migrations", "0001_initial.py"), "w").write("License Referral ip_address\n")
     print("4 migrations missing Referral/ip_address -> caught          OK")
+
+    # 4b) new subdomain/abuse tables must be migrated too
+    open(os.path.join(b, "accounts", "migrations", "0001_initial.py"), "w").write("License Referral ip_address AbuseReport is_banned\n")
+    r = run(b); assert r.returncode == 1 and "Subdomain" in r.stdout
+    open(os.path.join(b, "accounts", "migrations", "0001_initial.py"), "w").write("License Referral ip_address Subdomain AbuseReport is_banned\n")
+    print("4b migrations missing Subdomain -> caught                  OK")
 
     # 5) a tracked .env is caught (needs git)
     if shutil.which("git"):

@@ -84,9 +84,25 @@
 
     <div class="release">
       <div class="meta">
+        <span class="version">v1.0.21</span>
+        <span class="date">14 December 2026</span>
+        <span class="badge new">Latest</span>
+      </div>
+      <h2>Sign-in flows into the app</h2>
+      <ul>
+        <li><strong>Smooth handoff:</strong> after you pick a Google account, the ALTB bolt lifts into the centre while the sign-in card fades and the app fades in behind it - no more hard cut.</li>
+        <li><strong>First-run welcome:</strong> a new account gets a short "Welcome to ALTB" card with its avatar, email and three quick highlights, then one click opens the app.</li>
+        <li><strong>Shown once:</strong> the welcome card is remembered per account, so every later launch goes straight to the app.</li>
+        <li><strong>Calm by default:</strong> only transform and opacity animate, the handoff is about 0.7 s, and <code>prefers-reduced-motion</code> skips it entirely.</li>
+        <li><strong>Relay safety:</strong> every tunnel now serves its own <code>/__altb/abuse</code> report page and an <code>X-ALTB-Report-Abuse</code> header, even when the tunnel is offline or suspended.</li>
+        <li>English and Uzbek copy, axe: 0 violations.</li>
+      </ul>
+    </div>
+
+    <div class="release">
+      <div class="meta">
         <span class="version">v1.0.20</span>
         <span class="date">13 December 2026</span>
-        <span class="badge new">Latest</span>
       </div>
       <h2>GitHub joins the sign-in screen</h2>
       <ul>

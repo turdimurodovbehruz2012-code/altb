@@ -49,7 +49,7 @@ function createRelay(opts = {}) {
     publicDomains,
     backendApi: normalizeBackendUrl(opts.backendApi || process.env.BACKEND_API),
     relayKey: opts.relayKey || process.env.RELAY_API_KEY || "",
-    abuseUrl: opts.abuseUrl || process.env.ABUSE_URL || "https://jprq-frontend.vercel.app/abuse.html",
+    abuseUrl: opts.abuseUrl || process.env.ABUSE_URL || "",   // bo'sh bo'lsa har tunnel o'z /__altb/abuse sahifasini ko'rsatadi
     allowAnon: opts.allowAnon ?? process.env.ALLOW_ANON === "1",       // FAQAT lokal sinov uchun
     maxRequestsPerMinute: opts.maxRequestsPerMinute || Number(process.env.MAX_REQ_PER_MIN || 600),
     blocklistIntervalMs: opts.blocklistIntervalMs || 60000,
@@ -148,9 +148,152 @@ function createRelay(opts = {}) {
     return parts.length ? parts[parts.length - 1] : req.socket.remoteAddress || "";
   }
 
-  function plain(res, status, text) {
-    res.writeHead(status, { "Content-Type": "text/plain; charset=utf-8", "X-ALTB-Report-Abuse": cfg.abuseUrl });
+  // --- shikoyat sahifasi: har tunnel o'zining /__altb/abuse manziliga ega -------
+  const ABUSE_PATH = "/__altb/abuse";
+  const ABUSE_REASONS = [
+    ["phishing", "Phishing / fake login"],
+    ["malware", "Malware"],
+    ["scam", "Scam / fraud"],
+    ["illegal", "Illegal content"],
+    ["copyright", "Copyright"],
+    ["spam", "Spam"],
+    ["other", "Other"],
+  ];
+
+  function esc(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, (c) => (
+      { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+    ));
+  }
+
+  function hostFor(req) {
+    return String(req.headers["x-altb-host"] || req.headers["x-forwarded-host"] || req.headers.host || "")
+      .trim().toLowerCase();
+  }
+
+  function siteUrlFor(req) {
+    const host = hostFor(req).replace(/:(80|443)$/, "");   // standart portlar manzilda ko'rinmaydi
+    if (!host) return "";
+    const local = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\])(:\d+)?$/.test(host);
+    return `${local ? "http" : "https"}://${host}/`;
+  }
+
+  function abuseUrlFor(req) {
+    return cfg.abuseUrl || (siteUrlFor(req) ? siteUrlFor(req) + "__altb/abuse" : "");
+  }
+
+  function plain(res, status, text, abuse) {
+    const headers = { "Content-Type": "text/plain; charset=utf-8" };
+    const link = abuse === undefined ? "" : abuse;
+    if (link) headers["X-ALTB-Report-Abuse"] = link;
+    res.writeHead(status, headers);
     res.end(text);
+  }
+
+  function abusePage(name, message) {
+    const options = ABUSE_REASONS.map(([v, label]) => `<option value="${v}">${label}</option>`).join("");
+    const notice = message
+      ? `<div class="card ${message.ok ? "ok" : "err"}" role="status">${esc(message.text)}</div>`
+      : "";
+    return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Report abuse — ${esc(name)}</title>
+<style>
+:root{color-scheme:dark}
+body{margin:0;background:#0b0f14;color:#e8edf5;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:560px;margin:0 auto;padding:40px 20px}
+h1{font-size:22px;margin:0 0 6px}
+p{color:#9fb0c5}
+.card{background:#131b26;border:1px solid #223044;border-radius:14px;padding:20px;margin-top:18px}
+.ok{border-color:#237a4b;background:#0f2a1e;color:#bff5d4}
+.err{border-color:#7a2d2d;background:#2a1212;color:#ffc9c9}
+label{display:block;font-weight:600;margin:14px 0 6px;font-size:14px}
+select,textarea,input{width:100%;box-sizing:border-box;background:#0e1520;color:#e8edf5;border:1px solid #2a3a52;border-radius:9px;padding:10px 12px;font:inherit}
+textarea{min-height:110px;resize:vertical}
+button{margin-top:16px;width:100%;border:0;border-radius:9px;padding:12px;background:#3b82f6;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+button:hover{background:#2f6fd8}
+.note{font-size:13px;color:#8a9bb0}
+a{color:#7ab0ff}
+</style></head><body><main>
+<h1>Report abuse</h1>
+<p>This page is hosted by ALTB, not by the site owner. Report <strong>${esc(name)}</strong> if it hosts phishing, malware, scams, illegal content or spam.</p>
+${notice}
+<form class="card" method="post" action="${ABUSE_PATH}">
+<label for="reason">What is the problem?</label>
+<select id="reason" name="reason">${options}</select>
+<label for="details">What did you see? (optional)</label>
+<textarea id="details" name="details" maxlength="2000" placeholder="Describe the page, link or message…"></textarea>
+<label for="contact">Your email (optional, if we may follow up)</label>
+<input id="contact" name="contact_email" type="email" maxlength="254" autocomplete="email">
+<button type="submit">Send report</button>
+<p class="note">Your report and IP address are stored only to review it. Never include passwords or personal data.</p>
+</form>
+<p class="note"><a href="/">Back to ${esc(name)}</a> · <a href="https://altb-project.vercel.app/legal/terms.html">Acceptable use</a></p>
+</main></body></html>`;
+  }
+
+  function sendAbusePage(res, status, name, message) {
+    const html = abusePage(name, message);
+    res.writeHead(status, {
+      "Content-Type": "text/html; charset=utf-8",
+      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'",
+      "X-Frame-Options": "DENY",
+      "Referrer-Policy": "no-referrer",
+      "X-Robots-Tag": "noindex",
+      "Cache-Control": "no-store",
+      "X-ALTB-Report-Abuse": abuseUrlFor({ headers: { host: name } }),
+    });
+    res.end(html);
+  }
+
+  function readSmallBody(req, limit = 16 * 1024) {
+    return new Promise((resolve, reject) => {
+      const chunks = [];
+      let size = 0;
+      req.on("data", (chunk) => {
+        size += chunk.length;
+        if (size > limit) { reject(new Error("too large")); req.destroy(); return; }
+        chunks.push(chunk);
+      });
+      req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+      req.on("error", reject);
+    });
+  }
+
+  async function handleAbuseReport(req, res, name) {
+    let form;
+    try {
+      form = new URLSearchParams(await readSmallBody(req));
+    } catch (e) {
+      return sendAbusePage(res, 413, name, { ok: false, text: "That report is too long. Please shorten it and try again." });
+    }
+    if (!cfg.backendApi) {
+      return sendAbusePage(res, 503, name, { ok: false, text: "Reporting is temporarily unavailable. Please try again later." });
+    }
+    const payload = {
+      url: siteUrlFor(req),
+      reason: String(form.get("reason") || "other").slice(0, 40),
+      details: String(form.get("details") || "").slice(0, 2000),
+      contact_email: String(form.get("contact_email") || "").slice(0, 254),
+    };
+    try {
+      const upstream = await fetch(cfg.backendApi + "/abuse/report/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Forwarded-For": clientIp(req) },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(20000),
+      });
+      const data = await upstream.json().catch(() => null);
+      if (upstream.ok && data && data.ok) {
+        return sendAbusePage(res, 200, name, { ok: true, text: "Thank you — your report was sent. We review every report." });
+      }
+      const reason = data && data.error ? String(data.error) : `The report could not be saved (HTTP ${upstream.status}).`;
+      return sendAbusePage(res, upstream.status === 429 ? 429 : 400, name, { ok: false, text: reason });
+    } catch (e) {
+      return sendAbusePage(res, 503, name, { ok: false, text: "The ALTB backend didn't respond. Please try again in a minute." });
+    }
   }
 
   const server = http.createServer(async (req, res) => {
@@ -162,23 +305,32 @@ function createRelay(opts = {}) {
       return plain(res, connections.has(domain) && !blocked.has(domain) ? 200 : 403, connections.has(domain) ? "ok" : "unknown domain");
     }
 
+    // Shikoyat sahifasi tunnel ishlamasa ham ochiladi (relay o'zi beradi).
+    const pathname = req.url.split("?")[0];
+    if (pathname === ABUSE_PATH || pathname === ABUSE_PATH + "/") {
+      const name = hostFor(req) || keyFromHost(req.headers["x-altb-host"] || req.headers["x-forwarded-host"] || req.headers.host) || "this address";
+      if (req.method === "POST") return handleAbuseReport(req, res, name);
+      if (req.method !== "GET" && req.method !== "HEAD") return plain(res, 405, "Method not allowed", abuseUrlFor(req));
+      return sendAbusePage(res, 200, name);
+    }
+
     // Cloudflare Worker orqali kelganda Host header relay hostiga o'zgaradi.
     // Shuning uchun asl host X-Altb-Host / X-Forwarded-Host da keladi.
     const key = keyFromHost(req.headers["x-altb-host"] || req.headers["x-forwarded-host"] || req.headers.host);
-    if (key && blocked.has(key)) return plain(res, 451, "This address was suspended for violating the ALTB acceptable use policy.");
+    if (key && blocked.has(key)) return plain(res, 451, "This address was suspended for violating the ALTB acceptable use policy.", abuseUrlFor(req));
     const conn = key ? connections.get(key) : null;
-    if (!conn) return plain(res, 404, `No active tunnel for "${key || ""}". Is the ALTB app running?\n\nReport abuse: ${cfg.abuseUrl}`);
+    if (!conn) return plain(res, 404, `No active tunnel for "${key || ""}". Is the ALTB app running?\n\nReport abuse: ${abuseUrlFor(req)}`, abuseUrlFor(req));
 
     const now = Date.now();
     if (now - conn.windowStart >= 60000) { conn.windowStart = now; conn.windowCount = 0; }
     if (++conn.windowCount > cfg.maxRequestsPerMinute) {
       res.setHeader("Retry-After", "60");
-      return plain(res, 429, "Too many requests to this tunnel. Try again in a minute.");
+      return plain(res, 429, "Too many requests to this tunnel. Try again in a minute.", abuseUrlFor(req));
     }
     conn.requests++;
 
     let bodyBuffer;
-    try { bodyBuffer = await readBody(req); } catch (err) { return plain(res, 413, "Request body too large."); }
+    try { bodyBuffer = await readBody(req); } catch (err) { return plain(res, 413, "Request body too large.", abuseUrlFor(req)); }
 
     const requestId = crypto.randomUUID();
     const headers = { ...req.headers, "x-forwarded-for": clientIp(req), "x-forwarded-proto": "https" };
@@ -194,11 +346,11 @@ function createRelay(opts = {}) {
       for (const h of HOP_BY_HOP) delete out[h];
       const buf = Buffer.from(response.body || "", "base64");
       out["content-length"] = buf.length;
-      out["x-altb-report-abuse"] = cfg.abuseUrl;
+      out["x-altb-report-abuse"] = abuseUrlFor(req);
       res.writeHead(Number(response.status) || 502, out);
       res.end(buf);
     } catch (err) {
-      plain(res, 504, "Tunnel error: " + err.message);
+      plain(res, 504, "Tunnel error: " + err.message, abuseUrlFor(req));
     }
   });
 
