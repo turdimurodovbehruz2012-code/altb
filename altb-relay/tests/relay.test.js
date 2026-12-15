@@ -93,6 +93,8 @@ function postForm(port, host, path, fields) {
   ok(res.headers["x-altb-report-abuse"], "javobda shikoyat havolasi bor");
   ok(res.headers["x-altb-report-abuse"] === "https://behruz.altb.dev/__altb/abuse", "shikoyat havolasi aynan shu tunnel manzilini ko'rsatadi");
   ok(!res.headers["transfer-encoding"] && res.headers["content-length"] === String(res.body.length), "hop-by-hop sarlavhalar tozalanadi, content-length to'g'ri");
+  ok(res.headers["x-robots-tag"] === "noindex, nofollow, noarchive", "tunnel javobi noindex (indeks qilmasin)");
+  ok(res.headers["cache-control"] === "no-store" && res.headers["x-content-type-options"] === "nosniff", "tunnel javobida xavfsizlik sarlavhalari bor");
 
   const abuse = await get(port, "behruz.altb.dev", "/__altb/abuse");
   ok(abuse.status === 200 && /Report abuse/.test(abuse.body) && abuse.body.includes("behruz.altb.dev"), "har tunnel o'z shikoyat sahifasini beradi");
@@ -150,7 +152,27 @@ function postForm(port, host, path, fields) {
   ok(r.msg.code === "relay_misconfigured", "backend sozlanmagan relay hech kimni kiritmaydi (fail-closed)");
   r.ws.close();
 
-  relay.close(); misconf.close(); backend.close();
+  // ORIGIN_SECRET: Cloudflare orqali kelgan so'rov o'tadi, to'g'ridan-to'g'ri origin'ga bypass rad etiladi.
+  const guarded = createRelay({ backendApi: `http://127.0.0.1:${bport}/api`, relayKey: "k", publicDomain: "altb.dev", originSecret: "s3cr3t", blocklistIntervalMs: 999999 });
+  const gport = await listen(guarded.server);
+  const noSecret = await get(gport, "nobody.altb.dev", "/");
+  ok(noSecret.status === 403 && noSecret.headers["x-robots-tag"] === "noindex, nofollow", "origin secret bo'lmasa so'rov rad etiladi + noindex");
+  const healthNoSecret = await get(gport, "nobody.altb.dev", "/_health");
+  ok(healthNoSecret.status === 200, "Render health check _health origin secretsiz ham o'tadi");
+  const withSecret = await new Promise((resolve, reject) => {
+    http.get({ host: "127.0.0.1", port: gport, path: "/", headers: { Host: "nobody.altb.dev", "X-Altb-Origin": "s3cr3t" } }, (res) => {
+      let b = ""; res.on("data", (c) => (b += c)); res.on("end", () => resolve({ status: res.statusCode, body: b }));
+    }).on("error", reject);
+  });
+  ok(withSecret.status === 404, "to'g'ri origin secret bilan so'rov relay'ga yetadi (keyin normal 404)");
+  const badWs = await new Promise((resolve) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${gport}/connect`);
+    ws.on("error", () => resolve("error"));
+    ws.on("unexpected-response", (_req, res) => resolve(res.statusCode));
+  });
+  ok(badWs === 403, "origin secret bo'lmasa WS /connect ham rad etiladi");
+
+  relay.close(); misconf.close(); guarded.close(); backend.close();
   console.log(`\n${passed} ta tekshiruv o'tdi`);
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -22,6 +22,7 @@ qabul qilmaydi.
 | `PUBLIC_DOMAINS` | Vergul bilan qo'shimcha domenlar (ixtiyoriy) |
 | `BACKEND_API` | Django backend: `https://<backend>.onrender.com/api` |
 | `RELAY_API_KEY` | Backend'dagi `RELAY_API_KEY` bilan **aynan bir xil** kalit |
+| `ORIGIN_SECRET` | Ixtiyoriy, lekin Cloudflare oldida **tavsiya etiladi**. Cloudflare Transform Rule shu qiymatni `X-Altb-Origin` sarlavhasi sifatida qo'shadi; relay maxfiy noto'g'ri/yo'q bo'lsa so'rovni rad etadi (origin bypass himoyasi). `/_health` ochiq qoladi. |
 | `ALLOW_ANON=1` | **Faqat lokal sinov:** backend/kalitsiz ishlash. Productionda yoqmang |
 | `MAX_REQ_PER_MIN` | Har tunnel uchun daqiqalik so'rov limiti (standart 600) |
 | `PORT` | Standart 4000 |

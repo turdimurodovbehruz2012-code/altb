@@ -53,6 +53,10 @@ function createRelay(opts = {}) {
     allowAnon: opts.allowAnon ?? process.env.ALLOW_ANON === "1",       // FAQAT lokal sinov uchun
     maxRequestsPerMinute: opts.maxRequestsPerMinute || Number(process.env.MAX_REQ_PER_MIN || 600),
     blocklistIntervalMs: opts.blocklistIntervalMs || 60000,
+    // Ixtiyoriy: Cloudflare Transform Rule shu sarlavhani qo'shadi. O'rnatilsa,
+    // origin'ga to'g'ridan-to'g'ri kelgan so'rovlar (Render URL'iga bypass) rad etiladi.
+    // Render health check /_health bundan mustasno.
+    originSecret: String(opts.originSecret || process.env.ORIGIN_SECRET || ""),
   };
 
   const connections = new Map();     // nom -> { ws, connectedAt, email, requests, windowStart, windowCount }
@@ -183,11 +187,17 @@ function createRelay(opts = {}) {
   }
 
   function plain(res, status, text, abuse) {
-    const headers = { "Content-Type": "text/plain; charset=utf-8" };
+    const body = String(text || "");
     const link = abuse === undefined ? "" : abuse;
-    if (link) headers["X-ALTB-Report-Abuse"] = link;
-    res.writeHead(status, headers);
-    res.end(text);
+    res.writeHead(status, {
+      "Content-Type": "text/plain; charset=utf-8",
+      "Content-Length": Buffer.byteLength(body),
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "X-Robots-Tag": "noindex, nofollow",
+      "X-ALTB-Report-Abuse": link,
+    });
+    res.end(body);
   }
 
   function abusePage(name, message) {
@@ -298,6 +308,9 @@ ${notice}
 
   const server = http.createServer(async (req, res) => {
     if (req.url === "/_health") return plain(res, 200, "ok");
+    if (cfg.originSecret && req.headers["x-altb-origin"] !== cfg.originSecret) {
+      return plain(res, 403, "Forbidden");
+    }
 
     // Caddy on-demand TLS shu yerdan so'raydi: "domain=X uchun sertifikat beraymi?"
     if (req.url.startsWith("/_domain-check")) {
@@ -346,6 +359,9 @@ ${notice}
       for (const h of HOP_BY_HOP) delete out[h];
       const buf = Buffer.from(response.body || "", "base64");
       out["content-length"] = buf.length;
+      out["cache-control"] = "no-store";
+      out["x-content-type-options"] = "nosniff";
+      out["x-robots-tag"] = "noindex, nofollow, noarchive";
       out["x-altb-report-abuse"] = abuseUrlFor(req);
       res.writeHead(Number(response.status) || 502, out);
       res.end(buf);
@@ -354,7 +370,33 @@ ${notice}
     }
   });
 
-  const wss = new WebSocketServer({ server, path: "/connect", maxPayload: MAX_BODY_BYTES * 2 });
+  const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_BODY_BYTES * 2 });
+
+  function rejectUpgrade(socket, status, text) {
+    const body = String(text || "");
+    try {
+      socket.write(
+        `HTTP/1.1 ${status} ${status === 403 ? "Forbidden" : "Bad Request"}\r\n` +
+        "Content-Type: text/plain; charset=utf-8\r\n" +
+        `Content-Length: ${Buffer.byteLength(body)}\r\n` +
+        "Cache-Control: no-store\r\n" +
+        "X-Robots-Tag: noindex, nofollow\r\n" +
+        "Connection: close\r\n\r\n" + body
+      );
+    } catch (e) {}
+    try { socket.destroy(); } catch (e) {}
+  }
+
+  server.on("upgrade", (req, socket, head) => {
+    const pathname = String(req.url || "").split("?")[0];
+    if (pathname !== "/connect") return rejectUpgrade(socket, 404, "Not found");
+    if (cfg.originSecret && req.headers["x-altb-origin"] !== cfg.originSecret) {
+      return rejectUpgrade(socket, 403, "Forbidden");
+    }
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      wss.emit("connection", ws, req);
+    });
+  });
 
   wss.on("connection", (ws, req) => {
     let boundName = null;
