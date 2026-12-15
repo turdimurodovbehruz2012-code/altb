@@ -86,6 +86,8 @@ ASGI_APPLICATION = "jprqbackend.asgi.application"
 
 
 # ------------------------------------------------------------------ baza
+# Lokal: sqlite (db.sqlite3). Prod (Render): quyidagi ALTB-PRODUCTION-BLOCK
+# DATABASE_URL (Postgres/Neon) ga almashtiradi.
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
@@ -114,6 +116,25 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# ------------------------------------------------------------------ xavfsizlik (asosiy)
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = "DENY"
+REFERRER_POLICY = "strict-origin-when-cross-origin"
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SAMESITE = "Lax"
+DATA_UPLOAD_MAX_MEMORY_SIZE = 2 * 1024 * 1024  # 2 MB (API JSON uchun yetarli)
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 1000
+SILENCED_SYSTEM_CHECKS = ["security.W004"]  # HSTS prod blokda env bilan boshqariladi
+
+# --- cache (login/claim rate-limit ishlashi uchun; multi-instance emas)
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "altb-local",
+    }
+}
 
 
 # ------------------------------------------------------------------ ALTB
