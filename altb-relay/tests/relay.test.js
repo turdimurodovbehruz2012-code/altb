@@ -165,12 +165,15 @@ function postForm(port, host, path, fields) {
     }).on("error", reject);
   });
   ok(withSecret.status === 404, "to'g'ri origin secret bilan so'rov relay'ga yetadi (keyin normal 404)");
-  const badWs = await new Promise((resolve) => {
+  // App connects directly to onrender.com, Cloudflare cannot inject the header
+  // there: /connect must still open when ORIGIN_SECRET is configured.
+  const appWs = await new Promise((resolve) => {
     const ws = new WebSocket(`ws://127.0.0.1:${gport}/connect`);
+    ws.on("open", () => { ws.close(); resolve("open"); });
     ws.on("error", () => resolve("error"));
     ws.on("unexpected-response", (_req, res) => resolve(res.statusCode));
   });
-  ok(badWs === 403, "origin secret bo'lmasa WS /connect ham rad etiladi");
+  ok(appWs === "open", "app /connect stays reachable without Cloudflare origin header");
 
   relay.close(); misconf.close(); guarded.close(); backend.close();
   console.log(`\n${passed} ta tekshiruv o'tdi`);

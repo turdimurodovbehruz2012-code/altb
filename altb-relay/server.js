@@ -308,9 +308,20 @@ ${notice}
     }
   }
 
+  // Origin-lock guards PUBLIC tunnel HTTP only. The desktop app opens /connect
+  // directly at wss://altb-relay.onrender.com/connect (not through Cloudflare),
+  // and Caddy asks /_domain-check from localhost. Blocking those would break
+  // the app, so they stay reachable without the Cloudflare-injected header.
+  const ORIGIN_EXEMPT_PATHS = new Set(["/_health", "/connect", "/_domain-check"]);
+  function originAllowed(req) {
+    if (!cfg.originSecret) return true;
+    if (req.headers["x-altb-origin"] === cfg.originSecret) return true;
+    return ORIGIN_EXEMPT_PATHS.has(String(req.url || "").split("?")[0]);
+  }
+
   const server = http.createServer(async (req, res) => {
     if (req.url === "/_health") return plain(res, 200, "ok");
-    if (cfg.originSecret && req.headers["x-altb-origin"] !== cfg.originSecret) {
+    if (!originAllowed(req)) {
       return plain(res, 403, "Forbidden");
     }
 
@@ -392,9 +403,8 @@ ${notice}
   server.on("upgrade", (req, socket, head) => {
     const pathname = String(req.url || "").split("?")[0];
     if (pathname !== "/connect") return rejectUpgrade(socket, 404, "Not found");
-    if (cfg.originSecret && req.headers["x-altb-origin"] !== cfg.originSecret) {
-      return rejectUpgrade(socket, 403, "Forbidden");
-    }
+    // /connect is the app's own authenticated control channel (token + claim
+    // limits); it is reached directly, so no Cloudflare origin header here.
     wss.handleUpgrade(req, socket, head, (ws) => {
       wss.emit("connection", ws, req);
     });
