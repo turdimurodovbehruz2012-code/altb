@@ -399,6 +399,11 @@ def activate_license(request):
 
     key = (data.get("key") or "").strip().upper()
     device_id = (data.get("device_id") or "").strip()
+    ip = get_client_ip(request)
+    if _ratelimit_hit(f"lic-act:{ip or 'none'}", 60, 600):
+        return JsonResponse({"error": "Too many requests. Please try again later."}, status=429)
+    if len(key) > 64 or len(device_id) > 128:
+        return JsonResponse({"error": "Invalid request."}, status=400)
 
     try:
         license_obj = License.objects.get(key=key)
@@ -478,6 +483,11 @@ def license_deactivate(request):
 
     key = (data.get("key") or "").strip().upper()
     device_id = (data.get("device_id") or "").strip()
+    ip = get_client_ip(request)
+    if _ratelimit_hit(f"lic-deact:{ip or 'none'}", 60, 600):
+        return JsonResponse({"error": "Too many requests. Please try again later."}, status=429)
+    if len(key) > 64 or len(device_id) > 128:
+        return JsonResponse({"error": "Invalid request."}, status=400)
     try:
         license_obj = License.objects.get(key=key)
     except License.DoesNotExist:
@@ -500,6 +510,11 @@ def license_status(request):
         return JsonResponse({"error": "Invalid request"}, status=400)
 
     key = (data.get("key") or "").strip().upper()
+    ip = get_client_ip(request)
+    if _ratelimit_hit(f"lic-status:{ip or 'none'}", 120, 600):
+        return JsonResponse({"valid": False, "plan": "free", "tunnel_limit": 1, "error": "rate_limited"}, status=429)
+    if len(key) > 64:
+        return JsonResponse({"valid": False, "plan": "free", "tunnel_limit": 1})
 
     try:
         license_obj = License.objects.get(key=key)
