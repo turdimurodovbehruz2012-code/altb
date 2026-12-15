@@ -24,6 +24,26 @@ from . import tokens
 from .models import EmailVerificationCode, License, Referral, ReferredUser
 from .netutil import client_ip
 
+
+def _ratelimit_hit(bucket, limit, window):
+    """Oddiy fixed-window rate limit (cache). Xato/cache yo'q bo'lsa fail-open."""
+    try:
+        from django.core.cache import cache
+        key = f"rl:{bucket}"
+        n = cache.get(key)
+        if n is None:
+            cache.set(key, 1, window)
+            return False
+        if int(n) >= int(limit):
+            return True
+        try:
+            cache.incr(key)
+        except Exception:
+            cache.set(key, int(n) + 1, window)
+        return False
+    except Exception:
+        return False
+
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 logger = logging.getLogger(__name__)
 
@@ -173,6 +193,9 @@ def verify_code(request):
     email = (data.get("email") or "").strip().lower()
     code = (data.get("code") or "").strip()
     referral_code = (data.get("referral_code") or "").strip().upper()
+    ip = get_client_ip(request)
+    if _ratelimit_hit(f"verify:{ip or 'none'}", 40, 600):
+        return JsonResponse({"error": "Too many attempts. Please try again later."}, status=429)
 
     verification = (
         EmailVerificationCode.objects
@@ -225,6 +248,16 @@ def google_auth(request):
 
     if not access_token:
         return JsonResponse({"error": "Missing access token."}, status=400)
+    if len(access_token) > 512:
+        return JsonResponse({"error": "Invalid token."}, status=400)
+    ip = get_client_ip(request)
+    if _ratelimit_hit(f"github:{ip or 'none'}", 30, 300):
+        return JsonResponse({"error": "Too many requests. Please try again later."}, status=429)
+    if len(access_token) > 512:
+        return JsonResponse({"error": "Invalid token."}, status=400)
+    ip = get_client_ip(request)
+    if _ratelimit_hit(f"google:{ip or 'none'}", 30, 300):
+        return JsonResponse({"error": "Too many requests. Please try again later."}, status=429)
 
     expected_client_id = getattr(settings, "GOOGLE_CLIENT_ID", None)
     if not expected_client_id:
@@ -305,6 +338,16 @@ def github_auth(request):
 
     if not access_token:
         return JsonResponse({"error": "Missing access token."}, status=400)
+    if len(access_token) > 512:
+        return JsonResponse({"error": "Invalid token."}, status=400)
+    ip = get_client_ip(request)
+    if _ratelimit_hit(f"github:{ip or 'none'}", 30, 300):
+        return JsonResponse({"error": "Too many requests. Please try again later."}, status=429)
+    if len(access_token) > 512:
+        return JsonResponse({"error": "Invalid token."}, status=400)
+    ip = get_client_ip(request)
+    if _ratelimit_hit(f"google:{ip or 'none'}", 30, 300):
+        return JsonResponse({"error": "Too many requests. Please try again later."}, status=429)
 
     try:
         profile = _github_get("/user", access_token)
