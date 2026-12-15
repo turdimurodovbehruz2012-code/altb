@@ -71,6 +71,18 @@ check(post("/api/tunnel/claim/", {"token": tok("a@x.uz")}).status_code == 403, "
 check(post("/api/tunnel/claim/", {"token": tok("a@x.uz")}, HTTP_X_RELAY_KEY="wrong").status_code == 403, "noto'g'ri relay kaliti rad etiladi")
 check(post("/api/tunnel/claim/", {"token": "bad.token"}, **R).json()["code"] == "invalid_token", "soxta token -> invalid_token")
 
+# --- IP bo'yicha claim limiti (nom-fermaga qarshi). Har email yangi, lekin bitta IP.
+from django.test import override_settings
+with override_settings(CLAIM_MAX_PER_HOUR=9999, CLAIM_IP_MAX_PER_HOUR=2):
+    Subdomain.objects.filter(name__startswith="iplim-").delete()
+    r1 = claim("iplim1@x.uz", "iplim-1", ip="203.0.113.9")
+    r2 = claim("iplim2@x.uz", "iplim-2", ip="203.0.113.9")
+    r3 = claim("iplim3@x.uz", "iplim-3", ip="203.0.113.9")
+    check(r1.status_code == 200 and r2.status_code == 200, "IP limiti ostida claim ishlaydi")
+    check(r3.status_code == 429 and r3.json()["code"] == "rate_limited", "bir IP dan ko'p akkaunt bilan claim -> 429")
+    r4 = claim("iplim4@x.uz", "iplim-4", ip="203.0.113.10")
+    check(r4.status_code == 200, "boshqa IP'dan claim davom etadi")
+
 # --- origin secret (Cloudflare bypass himoyasi). Sekret o'rnatilsa: noto'g'ri/yo'q -> 403, to'g'ri -> o'tadi.
 from django.test import override_settings
 with override_settings(ORIGIN_SECRET="s3cr3t"):

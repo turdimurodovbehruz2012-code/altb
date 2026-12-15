@@ -176,6 +176,8 @@ ADMIN_LOGIN_MAX_FAILS = int(os.environ.get("ADMIN_LOGIN_MAX_FAILS", "5"))
 ADMIN_LOGIN_WINDOW_SECONDS = int(os.environ.get("ADMIN_LOGIN_WINDOW_SECONDS", "900"))
 # Bitta email soatiga nechta tunnel claim qilishi mumkin (suiiste'mol himoyasi).
 CLAIM_MAX_PER_HOUR = int(os.environ.get("CLAIM_MAX_PER_HOUR", "120"))
+# Bitta IP (relay/so'rov IP) soatiga nechta claim qilishi mumkin (nom-fermaga qarshi).
+CLAIM_IP_MAX_PER_HOUR = int(os.environ.get("CLAIM_IP_MAX_PER_HOUR", "120"))
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"
 SECURE_REFERRER_POLICY = "same-origin"

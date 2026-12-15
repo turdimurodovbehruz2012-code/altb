@@ -180,7 +180,26 @@ def claim(request):
     if used > int(getattr(settings, "CLAIM_MAX_PER_HOUR", 120) or 120):
         return _fail("rate_limited", 429)
 
+    # Bir xil IP dan ko'p akkaunt bilan "nom fermasi" ochishni sekinlashtirish.
+    # IP relay tomonidan yuboriladi (ishonchliroq), bo'lmasa so'rov IP'si olinadi.
+    req_ip = str(data.get("ip") or _client_ip(request) or "").strip()[:64]
+    if req_ip:
+        ip_key = f"altb:claimip:{req_ip}:{int(now.timestamp() // 3600)}"
+        try:
+            ip_used = int(cache.get(ip_key, 0) or 0) + 1
+            cache.set(ip_key, ip_used, timeout=3700)
+        except Exception:
+            ip_used = 0
+        if ip_used > int(getattr(settings, "CLAIM_IP_MAX_PER_HOUR", 120) or 120):
+            return _fail("rate_limited", 429)
+
     acct, _ = TunnelAccount.objects.get_or_create(email=email)
+    if req_ip and acct.last_ip != req_ip:
+        acct.last_ip = req_ip
+        try:
+            acct.save(update_fields=["last_ip"])
+        except Exception:
+            pass
     if acct.is_banned:
         return _fail("banned", 403)
     if Subdomain.objects.filter(owner_email=email, is_suspended=True).exists():
