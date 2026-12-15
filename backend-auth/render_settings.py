@@ -14,6 +14,7 @@ if _ON_RENDER:
     GOOGLE_CLIENT_ID = _os.environ.get("GOOGLE_CLIENT_ID")
     # Relay server (altb-relay) shu kalit bilan /api/tunnel/* ga murojaat qiladi. Ikkala serverda bir xil.
     RELAY_API_KEY = _os.environ.get("RELAY_API_KEY")
+    ORIGIN_SECRET = _os.environ.get("ORIGIN_SECRET", "")
     ALTB_PUBLIC_DOMAIN = _os.environ.get("ALTB_PUBLIC_DOMAIN", "altb.dev")
     ALTB_PUBLIC_DOMAINS = _os.environ.get("ALTB_PUBLIC_DOMAINS", "")
 

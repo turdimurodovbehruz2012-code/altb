@@ -121,6 +121,9 @@ ADMIN_API_KEY = os.environ.get("ADMIN_API_KEY")
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
 ADMIN_SESSION_MAX_AGE = int(os.environ.get("ADMIN_SESSION_MAX_AGE", "43200"))   # 12 soat
 RELAY_API_KEY = os.environ.get("RELAY_API_KEY")
+# Optional: when set, requests must include matching X-Altb-Origin (Cloudflare Transform Rule).
+# Protects against direct origin bypass. Leave empty until the secret is active on both sides.
+ORIGIN_SECRET = os.environ.get("ORIGIN_SECRET", "")
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID")
 ALTB_PUBLIC_DOMAIN = os.environ.get("ALTB_PUBLIC_DOMAIN", "altb.bbroot.com")
 # Foydalanuvchi tanlashi mumkin bo'lgan suffixlar (vergul bilan). Birinchisi sukut bo'yicha.

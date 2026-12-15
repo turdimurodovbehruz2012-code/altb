@@ -64,9 +64,11 @@ function createRelay(opts = {}) {
   let blocked = new Set();
 
   async function backend(path, { method = "GET", body } = {}) {
+    const headers = { "X-Relay-Key": cfg.relayKey, ...(body ? { "Content-Type": "application/json" } : {}) };
+    if (cfg.originSecret) headers["X-Altb-Origin"] = cfg.originSecret;
     const res = await fetch(cfg.backendApi + path, {
       method,
-      headers: { "X-Relay-Key": cfg.relayKey, ...(body ? { "Content-Type": "application/json" } : {}) },
+      headers,
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS),
     });

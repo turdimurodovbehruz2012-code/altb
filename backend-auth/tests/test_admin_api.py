@@ -146,4 +146,13 @@ with mock.patch.object(A, "timezone", CLOCK), mock.patch.object(A, "License", Fa
     assert r.headers["Cache-Control"] == "no-store" and r.headers["X-Robots-Tag"] == "noindex"
     with mock.patch.object(A, "PANEL_PATH", "/nonexistent/index.html"): assert A.panel(req()).status_code == 404
     print("10 panel page served without a key, no-store + noindex; missing file 404   OK")
+
+    # 11 origin secret (Cloudflare bypass himoyasi) admin API uchun ham
+    settings.ORIGIN_SECRET = "s3cr3t"
+    for fn, m in ENDPOINTS:
+        bad = fn(req(m, key="right-key")); assert bad.status_code == 403, fn.__name__
+    ok = A.overview(types.SimpleNamespace(method="GET", GET={}, body=b"{}", headers={"X-Admin-Key":"right-key","X-Altb-Origin":"s3cr3t"}))
+    assert ok.status_code == 200
+    settings.ORIGIN_SECRET = ""
+    print("11 origin secret: admin endpointlar ham origin bypassdan himoyalangan   OK")
 print("ALL 10 ADMIN API CHECKS PASSED (real admin_api.py, Django + ORM stubbed)")

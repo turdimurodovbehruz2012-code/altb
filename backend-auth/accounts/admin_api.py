@@ -41,7 +41,22 @@ def _default_domain():
     return getattr(settings, "ALTB_PUBLIC_DOMAIN", "altb.bbroot.com") or "altb.bbroot.com"
 
 
+def _origin_denied(request):
+    """Ixtiyoriy Cloudflare origin himoyasi. ORIGIN_SECRET o'rnatilsa,
+    to'g'ridan-to'g'ri origin bypass so'rovlari rad etiladi (admin ham)."""
+    expected = getattr(settings, "ORIGIN_SECRET", None) or ""
+    if not expected:
+        return None
+    given = request.headers.get("X-Altb-Origin", "")
+    if not hmac.compare_digest(given.encode("utf-8"), expected.encode("utf-8")):
+        return JsonResponse({"error": "Forbidden"}, status=403)
+    return None
+
+
 def _denied(request):
+    denied = _origin_denied(request)
+    if denied:
+        return denied
     expected_key = getattr(settings, "ADMIN_API_KEY", None)
     given_key = request.headers.get("X-Admin-Key", "")
     if expected_key and hmac.compare_digest(given_key.encode("utf-8"), expected_key.encode("utf-8")):
@@ -77,6 +92,9 @@ def login(request):
     """
     if request.method != "POST":
         return JsonResponse({"error": "Method not allowed"}, status=405)
+    denied = _origin_denied(request)
+    if denied:
+        return denied
 
     ip = _client_ip(request)
     cache_key = f"altb:admin-login-fail:{ip}"

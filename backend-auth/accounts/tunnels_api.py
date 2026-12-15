@@ -102,10 +102,26 @@ def token_endpoint(*methods):
     return deco
 
 
+def _origin_denied(request):
+    """Optional Cloudflare-origin check (defense-in-depth). When ORIGIN_SECRET is set,
+    direct hits to the origin bypassing Cloudflare are rejected. Off by default so
+    existing deployments keep working until the secret is configured on both sides."""
+    expected = getattr(settings, "ORIGIN_SECRET", None) or ""
+    if not expected:
+        return None
+    given = request.headers.get("X-Altb-Origin", "")
+    if not hmac.compare_digest(given.encode("utf-8"), expected.encode("utf-8")):
+        return JsonResponse({"error": "Forbidden"}, status=403)
+    return None
+
+
 def relay_endpoint(*methods):
     def deco(fn):
         @csrf_exempt
         def wrapper(request, *a, **k):
+            denied = _origin_denied(request)
+            if denied:
+                return denied
             expected = getattr(settings, "RELAY_API_KEY", None)
             if not expected:
                 return JsonResponse({"error": "Server misconfigured: RELAY_API_KEY not set."}, status=500)

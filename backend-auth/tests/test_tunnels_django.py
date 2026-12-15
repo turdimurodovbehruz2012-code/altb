@@ -71,6 +71,16 @@ check(post("/api/tunnel/claim/", {"token": tok("a@x.uz")}).status_code == 403, "
 check(post("/api/tunnel/claim/", {"token": tok("a@x.uz")}, HTTP_X_RELAY_KEY="wrong").status_code == 403, "noto'g'ri relay kaliti rad etiladi")
 check(post("/api/tunnel/claim/", {"token": "bad.token"}, **R).json()["code"] == "invalid_token", "soxta token -> invalid_token")
 
+# --- origin secret (Cloudflare bypass himoyasi). Sekret o'rnatilsa: noto'g'ri/yo'q -> 403, to'g'ri -> o'tadi.
+from django.test import override_settings
+with override_settings(ORIGIN_SECRET="s3cr3t"):
+    r = post("/api/tunnel/claim/", {"token": tok("a@x.uz")}, **R)
+    check(r.status_code == 403, "origin secret o'rnatilganda X-Altb-Origin yo'q bo'lsa rad etiladi")
+    r = post("/api/tunnel/claim/", {"token": tok("a@x.uz")}, HTTP_X_RELAY_KEY="relay-key", HTTP_X_ALTB_ORIGIN="wrong")
+    check(r.status_code == 403, "noto'g'ri origin secret rad etiladi")
+    r = post("/api/tunnel/claim/", {"token": "bad.token"}, HTTP_X_RELAY_KEY="relay-key", HTTP_X_ALTB_ORIGIN="s3cr3t")
+    check(r.status_code == 401 and r.json()["code"] == "invalid_token", "to'g'ri origin secret + relay key bilan so'rov o'tadi (keyin token tekshiriladi)")
+
 # --- birinchi nom, sinov boshlanadi
 r = claim("ali@x.uz", "Ali Dev")
 d = r.json()
