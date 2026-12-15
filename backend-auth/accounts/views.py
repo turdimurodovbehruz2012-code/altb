@@ -78,6 +78,8 @@ def send_code(request):
 
     email = (data.get("email") or "").strip().lower()
     ip = get_client_ip(request)
+    if _ratelimit_hit(f"sendcode:{ip or 'none'}", 20, 600):
+        return JsonResponse({"error": "Too many requests. Please try again later."}, status=429)
 
     if not EMAIL_RE.match(email):
         return JsonResponse({"error": "Enter a valid email address."}, status=400)
