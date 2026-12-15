@@ -22,7 +22,6 @@ qabul qilmaydi.
 | `PUBLIC_DOMAINS` | Vergul bilan qo'shimcha domenlar (ixtiyoriy) |
 | `BACKEND_API` | Django backend: `https://<backend>.onrender.com/api` |
 | `RELAY_API_KEY` | Backend'dagi `RELAY_API_KEY` bilan **aynan bir xil** kalit |
-| `ABUSE_URL` | Ixtiyoriy. Bo'sh bo'lsa har tunnel o'z `/__altb/abuse` sahifasini ko'rsatadi |
 | `ALLOW_ANON=1` | **Faqat lokal sinov:** backend/kalitsiz ishlash. Productionda yoqmang |
 | `MAX_REQ_PER_MIN` | Har tunnel uchun daqiqalik so'rov limiti (standart 600) |
 | `PORT` | Standart 4000 |
