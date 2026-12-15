@@ -27,7 +27,7 @@ jobs:
 
     steps:
       - name: Repositoryni yuklab olish
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Node.js o'rnatish
         uses: actions/setup-node@v4
