@@ -37,6 +37,17 @@ def get_client_ip(request):
     return client_ip(request)
 
 
+def _origin_denied(request):
+    """Ixtiyoriy Cloudflare origin himoyasi (ORIGIN_SECRET)."""
+    expected = getattr(settings, "ORIGIN_SECRET", None) or ""
+    if not expected:
+        return None
+    given = request.headers.get("X-Altb-Origin", "")
+    if not hmac.compare_digest(given.encode("utf-8"), expected.encode("utf-8")):
+        return JsonResponse({"error": "Forbidden"}, status=403)
+    return None
+
+
 @csrf_exempt  # Real loyihada CSRF'ni to'g'ri sozlash tavsiya etiladi (masalan SPA token orqali)
 @require_POST
 def send_code(request):
@@ -173,9 +184,20 @@ def verify_code(request):
     if not verification or not verification.is_valid():
         return JsonResponse({"error": "Code expired or not found. Request a new one."}, status=400)
 
+    # Brute-force himoyasi: bitta kod uchun 5 tadan ko'p noto'g'ri urinish bo'lmasin.
+    if verification.attempts >= 5:
+        verification.is_used = True
+        verification.save(update_fields=["is_used"])
+        return JsonResponse({"error": "Too many incorrect attempts. Request a new code."}, status=429)
+
     if verification.code != code:
         verification.attempts += 1
-        verification.save(update_fields=["attempts"])
+        # 5-urinishda kodni butunlay yopamiz.
+        if verification.attempts >= 5:
+            verification.is_used = True
+            verification.save(update_fields=["attempts", "is_used"])
+        else:
+            verification.save(update_fields=["attempts"])
         return JsonResponse({"error": "Incorrect code."}, status=400)
 
     verification.is_used = True
@@ -462,6 +484,9 @@ def generate_license(request):
     endpoint ishlamaydi. Kalitni settings.py'da ADMIN_API_KEY sifatida
     (yoki .env orqali) o'rnatasiz — bu maxfiy, hech kimga aytmang.
     """
+    denied = _origin_denied(request)
+    if denied:
+        return denied
     admin_key = request.headers.get("X-Admin-Key", "")
     expected_key = getattr(settings, "ADMIN_API_KEY", None)
 

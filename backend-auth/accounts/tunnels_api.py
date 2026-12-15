@@ -1,5 +1,5 @@
-"""
-ALTB manzillar (nom.jprq.run / nom.altb.live) — relay serverni backend bilan bog'laydi.
+﻿"""
+ALTB manzillar (nom.jprq.run / nom.altb.live) вЂ” relay serverni backend bilan bog'laydi.
 
 RELAY uchun (sarlavha X-Relay-Key = settings.RELAY_API_KEY, kalitsiz HECH KIM kira olmaydi):
   POST /api/tunnel/claim/      { token, name?, domain?, custom_domain?, ip? }
@@ -45,6 +45,7 @@ from .models import (
 
 AUTO_SUSPEND_REPORTS = 3
 REPORTS_PER_IP_HOUR = 5
+REPORTS_PER_SUBDOMAIN_HOUR = 10
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 MESSAGES = {
@@ -244,7 +245,7 @@ def claim(request):
         with transaction.atomic():
             sub = Subdomain.objects.filter(name=name).first()
             if sub is not None and sub.owner_email != email:
-                sub.delete()                                  # eskirgan (30+ kun) nom — is_taken() tasdiqlagan
+                sub.delete()                                  # eskirgan (30+ kun) nom вЂ” is_taken() tasdiqlagan
                 sub = None
             if sub is None:
                 owned = list(Subdomain.objects.filter(owner_email=email, kind=kind).order_by("last_seen_at"))
@@ -418,6 +419,9 @@ def report_abuse(request):
     ip = _client_ip(request)
     if ip and AbuseReport.objects.filter(ip_address=ip, created_at__gte=now - timedelta(hours=1)).count() >= REPORTS_PER_IP_HOUR:
         return JsonResponse({"error": "Too many reports from this network. Try again later."}, status=429)
+    # Bitta manzilga spam-shikoyat ham cheklanadi (auto-suspend suiiste'molini qiyinlashtiradi).
+    if AbuseReport.objects.filter(subdomain=sub_name, created_at__gte=now - timedelta(hours=1)).count() >= REPORTS_PER_SUBDOMAIN_HOUR:
+        return JsonResponse({"error": "This address has received too many reports recently. Try again later."}, status=429)
 
     AbuseReport.objects.create(url=url, subdomain=sub_name, reason=reason, details=details,
                                contact_email=contact, ip_address=ip)
@@ -463,7 +467,7 @@ def _sub_status(row):
 
 
 def _filtered_tunnels(request, cap):
-    """q/status/plan bo'yicha filtr. cap — qaytariladigan qatorlar soni (JSON 300, CSV 10000)."""
+    """q/status/plan bo'yicha filtr. cap вЂ” qaytariladigan qatorlar soni (JSON 300, CSV 10000)."""
     now = timezone.now()
     q = (request.GET.get("q") or "").strip().lower()
     status = (request.GET.get("status") or "all").strip().lower()
@@ -507,7 +511,7 @@ def admin_tunnels(request):
 
 @admin_endpoint("GET")
 def admin_tunnels_csv(request):
-    """Filtrga mos BARCHA manzillar (300 ta cheklovisiz) — CSV."""
+    """Filtrga mos BARCHA manzillar (300 ta cheklovisiz) вЂ” CSV."""
     rows = _filtered_tunnels(request, 10000)
     return csv_response(
         ["Address", "URL", "Kind", "Owner", "Plan", "Status", "Online", "Suspended", "Suspension reason",
@@ -584,7 +588,7 @@ def admin_abuse(request):
 
 @admin_endpoint("GET")
 def admin_abuse_csv(request):
-    """Filtrga mos BARCHA shikoyatlar (300 ta cheklovisiz) — CSV."""
+    """Filtrga mos BARCHA shikoyatlar (300 ta cheklovisiz) вЂ” CSV."""
     rows, owners = _abuse_rows(request, 10000)
     return csv_response(
         ["Date", "URL", "Address", "Reason", "Details", "Contact email", "Owner", "Address suspended", "Status"],

@@ -547,6 +547,9 @@ def reminders(request):
 # ----------------------------------------------------------------- the panel itself (same origin -> no CORS to configure)
 @csrf_exempt
 def panel(request):
+    denied = _origin_denied(request)
+    if denied:
+        return denied
     try:
         with open(PANEL_PATH, "rb") as f:
             html = f.read()

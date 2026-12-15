@@ -218,6 +218,7 @@ if _ON_RENDER:
     GOOGLE_CLIENT_ID = _os.environ.get("GOOGLE_CLIENT_ID")
     # Relay server (altb-relay) shu kalit bilan /api/tunnel/* ga murojaat qiladi. Ikkala serverda bir xil.
     RELAY_API_KEY = _os.environ.get("RELAY_API_KEY")
+    ORIGIN_SECRET = _os.environ.get("ORIGIN_SECRET", "")
     ALTB_PUBLIC_DOMAIN = _os.environ.get("ALTB_PUBLIC_DOMAIN", "altb.bbroot.com")
     ALTB_PUBLIC_DOMAINS = _os.environ.get("ALTB_PUBLIC_DOMAINS", "")
     ALTB_DEMO_EMAILS = [
@@ -228,6 +229,7 @@ if _ON_RENDER:
     ADMIN_LOGIN_MAX_FAILS = int(_os.environ.get("ADMIN_LOGIN_MAX_FAILS", "5"))
     ADMIN_LOGIN_WINDOW_SECONDS = int(_os.environ.get("ADMIN_LOGIN_WINDOW_SECONDS", "900"))
     CLAIM_MAX_PER_HOUR = int(_os.environ.get("CLAIM_MAX_PER_HOUR", "120"))
+    CLAIM_IP_MAX_PER_HOUR = int(_os.environ.get("CLAIM_IP_MAX_PER_HOUR", "120"))
 
     _host = _os.environ.get("RENDER_EXTERNAL_HOSTNAME")
     ALLOWED_HOSTS = ([_host] if _host else []) + [

@@ -200,6 +200,13 @@ check(claim("ali@x.uz", "ali-d").json()["code"] == "suspended", "to'xtatilgan no
 for i in range(5):
     post("/api/abuse/report/", {"url": "zz.altb.dev", "reason": "spam"}, REMOTE_ADDR="10.9.9.9")
 check(post("/api/abuse/report/", {"url": "zz.altb.dev"}, REMOTE_ADDR="10.9.9.9").status_code == 429, "bitta IP'dan soatiga 5 tadan ortiq shikoyat -> 429")
+
+# bitta manzilga spam-shikoyat ham cheklanadi
+from accounts import tunnels_api as TUN
+for i in range(TUN.REPORTS_PER_SUBDOMAIN_HOUR):
+    post("/api/abuse/report/", {"url": "https://spammy.altb.dev", "reason": "other"}, REMOTE_ADDR=f"7.7.{i//200}.{(i%200)+1}")
+blocked = post("/api/abuse/report/", {"url": "https://spammy.altb.dev", "reason": "other"}, REMOTE_ADDR="7.7.9.250")
+check(blocked.status_code == 429, "bitta manzilga soatiga ko'p shikoyat -> 429 (spam himoya)")
 check(post("/api/abuse/report/", {"url": "", "reason": "spam"}).status_code == 400, "manzilsiz shikoyat rad etiladi")
 
 # --- admin
