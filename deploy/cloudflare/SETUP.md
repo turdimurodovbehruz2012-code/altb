@@ -53,7 +53,7 @@ moslashtirish kerak (DNSHE'da odatda yo'q). Tarqalish 1–24 soat olishi mumkin.
 | SSL/TLS → Overview | **Full** (Flexible emas! ); keyin `Full (strict)` ni sinab ko'ring |
 | SSL/TLS → Edge certificates | Universal SSL yoqilgan bo'lishi shart |
 | Always Use HTTPS | On |
-| HSTS | Avval `max-age=86400`, 1 haftadan keyin `31536000` |
+| HSTS | **Boshida OFF yoki max-age=86400 (sinov). 1 haftadan keyin `31536000`. Avval HTTPS ishlayotganini tekshiring.** |
 | WAF → Managed rules | Free managed ruleset + **Bot Fight Mode: On** |
 | Security Level | Medium ("Under Attack" ni faqat hujum vaqtida yoqing — WS buziladi) |
 | Caching → Page Rules | `*.altb.bbroot.com/*` → **Cache Level: Bypass** |
