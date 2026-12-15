@@ -13,10 +13,9 @@
 - [ ] Google 2FA yoqing: https://myaccount.google.com/security
 
 ## 2) Lokal commitlarni GitHub'ga chiqarish (terminalsiz)
-Lokalda tayyor commitlar bor (5b9cc76, 4796bee, e6ada93). Push uchun GitHub login kerak.
-- [ ] GitHub Desktop o'rnating: https://desktop.github.com
-- [ ] Repo papkani oching va "Push origin" bosing.
-  (Yoki VS Code > Source Control > Sync/Push va GitHub'ga sign-in.)
+? **BAJARILDI (2026-12-15):** barcha xavfsizlik commitlari `main`ga push qilindi.
+GitHub Desktop orqali push qilingan; oxirgi ko'ringan commit: `0e4f82f`.
+Agar yangi commit paydo bo'lsa, yana "Push origin" bosing.
 
 ## 3) Cloudflare delegated subzone (bepul, eng katta himoya)
 Qo'llanma: deploy/cloudflare/SETUP.md
