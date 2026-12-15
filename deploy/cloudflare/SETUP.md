@@ -72,10 +72,13 @@ oldiga o'tgandan keyin ham hujumchi origin manziliga to'g'ridan-to'g'ri kirib,
 `netutil.py` aynan shu sarlavhaga ishonadi).
 
 Buning oldini olish uchun **ikki xil usul** bor:
-1. **Tavsiya:** Cloudflare Transform Rule bilan barcha so'rovlarga maxfiy
-   `X-ALTB-ORIGIN: <random-64-belgili>` sarlavhasini qo'shish va relay/backend
-   tomonida shu sarlavha yo'q yoki noto'g'ri bo'lsa 403 qaytarish. (Kod qismi
-   keyingi qadamda qo'shiladi — siz faqat env o'zgaruvchisini qo'yasiz.)
+1. **Tavsiya:** Cloudflare Transform Rule bilan `*.altb.bbroot.com` ga kelgan
+   so'rovlarga maxfiy `X-Altb-Origin: <random-64-belgili>` sarlavhasini qo'shish
+   va relay/backend tomonida shu sarlavha yo'q yoki noto'g'ri bo'lsa 403 qaytarish.
+   Kod tayyor: Render'da **backend va relay** uchun bir xil `ORIGIN_SECRET` qo'yasiz.
+   E'tibor: ilova `wss://altb-relay.onrender.com/connect` ga to'g'ridan-to'g'ri
+   ulanadi (Cloudflare'dan o'tmaydi), shuning uchun kodda `/connect`, `/_health`
+   va `/_domain-check` origin-tekshiruvdan ozod qilingan — ular ishlayveradi.
 2. Cloudflare Tunnel (`cloudflared`) — origin umuman tashqi tarmoqqa chiqmaydi,
    lekin Render'da connector ishlatish murakkabroq.
 
@@ -85,13 +88,14 @@ curl -I https://altb.bbroot.com/_health
 curl -I https://nom.altb.bbroot.com/__altb/abuse
 ```
 Javobda `server: cloudflare`, `cf-ray`, `cf-cache-status: DYNAMIC` bo'lishi kerak.
-So'ng ilovada **New tunnel** ochib, `wss://altb.bbroot.com/connect` orqali
-ulanishni tekshiring (ilova har 25 s da ping yuboradi — Cloudflare bo'sh WS'ni
-~100 s da uzadi, shuning uchun uzilish bo'lmasligi kerak).
+So'ng ilovada **New tunnel** ochib ulanishni tekshiring. Ilova hozir
+`wss://altb-relay.onrender.com/connect` ga ulanadi (tunnel sahiflari esa
+`*.altb.bbroot.com` orqali ochiladi). Ilova har 25 s da ping yuboradi —
+Cloudflare bo'sh WS'ni ~100 s da uzadi, shuning uchun uzilish bo'lmasligi kerak.
 
 ## Eslatma
 - `altb-project.vercel.app` ni Cloudflare oldiga qo'yib bo'lmaydi — u Vercel
   boshqaradigan domen; u uchun xavfsizlik header'lari `vercel.json` da qo'yilgan.
-- Pochta spoofing'ining oldini olish uchun zona ko'chirilgach:
+- Pochta spoofing'ining oldini olish uchun zona ko'chirilgach (Cloudflare DNS yoki DNSHE):
   `altb.bbroot.com TXT "v=spf1 -all"` va
-  `_dmarc.altb.bbroot.com TXT "v=DMARC1; p=reject"`.
+  `_dmarc.altb.bbroot.com TXT "v=DMARC1; p=reject; adkim=s; aspf=s"`.

@@ -1,50 +1,63 @@
-﻿# ALTB xavfsizlik checklist (siz qilasiz - brauzerda)
+﻿# ALTB xavfsizlik checklist (brauzerda qilinadigan ishlar)
 
-> Men (agent) kod/deploy/test tomonini qildim. Quyidagilar tashqi panelga kirishni talab qiladi,
-> shuning uchun buni faqat siz qilasiz. Token/parol/secret qiymatlarini hech kimga yubormang.
+> Kod, test va deploy tomonini agent qildi. Quyidagilar faqat sizning hisoblaringizga
+> login talab qiladi. Parol/token/secret qiymatlarini hech kimga yubormang.
 
-## 1) Token/parol rotatsiya (DARHOL)
-- [ ] GitHub tokenlarni bekor qiling/yangilang: https://github.com/settings/tokens
-      (eng kam ruxsat: public repo uchun `public_repo`.)
-- [ ] Vercel token: https://vercel.com/account/settings/tokens
-- [ ] Render API key (bo'lsa): https://dashboard.render.com/u/settings#api-keys
-- [ ] Admin parolni kuchli qiling (Render > altb-backend > Environment > ADMIN_PASSWORD):
+## Bajarilgan
+- [x] Kod xavfsizligi: auth/admin/tunnel/license rate-limit, ORIGIN_SECRET (orqaga mos),
+      abuse limitlari, xavfsizlik headerlari, CI testlari — GitHub `main`ga push qilindi.
+- [x] GitHub Desktop orqali push: barcha lokal commitlar chiqarildi.
+- [x] Jonli tekshiruv: backend `/api/health/` va relay `/_health` -> OK.
+
+## 1) Admin va akkaunt himoyasi
+- [ ] Render > `altb-backend` > Environment > `ADMIN_PASSWORD` ni kuchli qiling:
       https://dashboard.render.com
-- [ ] Google 2FA yoqing: https://myaccount.google.com/security
+- [ ] Google 2FA: https://myaccount.google.com/security
+- [ ] (Tavsiya) chatda oshkor bo'lgan eski GitHub tokenni bekor qiling:
+      https://github.com/settings/tokens . Yangi tokenni hech kimga yubormang.
 
-## 2) Lokal commitlarni GitHub'ga chiqarish (terminalsiz)
-? **BAJARILDI (2026-12-15):** barcha xavfsizlik commitlari `main`ga push qilindi.
-GitHub Desktop orqali push qilingan; oxirgi ko'ringan commit: `0e4f82f`.
-Agar yangi commit paydo bo'lsa, yana "Push origin" bosing.
-
-## 3) Cloudflare delegated subzone (bepul, eng katta himoya)
-Qo'llanma: deploy/cloudflare/SETUP.md
-- [ ] https://dash.cloudflare.com -> Add a site -> `altb.bbroot.com` (Free)
-- [ ] DNS: `@` va `*` CNAME -> `altb-relay.onrender.com`, Proxy ON
-- [ ] DNSHE'da `altb` uchun NS yozuvlarini Cloudflare bergan NS ga almashtiring: https://www.dnshe.com/
-- [ ] SSL/TLS: Full (keyin Full strict), Always Use HTTPS ON, Bot Fight Mode ON
+## 2) Cloudflare delegated subzone (eng katta bepul himoya)
+Qo'llanma: `deploy/cloudflare/SETUP.md`
+- [ ] https://dash.cloudflare.com -> Add a site -> `altb.bbroot.com` -> Free
+- [ ] Cloudflare DNS: `A`/`CNAME` `@` -> `altb-relay.onrender.com`, **Proxied ON**
+- [ ] Cloudflare DNS: `CNAME` `*` -> `altb-relay.onrender.com`, **Proxied ON**
+- [ ] DNSHE https://www.dnshe.com/ da `altb` uchun eski CNAMElarni o'chirib,
+      Cloudflare bergan 2 ta NS yozuvni qo'ying:
+      `nicolas.ns.cloudflare.com`, `sierra.ns.cloudflare.com`
+- [ ] SSL/TLS: Full (ishlasa Full strict), Always Use HTTPS ON, Bot Fight Mode ON
 - [ ] Cache rule: `*.altb.bbroot.com/*` -> Cache Bypass
-- [ ] MUHIM: `/connect` va `*.altb.bbroot.com/*` ga Access/challenge QO'YMANG.
-      Access faqat `/api/admin/*` uchun (ixtiyoriy).
+- [ ] MUHIM: `/connect` va `*.altb.bbroot.com/*` ga Access/challenge/captcha QO'YMANG.
+      Cloudflare Access faqat `/api/admin/*` uchun (ixtiyoriy).
+- [ ] Under Attack rejimini doimiy YOQMANG (WebSocket uziladi).
 
-## 4) Origin-lock (Cloudflare'dan keyin)
-- [ ] Cloudflare Transform Rule: har so'rovga `X-Altb-Origin: <uzun-random-maxfiy>` qo'shing.
-- [ ] Render env (backend `altb-backend`): `ORIGIN_SECRET=<o'sha maxfiy>`
-- [ ] Render env (relay `altb-relay`): `ORIGIN_SECRET=<o'sha maxfiy>`
-- [ ] Tekshiruv: https://altb-backend.onrender.com/api/health/ va https://altb-relay.onrender.com/_health
+## 3) Origin-lock (ORIGIN_SECRET)
+- [ ] Cloudflare > `altb.bbroot.com` zonasi > Rules > Transform Rules >
+      Modify Request Header > har so'rovga `X-Altb-Origin: <uzun-maxfiy-random>` qo'shing.
+- [ ] Render > `altb-backend` > Environment: `ORIGIN_SECRET` = o'sha qiymat
+- [ ] Render > `altb-relay` > Environment: `ORIGIN_SECRET` = o'sha qiymat
+- [ ] Kodda `/connect` (ilovaning o'z ulanishi), `/_health` va `/_domain-check`
+      origin-tekshiruvdan ozod qilingan — shuning uchun ilova ishlayveradi.
+      Transform Rule faqat `*.altb.bbroot.com` ga ta'sir qiladi; ilova
+      `altb-relay.onrender.com/connect` ga to'g'ridan-to'g'ri ulanadi.
+- [ ] Tekshiruv: https://altb-backend.onrender.com/api/health/ -> `{"ok":true}`
+      va https://altb-relay.onrender.com/_health -> `ok`, keyin ilovada yangi tunnel oching.
 
-## 5) DNS anti-spoofing (DNSHE)
-- [ ] `altb.bbroot.com` TXT: `v=spf1 -all`
-- [ ] `_dmarc.altb.bbroot.com` TXT: `v=DMARC1; p=reject; adkim=s; aspf=s`
+## 4) DNS anti-spoofing
+Agar 2-qadamda `altb.bbroot.com` Cloudflare'ga delegatsiya qilingan bo'lsa —
+bu TXT yozuvlarni **Cloudflare DNS** ichida qo'shing, aks holda DNSHE da.
+- [ ] `@` TXT: `v=spf1 -all`
+- [ ] `_dmarc` TXT: `v=DMARC1; p=reject; adkim=s; aspf=s`
 
-## 6) GitHub repo xavfsizlik sozlamalari
+## 5) GitHub repo himoyasi
 - [ ] https://github.com/turdimurodovbehruz2012-code/altb/settings/security_analysis
-      (Dependabot alerts / security features / private vuln reporting yoqing)
+      (Dependabot alerts, security features, private vulnerability reporting)
 
 ## Tekshiruv linklari
 - Backend: https://altb-backend.onrender.com/api/health/
 - Relay: https://altb-relay.onrender.com/_health
 - Sayt: https://altb-project.vercel.app
+- Changelog: https://altb-project.vercel.app/changelog.html
 - Abuse: https://altb-project.vercel.app/abuse.html
-- Security.txt: https://altb-project.vercel.app/.well-known/security.txt
+- security.txt: https://altb-project.vercel.app/.well-known/security.txt
 - Relizlar: https://github.com/turdimurodovbehruz2012-code/altb/releases/latest
+- Repo: https://github.com/turdimurodovbehruz2012-code/altb
