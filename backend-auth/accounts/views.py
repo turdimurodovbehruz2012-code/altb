@@ -631,6 +631,11 @@ def referral_status(request):
     email = (data.get("email") or "").strip().lower()
     if not email:
         return JsonResponse({"error": "email talab qilinadi."}, status=400)
+    ip = get_client_ip(request)
+    if _ratelimit_hit(f"ref-status:{ip or 'none'}", 60, 600):
+        return JsonResponse({"error": "Too many requests. Please try again later."}, status=429)
+    if len(email) > 254:
+        return JsonResponse({"error": "Invalid request."}, status=400)
 
     referral = Referral.get_or_create_for_email(email)
     count = referral.redeemed_count()
