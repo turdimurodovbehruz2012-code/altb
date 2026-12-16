@@ -98,7 +98,7 @@ function postForm(port, host, path, fields) {
 
   const abuse = await get(port, "behruz.altb.dev", "/__altb/abuse");
   ok(abuse.status === 200 && /Report abuse/.test(abuse.body) && abuse.body.includes("behruz.altb.dev"), "har tunnel o'z shikoyat sahifasini beradi");
-  ok(abuse.headers["content-security-policy"] && abuse.headers["x-robots-tag"] === "noindex", "shikoyat sahifasi CSP + noindex bilan beriladi");
+  ok(abuse.headers["content-security-policy"] && abuse.headers["x-robots-tag"] === "noindex, nofollow, noarchive" && abuse.headers["x-content-type-options"] === "nosniff", "shikoyat sahifasi CSP + noindex bilan beriladi");
   ok(!/hello \/__altb/.test(abuse.body), "shikoyat sahifasi ilovaga yuborilmaydi, relay o'zi beradi");
 
   const offlineAbuse = await get(port, "offline.altb.dev", "/__altb/abuse");

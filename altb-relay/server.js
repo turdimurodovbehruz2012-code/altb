@@ -250,10 +250,12 @@ ${notice}
     const html = abusePage(name, message);
     res.writeHead(status, {
       "Content-Type": "text/html; charset=utf-8",
-      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'",
+      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
       "X-Frame-Options": "DENY",
       "Referrer-Policy": "no-referrer",
-      "X-Robots-Tag": "noindex",
+      "X-Content-Type-Options": "nosniff",
+      "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+      "X-Robots-Tag": "noindex, nofollow, noarchive",
       "Cache-Control": "no-store",
       "X-ALTB-Report-Abuse": abuseUrlFor({ headers: { host: name } }),
     });
