@@ -3,10 +3,13 @@
 > Kod, test va deploy tomonini agent qildi. Quyidagilar faqat sizning hisoblaringizga
 > login talab qiladi. Parol/token/secret qiymatlarini hech kimga yubormang.
 
-## Bajarilgan (agent)
-- [x] Kod xavfsizligi: auth/admin/tunnel/license rate-limit, ORIGIN_SECRET (orqaga mos),
-      abuse limitlari, xavfsizlik headerlari, CI testlari — GitHub `main`ga push qilindi.
-- [ ] GitHub Desktop orqali push: yangi commitlar (`0d66d7e`..`b67dbd9`) ham push qilinishi kerak.
+## Bajarilgan (agent, kod tomoni)
+- [x] Kod xavfsizligi: auth/admin/tunnel/license/referral rate-limit, email-code brute-force lock,
+      `ORIGIN_SECRET` (orqaga mos, /connect buzilmaydi), abuse limitlari, xavfsizlik headerlari,
+      API no-store/nosniff middleware, input length checks, CI testlari.
+- [ ] **GitHub Desktop orqali Push origin qiling** (lokalda yangi commitlar bor: `0d66d7e`..`8dc6245`).
+      Push qilinmasa Render auto-deploy yangi backend himoyalarini olmaydi.
+- [x] Lokal testlar: `python backend-auth/tests/run_all.py` PASS, `altb-relay npm test` 31/31 PASS.
 - [x] Jonli tekshiruv: backend `/api/health/` va relay `/_health` -> OK.
 
 ## 1) Admin va akkaunt himoyasi
