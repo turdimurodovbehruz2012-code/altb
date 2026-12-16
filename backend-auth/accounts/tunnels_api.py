@@ -89,6 +89,25 @@ def _fail(code, status, **extra):
     return JsonResponse({"error": MESSAGES.get(code, code), "code": code, **extra}, status=status)
 
 
+def _ratelimit_hit(key, limit, window_seconds):
+    """Oddiy fixed-window limit (LocMemCache/Render cache). Cache xatosi trafikni to'smasin."""
+    try:
+        from django.core.cache import cache
+        now_bucket = int(timezone.now().timestamp() // window_seconds)
+        cache_key = f"rl:{key}:{now_bucket}"
+        added = cache.add(cache_key, 1, timeout=window_seconds + 5)
+        if added:
+            return False
+        try:
+            return cache.incr(cache_key) > limit
+        except Exception:
+            current = cache.get(cache_key, 0) + 1
+            cache.set(cache_key, current, timeout=window_seconds + 5)
+            return current > limit
+    except Exception:
+        return False
+
+
 def token_endpoint(*methods):
     """Ilova to'g'ridan-to'g'ri chaqiradigan endpoint: relay kaliti emas,
     imzolangan foydalanuvchi tokeni bilan himoyalanadi (csrf_exempt)."""
@@ -97,6 +116,9 @@ def token_endpoint(*methods):
         def wrapper(request, *a, **k):
             if request.method not in methods:
                 return JsonResponse({"error": "Method not allowed"}, status=405)
+            ip = _client_ip(request) or "none"
+            if _ratelimit_hit(f"token:{fn.__name__}:{ip}", 120, 60):
+                return JsonResponse({"error": "Too many requests. Please try again later."}, status=429)
             return fn(request, *a, **k)
         wrapper.__name__ = fn.__name__
         return wrapper
