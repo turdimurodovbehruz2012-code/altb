@@ -3,10 +3,10 @@
 > Kod, test va deploy tomonini agent qildi. Quyidagilar faqat sizning hisoblaringizga
 > login talab qiladi. Parol/token/secret qiymatlarini hech kimga yubormang.
 
-## Bajarilgan
+## Bajarilgan (agent)
 - [x] Kod xavfsizligi: auth/admin/tunnel/license rate-limit, ORIGIN_SECRET (orqaga mos),
       abuse limitlari, xavfsizlik headerlari, CI testlari — GitHub `main`ga push qilindi.
-- [x] GitHub Desktop orqali push: barcha lokal commitlar chiqarildi.
+- [ ] GitHub Desktop orqali push: yangi commitlar (`0d66d7e`..`b67dbd9`) ham push qilinishi kerak.
 - [x] Jonli tekshiruv: backend `/api/health/` va relay `/_health` -> OK.
 
 ## 1) Admin va akkaunt himoyasi
@@ -61,3 +61,4 @@ bu TXT yozuvlarni **Cloudflare DNS** ichida qo'shing, aks holda DNSHE da.
 - security.txt: https://altb-project.vercel.app/.well-known/security.txt
 - Relizlar: https://github.com/turdimurodovbehruz2012-code/altb/releases/latest
 - Repo: https://github.com/turdimurodovbehruz2012-code/altb
+
