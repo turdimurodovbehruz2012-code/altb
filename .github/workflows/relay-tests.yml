@@ -1,0 +1,31 @@
+﻿name: Relay tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'altb-relay/**'
+      - '.github/workflows/relay-tests.yml'
+  pull_request:
+    paths:
+      - 'altb-relay/**'
+      - '.github/workflows/relay-tests.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: altb-relay
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install deps
+        run: npm ci || npm install
+      - name: Run tests
+        run: npm test
