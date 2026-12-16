@@ -15,14 +15,21 @@
     flood limiti (400/10min), shikoyat va register limitlari; soxtalashtirilgan
     `CF-Connecting-IP` / `X-Forwarded-For` hisobga olinmaydi (`TRUST_PROXY=1` va
     `TRUST_CLOUDFLARE=1` faqat aniq yoqilganda ishlaydi).
-  - `netutil.py`: Cloudflare header'iga ishonmaydi, XFF ning oxirgi (proxy qo‘shgan)
-    qiymatini oladi.
+  - `netutil.py`: Cloudflare header'iga ishonmaydi; XFF faqat `TRUST_PROXY=1` yoki
+    `RENDER` mavjud bo‘lganda ishonchli (oxirgi qiymat).
+  - **Qo‘shimcha anomaly detection:** zararli scanner UA (sqlmap/nikto/nmap/... darhol
+    429), oddiy bot UA risk balli, SQLi/XSS/traversal patternlari (query string
+    decode qilinadi) -> 404 + noindex + risk ball; `plain()` javoblariga
+    Referrer-Policy/Permissions-Policy/X-Frame-Options/COOP.
 - [x] Kod xavfsizligi: auth/admin/tunnel/license/referral/send-code/verify-code/
       google/github rate-limit, email-code 5 urinishdan keyin blok,
       `ORIGIN_SECRET` (ixtiyoriy, orqaga mos; `/connect` buzilmaydi), abuse limitlari,
       input uzunligi cheklovlari, constant-time tekshiruvlar, CI testlari.
+- [x] **Admin paroli** endi Django hash (pbkdf2/argon2/...) shaklida ham saqlanishi mumkin
+      (oddiy matn ham ishlayveradi); kutubxona yo‘q bo‘lsa fail-closed.
+- [x] **IDN/homograph** (`xn--`) domenlar bloklangan (phishing domenlariga qarshi).
 - [x] Lokal testlar: `python backend-auth/tests/run_all.py` PASS (barcha fayl),
-      `python backend-auth/check_deploy.py` OK, `altb-relay npm test` 34/34 PASS.
+      `python backend-auth/check_deploy.py` OK, `altb-relay npm test` 37/37 PASS.
 - [x] Jonli tekshiruv (oldin): backend `/api/health/` va relay `/_health` -> OK.
 - [ ] **GitHub Desktop orqali Push origin qiling** (lokalda yangi commitlar bor).
       Push qilinmasa Render auto-deploy yangi himoyalarni olmaydi.

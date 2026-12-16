@@ -205,7 +205,19 @@ function postForm(port, host, path, fields) {
   const scored = await getWithHeaders(splort, "behruz.altb.dev", "/", {});
   ok(scored.status === 429 && scored.headers["retry-after"] === "600", "risk score temporarily blocks abusive IP");
 
-  relay.close(); misconf.close(); guarded.close(); localGuard.close(); scanGuard.close(); backend.close();
+  // Bot UA va hujum patternlari: Cloudflare'siz ham aniqlanadi.
+  const uaGuard = createRelay({
+    backendApi: `http://127.0.0.1:${bport}/api`, relayKey: "k", publicDomain: "altb.dev",
+    blocklistIntervalMs: 999999, trustProxy: false, trustCloudflare: false,
+  });
+  const uplort = await listen(uaGuard.server);
+  const badUa = await getWithHeaders(uplort, "behruz.altb.dev", "/", { "user-agent": "sqlmap/1.8" });
+  ok(badUa.status === 429 && badUa.headers["retry-after"] === "600", "malicious scanner UA blocked immediately");
+  const attack = await getWithHeaders(uplort, "behruz.altb.dev", "/?q=1%27%20OR%201%3D1", {});
+  ok(attack.status === 404 && attack.headers["x-robots-tag"] === "noindex, nofollow", "SQLi-like query returns generic 404");
+  ok(attack.headers["referrer-policy"] === "no-referrer" && attack.headers["x-frame-options"] === "DENY", "plain responses carry extra security headers");
+
+  relay.close(); misconf.close(); guarded.close(); localGuard.close(); scanGuard.close(); uaGuard.close(); backend.close();
   console.log(`\n${passed} ta tekshiruv o'tdi`);
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

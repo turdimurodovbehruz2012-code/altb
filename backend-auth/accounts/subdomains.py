@@ -110,6 +110,9 @@ def check_custom_domain(domain, public_domain):
     """Foydalanuvchining o'z domeni: to'g'ri formatda va bizning *.altb.dev ichida bo'lmasin."""
     if not isinstance(domain, str) or not DOMAIN_RE.match(domain):
         return False, "invalid_domain"
+    # IDN/punycode (xn--) domenlar homograph phishing (paypaI.com kabi) uchun ishlatiladi.
+    if "xn--" in domain:
+        return False, "blocked"
     pd = (public_domain or "").lower()
     if pd and (domain == pd or domain.endswith("." + pd)):
         return False, "invalid_domain"

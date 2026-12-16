@@ -1,5 +1,7 @@
 """Kod tomonidagi lokal himoya qatlami (Cloudflare ishlatilmaydi)."""
+import re
 import time
+from urllib.parse import unquote
 
 from django.core.cache import cache
 from django.http import JsonResponse
@@ -52,6 +54,16 @@ class ApiGuardMiddleware:
     MAX_REQUESTS = 400
     RISK_BLOCK_SCORE = 60
     SCANNER_POINTS = 8
+    MALICIOUS_UA_POINTS = 20
+    BOT_UA_POINTS = 4
+    ATTACK_POINTS = 12
+    MALICIOUS_UA_RE = re.compile(
+        r"(sqlmap|nikto|nmap|masscan|acunetix|nessus|burp|zgrab|scrapy|dirbuster)", re.I)
+    BOT_UA_RE = re.compile(
+        r"(python-requests|curl|wget|go-http-client|httpie|scanner|crawler|spider)", re.I)
+    ATTACK_RE = re.compile(
+        r"(union\s+select|or\s+1\s*=\s*1|<script|document\.cookie|\.\.\/|%2e%2e%2f|"
+        r"xp_cmdshell|sleep\s*\(|benchmark\s*\(|etc\/passwd|win\.ini)", re.I)
 
     def __init__(self, get_response):
         self.get_response = get_response
@@ -70,6 +82,12 @@ class ApiGuardMiddleware:
             p in (path, relative) or path.startswith(p) or relative.startswith(p)
             for p in self.SCANNER_PATHS
         )
+        meta = getattr(request, "META", {}) or {}
+        ua = str(meta.get("HTTP_USER_AGENT") or "")
+        query = str(meta.get("QUERY_STRING") or "")
+        malicious_ua = bool(ua and self.MALICIOUS_UA_RE.search(ua))
+        bot_ua = bool(ua and not malicious_ua and self.BOT_UA_RE.search(ua))
+        attack_hit = bool(self.ATTACK_RE.search(unquote(path + "?" + query)))
         blocked = False
 
         try:
@@ -77,8 +95,16 @@ class ApiGuardMiddleware:
             if not isinstance(rec, dict):
                 rec = {"count": 0, "score": 0}
             rec["count"] = int(rec.get("count", 0)) + 1
+            score = int(rec.get("score", 0))
             if scanner_hit:
-                rec["score"] = int(rec.get("score", 0)) + self.SCANNER_POINTS
+                score += self.SCANNER_POINTS
+            if malicious_ua:
+                score += self.MALICIOUS_UA_POINTS
+            elif bot_ua:
+                score += self.BOT_UA_POINTS
+            if attack_hit:
+                score += self.ATTACK_POINTS
+            rec["score"] = score
             cache.set(key, rec, timeout=self.WINDOW + 60)
             blocked = (
                 rec["count"] > self.MAX_REQUESTS
@@ -87,15 +113,15 @@ class ApiGuardMiddleware:
         except Exception:
             blocked = False  # fail-open: cache xatoligi xizmatni to'xtatmasin
 
-        if scanner_hit and not blocked:
-            resp = JsonResponse({"error": "Not found"}, status=404)
-            resp["X-Robots-Tag"] = "noindex, nofollow"
-            return self._finish(request, resp)
-        if blocked:
+        if blocked or malicious_ua:
             resp = JsonResponse(
                 {"error": "Too many requests. Please try again later."}, status=429
             )
             resp["Retry-After"] = str(self.WINDOW)
+            return self._finish(request, resp)
+        if scanner_hit or attack_hit:
+            resp = JsonResponse({"error": "Not found"}, status=404)
+            resp["X-Robots-Tag"] = "noindex, nofollow"
             return self._finish(request, resp)
         return self._finish(request)
 

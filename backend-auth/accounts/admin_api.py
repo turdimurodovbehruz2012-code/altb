@@ -83,6 +83,29 @@ def _client_ip(request):
     return client_ip(request)
 
 
+_HASH_PREFIXES = ("pbkdf2_", "argon2", "bcrypt", "scrypt")
+
+
+def password_matches(given, expected):
+    """Parolni doimiy vaqt bilan tekshiradi.
+
+    ``ADMIN_PASSWORD`` oddiy matn yoki Django hash (pbkdf2_/argon2/...) bo'lishi mumkin.
+    Hash ko'rinishida bo'lsa Django'ning ``check_password`` funksiyasi ishlatiladi.
+    Tashqi kutubxona yo'q bo'lsa xavfsiz tarzda rad etiladi (fail-closed).
+    """
+    if not expected:
+        return False
+    expected = str(expected)
+    given = str(given or "")
+    if expected.startswith(_HASH_PREFIXES):
+        try:
+            from django.contrib.auth.hashers import check_password
+            return bool(check_password(given, expected))
+        except Exception:
+            return False
+    return hmac.compare_digest(given.encode("utf-8"), expected.encode("utf-8"))
+
+
 @csrf_exempt
 def login(request):
     """Parolni tekshirib, 12 soatlik imzolangan sessiya tokenini qaytaradi.
@@ -116,7 +139,7 @@ def login(request):
     if not expected:
         return JsonResponse({"error": "Server misconfigured: ADMIN_PASSWORD not set."}, status=500)
     given = str(data.get("password") or "")
-    if not hmac.compare_digest(given.encode("utf-8"), str(expected).encode("utf-8")):
+    if not password_matches(given, expected):
         # atomik bo'lmagan oddiy hisoblagich: bitta instansiyada ishonchli.
         try:
             cache.set(cache_key, fails + 1, timeout=window)

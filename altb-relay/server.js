@@ -73,6 +73,9 @@ function createRelay(opts = {}) {
     "/phpinfo.php", "/phpmyadmin", "/cgi-bin/", "/actuator", "/shell",
     "/config.json", "/admin.php", "/setup.php", "/.aws",
   ];
+  const MALICIOUS_UA_RE = /(sqlmap|nikto|nmap|masscan|acunetix|nessus|burp|zgrab|scrapy|dirbuster)/i;
+  const BOT_UA_RE = /(python-requests|curl|wget|go-http-client|httpie|scanner|crawler|spider)/i;
+  const ATTACK_RE = /(union\s+select|or\s+1\s*=\s*1|<script|document\.cookie|\.\.\/|%2e%2e%2f|xp_cmdshell|sleep\s*\(|benchmark\s*\(|etc\/passwd|win\.ini)/i;
   let blocked = new Set();
 
   async function backend(path, { method = "GET", body } = {}) {
@@ -155,6 +158,10 @@ function createRelay(opts = {}) {
     });
   }
 
+  function decodeSafe(value) {
+    try { return decodeURIComponent(String(value)); } catch (e) { return String(value); }
+  }
+
   function clientIp(req) {
     let ip = String((req.socket && req.socket.remoteAddress) || "");
     if (cfg.trustProxy) {
@@ -213,6 +220,19 @@ function createRelay(opts = {}) {
       plain(res, 404, "Not found", abuseUrlFor(req));
       return false;
     }
+    const ua = String(req.headers["user-agent"] || "");
+    if (MALICIOUS_UA_RE.test(ua)) {
+      riskNote(ip, 20);
+      res.setHeader("Retry-After", "600");
+      plain(res, 429, "Automated scanning is not allowed. Try again later.", abuseUrlFor(req));
+      return false;
+    }
+    if (ua && BOT_UA_RE.test(ua)) riskNote(ip, 4);
+    if (ATTACK_RE.test(decodeSafe(req.url))) {
+      riskNote(ip, 12);
+      plain(res, 404, "Not found", abuseUrlFor(req));
+      return false;
+    }
     return true;
   }
 
@@ -259,6 +279,10 @@ function createRelay(opts = {}) {
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
       "X-Robots-Tag": "noindex, nofollow",
+      "Referrer-Policy": "no-referrer",
+      "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+      "X-Frame-Options": "DENY",
+      "Cross-Origin-Opener-Policy": "same-origin",
       "X-ALTB-Report-Abuse": link,
     });
     res.end(body);
