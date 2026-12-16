@@ -80,8 +80,10 @@ def send_code(request):
     ip = get_client_ip(request)
     if _ratelimit_hit(f"sendcode:{ip or 'none'}", 20, 600):
         return JsonResponse({"error": "Too many requests. Please try again later."}, status=429)
+    if _ratelimit_hit(f"sendcode-email:{email or 'none'}", 5, 600):
+        return JsonResponse({"error": "Too many code requests for this email. Please try again later."}, status=429)
 
-    if not EMAIL_RE.match(email):
+    if not EMAIL_RE.match(email) or len(email) > 254:
         return JsonResponse({"error": "Enter a valid email address."}, status=400)
 
     # XAVFSIZLIK: SMTP sozlanmagan bo'lsa, email-kod bilan kirish faqat
@@ -198,6 +200,8 @@ def verify_code(request):
     ip = get_client_ip(request)
     if _ratelimit_hit(f"verify:{ip or 'none'}", 40, 600):
         return JsonResponse({"error": "Too many attempts. Please try again later."}, status=429)
+    if len(email) > 254 or len(code) > 16 or len(referral_code) > 32:
+        return JsonResponse({"error": "Invalid request."}, status=400)
 
     verification = (
         EmailVerificationCode.objects
