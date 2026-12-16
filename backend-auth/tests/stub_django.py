@@ -9,7 +9,11 @@ from unittest import mock
 BACKEND = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 class JsonResponse:
-    def __init__(self, data, status=200): self.data, self.status_code = data, status
+    def __init__(self, data, status=200):
+        self.data, self.status_code = data, status
+        self.headers = self.h = {}
+    def __setitem__(self, k, v): self.headers[k] = v
+    def has_header(self, name): return name in self.headers
 
 class HttpResponse:
     def __init__(self, content=b"", content_type=None, status=200):

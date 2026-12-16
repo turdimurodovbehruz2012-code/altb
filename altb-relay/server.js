@@ -21,6 +21,7 @@
  */
 
 const http = require("http");
+const net = require("net");
 const crypto = require("crypto");
 const { WebSocketServer } = require("ws");
 
@@ -57,10 +58,21 @@ function createRelay(opts = {}) {
     // origin'ga to'g'ridan-to'g'ri kelgan so'rovlar (Render URL'iga bypass) rad etiladi.
     // Render health check /_health bundan mustasno.
     originSecret: String(opts.originSecret || process.env.ORIGIN_SECRET || ""),
+    // No Cloudflare here: never trust client-supplied CF/XFF headers by default.
+    trustProxy: String(opts.trustProxy ?? process.env.TRUST_PROXY ?? (process.env.RENDER ? "1" : "0")).toLowerCase() === "1",
+    trustCloudflare: String(opts.trustCloudflare || process.env.TRUST_CLOUDFLARE || "0").toLowerCase() === "1",
+    maxIpRequestsPer10Min: Number(opts.maxIpRequestsPer10Min || process.env.MAX_IP_REQ_PER_10MIN || 400),
+    ipRiskBlockScore: Number(opts.ipRiskBlockScore || process.env.IP_RISK_BLOCK_SCORE || 60),
   };
 
   const connections = new Map();     // nom -> { ws, connectedAt, email, requests, windowStart, windowCount }
   const pendingRequests = new Map(); // requestId -> { resolve, reject, timeout }
+  const ipHits = new Map();
+  const SCANNER_PATHS = [
+    "/.env", "/.git", "/wp-login.php", "/wp-admin", "/xmlrpc.php",
+    "/phpinfo.php", "/phpmyadmin", "/cgi-bin/", "/actuator", "/shell",
+    "/config.json", "/admin.php", "/setup.php", "/.aws",
+  ];
   let blocked = new Set();
 
   async function backend(path, { method = "GET", body } = {}) {
@@ -144,14 +156,64 @@ function createRelay(opts = {}) {
   }
 
   function clientIp(req) {
-    const cf = String(req.headers["cf-connecting-ip"] || "").trim();
-    if (cf) return cf;
-    // X-Forwarded-For zanjirining OXIRGI qiymati — proxy qo'shgan, ishonchli.
-    const parts = String(req.headers["x-forwarded-for"] || "")
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-    return parts.length ? parts[parts.length - 1] : req.socket.remoteAddress || "";
+    let ip = String((req.socket && req.socket.remoteAddress) || "");
+    if (cfg.trustProxy) {
+      const parts = String(req.headers["x-forwarded-for"] || "")
+        .split(",").map((x) => x.trim()).filter(Boolean);
+      if (parts.length) ip = parts[parts.length - 1];
+    }
+    if (cfg.trustCloudflare) {
+      const cf = String(req.headers["cf-connecting-ip"] || "").trim();
+      if (cf) ip = cf;
+    }
+    ip = ip.replace(/^::ffff:/, "");
+    if (ip === "::1") ip = "127.0.0.1";
+    return net.isIP(ip) ? ip : "unknown";
+  }
+
+  function ipRecord(ip) {
+    const now = Date.now();
+    let r = ipHits.get(ip);
+    if (!r || now - r.start > 600000) {
+      r = { start: now, count: 0, score: 0, regs: 0, abuse: 0, blockedUntil: 0 };
+      ipHits.set(ip, r);
+    }
+    if (ipHits.size > 5000) {
+      for (const [k, v] of ipHits) if (now - v.start > 1800000) ipHits.delete(k);
+    }
+    return r;
+  }
+
+  function riskNote(ip, points) {
+    const r = ipRecord(ip);
+    r.score += points;
+    if (r.score >= cfg.ipRiskBlockScore) r.blockedUntil = Date.now() + 600000;
+  }
+
+  // Local WAF-like guard: no Cloudflare needed. Returns false when blocked.
+  function ipGuard(req, res) {
+    const ip = clientIp(req);
+    const r = ipRecord(ip);
+    const now = Date.now();
+    if (r.blockedUntil > now) {
+      res.setHeader("Retry-After", "600");
+      plain(res, 429, "Too many suspicious requests. Try again later.", abuseUrlFor(req));
+      return false;
+    }
+    r.count++;
+    if (r.count > cfg.maxIpRequestsPer10Min) {
+      riskNote(ip, 10);
+      res.setHeader("Retry-After", "600");
+      plain(res, 429, "Too many requests. Try again later.", abuseUrlFor(req));
+      return false;
+    }
+    const path = String(req.url || "").split("?")[0].toLowerCase();
+    if (SCANNER_PATHS.some((p) => path === p || path.startsWith(p))) {
+      riskNote(ip, 8);
+      plain(res, 404, "Not found", abuseUrlFor(req));
+      return false;
+    }
+    return true;
   }
 
   // --- shikoyat sahifasi: har tunnel o'zining /__altb/abuse manziliga ega -------
@@ -277,6 +339,13 @@ ${notice}
   }
 
   async function handleAbuseReport(req, res, name) {
+    const ip = clientIp(req);
+    const rec = ipRecord(ip);
+    if (rec.abuse >= 10) {
+      res.setHeader("Retry-After", "600");
+      return sendAbusePage(res, 429, name, { ok: false, text: "Too many reports from this network. Try again later." });
+    }
+    rec.abuse++;
     let form;
     try {
       form = new URLSearchParams(await readSmallBody(req));
@@ -326,6 +395,7 @@ ${notice}
     if (!originAllowed(req)) {
       return plain(res, 403, "Forbidden");
     }
+    if (!ipGuard(req, res)) return;
 
     // Caddy on-demand TLS shu yerdan so'raydi: "domain=X uchun sertifikat beraymi?"
     if (req.url.startsWith("/_domain-check")) {
@@ -405,6 +475,8 @@ ${notice}
   server.on("upgrade", (req, socket, head) => {
     const pathname = String(req.url || "").split("?")[0];
     if (pathname !== "/connect") return rejectUpgrade(socket, 404, "Not found");
+    const rip = ipRecord(clientIp(req));
+    if (rip.blockedUntil > Date.now()) return rejectUpgrade(socket, 429, "Too many requests");
     // /connect is the app's own authenticated control channel (token + claim
     // limits); it is reached directly, so no Cloudflare origin header here.
     wss.handleUpgrade(req, socket, head, (ws) => {
@@ -432,12 +504,19 @@ ${notice}
 
       if (msg.type === "register") {
         if (boundName || registering) return;
+        const regRec = ipRecord(ip);
+        if (regRec.regs >= 30 || regRec.blockedUntil > Date.now()) {
+          ws.send(JSON.stringify({ type: "register-error", error: "Too many tunnel registrations from this network.", code: "rate_limited", suggestions: [] }));
+          return;
+        }
+        regRec.regs++;
         registering = true;
         ws.send(JSON.stringify({ type: "registering" }));
         const result = await claim(msg, ip);
         registering = false;
         if (ws.readyState !== ws.OPEN) return;
         if (!result.ok) {
+          if (result.code === "invalid_token") riskNote(ip, 3);
           ws.send(JSON.stringify({ type: "register-error", error: result.error, code: result.code, suggestions: result.suggestions || [], trialEndsAt: result.trial_ends_at || null }));
           return;
         }

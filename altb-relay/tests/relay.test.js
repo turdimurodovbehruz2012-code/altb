@@ -56,6 +56,14 @@ function get(port, host, path = "/") {
   });
 }
 
+function getWithHeaders(port, host, path, extra) {
+  return new Promise((resolve, reject) => {
+    http.get({ host: "127.0.0.1", port, path, headers: { Host: host, ...extra } }, (res) => {
+      let b = ""; res.on("data", (c) => (b += c)); res.on("end", () => resolve({ status: res.statusCode, headers: res.headers, body: b }));
+    }).on("error", reject);
+  });
+}
+
 function postForm(port, host, path, fields) {
   const body = new URLSearchParams(fields).toString();
   return new Promise((resolve, reject) => {
@@ -175,7 +183,29 @@ function postForm(port, host, path, fields) {
   });
   ok(appWs === "open", "app /connect stays reachable without Cloudflare origin header");
 
-  relay.close(); misconf.close(); guarded.close(); backend.close();
+  // No-Cloudflare local WAF: client-supplied CF/XFF headers must not bypass limits.
+  const localGuard = createRelay({
+    backendApi: `http://127.0.0.1:${bport}/api`, relayKey: "k", publicDomain: "altb.dev",
+    blocklistIntervalMs: 999999, trustProxy: false, trustCloudflare: false,
+    maxIpRequestsPer10Min: 2, ipRiskBlockScore: 60,
+  });
+  const lport = await listen(localGuard.server);
+  const s1 = await getWithHeaders(lport, "behruz.altb.dev", "/__altb/abuse", { "cf-connecting-ip": "1.1.1.1", "x-forwarded-for": "1.1.1.1" });
+  const s2 = await getWithHeaders(lport, "behruz.altb.dev", "/__altb/abuse", { "cf-connecting-ip": "2.2.2.2", "x-forwarded-for": "2.2.2.2" });
+  const s3 = await getWithHeaders(lport, "behruz.altb.dev", "/__altb/abuse", { "cf-connecting-ip": "3.3.3.3", "x-forwarded-for": "3.3.3.3" });
+  ok(s1.status === 200 && s2.status === 200 && s3.status === 429, "spoofed CF/XFF headers cannot bypass local IP rate limit");
+
+  const scanGuard = createRelay({
+    backendApi: `http://127.0.0.1:${bport}/api`, relayKey: "k", publicDomain: "altb.dev",
+    blocklistIntervalMs: 999999, trustProxy: false, trustCloudflare: false, ipRiskBlockScore: 8,
+  });
+  const splort = await listen(scanGuard.server);
+  const scan = await getWithHeaders(splort, "behruz.altb.dev", "/.env?x=1", {});
+  ok(scan.status === 404 && scan.headers["x-robots-tag"] === "noindex, nofollow", "scanner path returns generic 404 with noindex");
+  const scored = await getWithHeaders(splort, "behruz.altb.dev", "/", {});
+  ok(scored.status === 429 && scored.headers["retry-after"] === "600", "risk score temporarily blocks abusive IP");
+
+  relay.close(); misconf.close(); guarded.close(); localGuard.close(); scanGuard.close(); backend.close();
   console.log(`\n${passed} ta tekshiruv o'tdi`);
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
