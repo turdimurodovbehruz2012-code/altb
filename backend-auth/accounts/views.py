@@ -215,7 +215,7 @@ def verify_code(request):
         verification.save(update_fields=["is_used"])
         return JsonResponse({"error": "Too many incorrect attempts. Request a new code."}, status=429)
 
-    if verification.code != code:
+    if not hmac.compare_digest(str(verification.code), str(code)):
         verification.attempts += 1
         # 5-urinishda kodni butunlay yopamiz.
         if verification.attempts >= 5:
@@ -561,8 +561,11 @@ def generate_license(request):
         # Agar ADMIN_API_KEY sozlanmagan bo'lsa, xavfsizlik uchun butunlay rad etamiz
         return JsonResponse({"error": "Server misconfigured: ADMIN_API_KEY not set."}, status=500)
 
-    if not hmac.compare_digest(admin_key, expected_key):
-        return JsonResponse({"error": "Forbidden — invalid or missing admin key."}, status=403)
+    if not hmac.compare_digest(str(admin_key), str(expected_key)):
+        return JsonResponse({"error": "Forbidden - invalid or missing admin key."}, status=403)
+    ip = get_client_ip(request)
+    if _ratelimit_hit(f"lic-gen:{ip or 'none'}", 30, 600):
+        return JsonResponse({"error": "Too many requests. Please try again later."}, status=429)
 
     try:
         data = json.loads(request.body)
