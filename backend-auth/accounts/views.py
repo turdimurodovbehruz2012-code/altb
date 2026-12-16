@@ -572,11 +572,20 @@ def generate_license(request):
     email = (data.get("email") or "").strip().lower()
     plan = data.get("plan", "pro")
     payment_note = data.get("payment_note", "")
+    days_raw = data.get("days", 30)
 
     if not email or plan not in ("pro", "team"):
         return JsonResponse({"error": "Email and plan (pro or team) are required."}, status=400)
+    if len(email) > 254 or len(str(payment_note)) > 500:
+        return JsonResponse({"error": "Invalid request."}, status=400)
+    try:
+        days = int(days_raw)
+    except (TypeError, ValueError):
+        return JsonResponse({"error": "days must be a number."}, status=400)
+    if days < 1 or days > 3650:
+        return JsonResponse({"error": "days must be between 1 and 3650."}, status=400)
 
-    license_obj = License.create_license(email=email, plan=plan, days=30, payment_note=payment_note)
+    license_obj = License.create_license(email=email, plan=plan, days=days, payment_note=str(payment_note)[:500])
 
     return JsonResponse({
         "key": license_obj.key,
