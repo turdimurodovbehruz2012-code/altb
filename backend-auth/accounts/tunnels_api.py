@@ -335,8 +335,11 @@ def _address_json(s):
 
 def _email_from_request(data):
     """Token'ni tekshirib email qaytaradi. Xato bo'lsa (None, xato_javobi)."""
+    raw = ((data or {}).get("token") or "")
+    if len(raw) > 2048:
+        return None, _fail("invalid_token", 401)
     try:
-        return tokens.read_token((data or {}).get("token") or "", settings.SECRET_KEY), None
+        return tokens.read_token(raw, settings.SECRET_KEY), None
     except tokens.TokenError:
         return None, _fail("invalid_token", 401)
 
@@ -378,7 +381,7 @@ def delete_address(request):
         return err
 
     name = (data.get("name") or "").strip().lower()
-    if not name:
+    if not name or len(name) > 253:
         return _fail("invalid_name", 400)
     sub = Subdomain.objects.filter(name=name, owner_email=email).first()
     if sub is None:
