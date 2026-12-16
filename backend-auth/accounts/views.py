@@ -447,8 +447,15 @@ def license_mine(request):
     except json.JSONDecodeError:
         return JsonResponse({"error": "Invalid request"}, status=400)
 
+    ip = get_client_ip(request)
+    if _ratelimit_hit(f"lic-mine:{ip or 'none'}", 120, 600):
+        return JsonResponse({"error": "Too many requests. Please try again later."}, status=429)
+
+    raw_token = (data.get("token") or "")
+    if len(raw_token) > 2048:
+        return JsonResponse({"error": "Invalid request."}, status=400)
     try:
-        email = tokens.read_token((data.get("token") or ""), settings.SECRET_KEY)
+        email = tokens.read_token(raw_token, settings.SECRET_KEY)
     except tokens.TokenError:
         return JsonResponse({"error": "Your session expired. Please sign in again.", "code": "invalid_token"}, status=401)
 
