@@ -134,6 +134,12 @@ function apiBase() {
   if (envBase) {
     try { const u = new URL(envBase); if (["altb-backend.onrender.com", "localhost", "127.0.0.1"].includes(u.hostname.toLowerCase())) return envBase.replace(/\/+$/, ""); } catch (e) {}
   }
+  if (!remoteApiBase) {
+    const cached = (remoteConfigCache || loadRemoteConfigCache() || {}).api_base;
+    if (cached && typeof cached === "string") {
+      try { const u = new URL(cached); if (["altb-backend.onrender.com", "localhost", "127.0.0.1"].includes(u.hostname.toLowerCase())) remoteApiBase = cached.replace(/\/+$/, ""); } catch (e) {}
+    }
+  }
   return (remoteApiBase || DEFAULT_API_BASE).replace(/\/+$/, "");
 }
 async function loadRemoteConfig() {
@@ -177,11 +183,25 @@ function freeLicense() {
 // Muddati o'tgan litsenziya Free hisoblanadi. Avval muddat umuman tekshirilmas edi:
 // 30 kunlik obuna abadiy Pro bo'lib qolardi. Saqlangan yozuv o'chirilmaydi.
 function getLicenseState() {
-  const lic = store.get("license") || freeLicense();
+  let lic = null;
+  const enc = store.get("licenseEnc");
+  if (enc) {
+    try { lic = JSON.parse(safeStorage.decryptString(Buffer.from(enc, "base64"))); } catch (e) { lic = null; }
+  }
+  if (!lic) lic = store.get("license") || freeLicense();
   if (lic.plan !== "free" && lic.expiresAt && Date.parse(lic.expiresAt) <= Date.now()) {
     return { ...freeLicense(), key: lic.key || null, expiresAt: lic.expiresAt, expired: true };
   }
   return lic;
+}
+function saveLicenseState(lic) {
+  if (!lic) { store.delete("license"); store.delete("licenseEnc"); return; }
+  if (safeStorage && safeStorage.isEncryptionAvailable()) {
+    store.set("licenseEnc", safeStorage.encryptString(JSON.stringify(lic)).toString("base64"));
+    store.delete("license");
+  } else {
+    store.set("license", lic);
+  }
 }
 
 function getDeviceId() {
@@ -252,7 +272,7 @@ handle("activate-license", async (event, { key }) => {
       key,
       expiresAt: body.expires_at,
     };
-    store.set("license", licenseState);
+    saveLicenseState(licenseState);
     return { ok: true, license: licenseState };
   } catch (err) {
     return { ok: false, error: "Couldn't reach the server: " + err.message };
@@ -513,8 +533,8 @@ function signOutLocal() {
   store.delete("accountName");
   store.delete("accountPicture");
   // Umumiy kompyuterda chiqib ketgan odamning Pro'si qolib ketmasin (kalitli litsenziya qoladi)
-  const lic = store.get("license");
-  if (lic && lic.source === "account") store.set("license", freeLicense());
+  const lic = getLicenseState();
+  if (lic && lic.source === "account") saveLicenseState(freeLicense());
 }
 
 async function syncLicenseFromAccount() {
@@ -538,13 +558,13 @@ async function syncLicenseFromAccount() {
 
   const before = getLicenseState();
   const remote = res.body.license;
-  const local = store.get("license");
+  const local = getLicenseState();
 
   if (remote) {
     const incoming = { source: "account", plan: remote.plan, tunnelLimit: remote.tunnel_limit, key: remote.key, expiresAt: remote.expires_at };
-    store.set("license", pickBetterLicense(local, incoming));
+    saveLicenseState(pickBetterLicense(local, incoming));
   } else if (local && local.source === "account") {
-    store.set("license", freeLicense());                            // admin bekor qilgan / muddati tugagan
+    saveLicenseState(freeLicense());                            // admin bekor qilgan / muddati tugagan
   }
 
   const after = getLicenseState();
@@ -836,14 +856,14 @@ handle("set-default-altb-name", (event, { name }) => {
 });
 
 handle("deactivate-license", async () => {
-  const lic = store.get("license");
+  const lic = getLicenseState();
   // Kalitni serverda ham bo'shatamiz, aks holda uni boshqa qurilmada faollashtirib bo'lmaydi.
   // Tarmoq bo'lmasa lokal o'chirish baribir bajariladi (server tomoni bog'langan holda qoladi).
   if (lic && lic.key && lic.source !== "account") {
     try { await httpPostJson(`${apiBase()}/license/deactivate/`, { key: lic.key, device_id: getDeviceId() }, 15000); }
     catch (e) { /* offline */ }
   }
-  store.set("license", freeLicense());
+  saveLicenseState(freeLicense());
   return true;
 });
 
