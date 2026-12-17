@@ -91,6 +91,7 @@ def send_code(request):
     # qaytaramiz (kod yuborilmaydi) — "sent" deb yolg'on aytmaymiz.
     demo_emails = getattr(settings, "ALTB_DEMO_EMAILS", []) or []
     smtp_ready = mail_configured()
+    # Demo fallback faqat aniq allowlist bilan (fail-closed). Kod API javobida qaytarilmaydi.
     demo_allowed = getattr(settings, "ALTB_DEMO_CODE", False) and email in demo_emails
     if not smtp_ready and not demo_allowed:
         return JsonResponse(
