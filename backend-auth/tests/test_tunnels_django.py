@@ -258,11 +258,11 @@ r = _strict.post("/api/admin/login/", _json.dumps({"password": "salom12@"}),
                  content_type="application/json", REMOTE_ADDR="10.9.9.30")
 check(r.status_code == 200, "admin: CSRF tekshiruvi login'ni to'smaydi")
 
-# --- demo kod faqat allowlist'dagi emailga qaytadi
+# --- demo kod API javobida qaytarilmaydi (xavfsizlik: hisob egallashning oldini olish)
 r = post("/api/auth/send-code/", {"email": "demo@x.uz"})
-check(r.status_code == 200 and r.json().get("dev_code"), "demo kod allowlist'dagi emailga qaytadi")
+check(r.status_code == 200 and "dev_code" not in r.json(), "demo emailda ham dev_code javobga chiqmaydi")
 r = post("/api/auth/send-code/", {"email": "stranger@x.uz"})
-check(r.status_code == 403 and not r.json().get("dev_code"), "demo kod begona emailga qaytmaydi (403)")
+check(r.status_code == 403 and "dev_code" not in r.json(), "begona emailga kod yuborilmaydi (403)")
 
 # --- SMTP sozlangan bo'lsa-yu yuborish xato bo'lsa: 500 emas, 502 JSON + kod o'chiriladi
 from unittest import mock  # noqa: E402
