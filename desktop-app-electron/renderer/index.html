@@ -3414,7 +3414,13 @@ renderStarters();
       const qr = qrcode(0, "M");
       qr.addData(url);
       qr.make();
-      qrBox.innerHTML = qr.createSvgTag(5, 0);
+      const svg = qr.createSvgTag(5, 0);
+      // qrcode kutubxonasi faqat SVG qaytaradi; boshqa taglarni olib tashlaymiz.
+      if (typeof svg === "string" && svg.trim().startsWith("<svg") && !/<script|<foreignObject|on\w+=/i.test(svg)) {
+        qrBox.innerHTML = svg;
+      } else {
+        qrBox.textContent = "";
+      }
       qrAddress.textContent = url;
       qrModal.classList.add("show");
     } catch (e) {
