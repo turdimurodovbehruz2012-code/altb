@@ -2354,7 +2354,7 @@ function addTunnelCard(tunnelId, port, url, isProtected, detectedName) {
     <span class="tunnel-status-dot live"></span>
     <div class="tunnel-info">
       <div class="tunnel-name">${displayName} ${isProtected ? '<span class="plan-tag pro" style="margin-left:6px;">🔒 protected</span>' : ""}</div>
-      <div class="tunnel-url">${url}</div>
+      <div class="tunnel-url"></div>
       <div class="tunnel-meta">localhost:${port} · just started</div>
     </div>
     <div class="tunnel-actions">
@@ -2369,7 +2369,11 @@ function addTunnelCard(tunnelId, port, url, isProtected, detectedName) {
       </button>
     </div>
   `;
-  document.getElementById("tunnelList").prepend(card);
+    const safeUrl = /^https?:\/\//i.test(String(url || "")) ? String(url) : "";
+  card.dataset.url = safeUrl;
+  const urlEl = card.querySelector(".tunnel-url");
+  if (urlEl) urlEl.textContent = safeUrl;
+document.getElementById("tunnelList").prepend(card);
   updateTunnelsHeader();
 
   card.querySelector('[data-action="copy"]').addEventListener("click", () => {

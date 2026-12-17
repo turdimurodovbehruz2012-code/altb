@@ -37,7 +37,8 @@ https://altb-backend.onrender.com  ->  Render: altb-backend (Django)  ->  Neon P
 | Sayt | `https://altb-project.vercel.app` |
 | Domen boshqaruvi | DNSHE — `altb.bbroot.com` (2036-yilgacha) |
 
-Admin panel paroli: `salom12@` (Render env `ADMIN_PASSWORD` orqali o'zgartiriladi).
+Admin panel paroli `/api/admin/login/` orqali kiritiladi. **Parol hech qayerda yozilmaydi** —
+faqat Render env `ADMIN_PASSWORD` da saqlanadi (Django hash tavsiya etiladi).
 
 ## 1. DNS (DNSHE)
 
@@ -72,8 +73,8 @@ Env vars:
 DATABASE_URL       = <Neon connection string>
 SECRET_KEY         = <uzun tasodifiy>
 ADMIN_API_KEY      = <uzun tasodifiy>
-RELAY_API_KEY      = HAmxsKzX2Vz_LkiH3sTO6DjNHwFN3t2ln8sE3R0HJaw
-ADMIN_PASSWORD     = salom12@
+RELAY_API_KEY      = <uzun tasodifiy kalit — faqat Render env, hujjatga yozmang>
+ADMIN_PASSWORD     = <kuchli parol yoki Django pbkdf2 hash — faqat Render env>
 ADMIN_SESSION_MAX_AGE = 43200
 GOOGLE_CLIENT_ID   = 778279795173-2tlppnri359nfojs7tcdh7no7fqg9270.apps.googleusercontent.com
 ALTB_PUBLIC_DOMAIN  = altb.bbroot.com
@@ -106,7 +107,7 @@ Env vars:
 PUBLIC_DOMAIN  = altb.bbroot.com
 PUBLIC_DOMAINS = altb.bbroot.com
 BACKEND_API    = https://altb-backend.onrender.com/api
-RELAY_API_KEY  = HAmxsKzX2Vz_LkiH3sTO6DjNHwFN3t2ln8sE3R0HJaw
+RELAY_API_KEY  = <backend bilan bir xil uzun tasodifiy kalit — faqat Render env>
 ABUSE_URL      = https://altb-project.vercel.app/abuse.html
 ```
 

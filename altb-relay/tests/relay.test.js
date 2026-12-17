@@ -217,7 +217,45 @@ function postForm(port, host, path, fields) {
   ok(attack.status === 404 && attack.headers["x-robots-tag"] === "noindex, nofollow", "SQLi-like query returns generic 404");
   ok(attack.headers["referrer-policy"] === "no-referrer" && attack.headers["x-frame-options"] === "DENY", "plain responses carry extra security headers");
 
-  relay.close(); misconf.close(); guarded.close(); localGuard.close(); scanGuard.close(); uaGuard.close(); backend.close();
+  // Downloaded-app local attacks: browser cross-site WS, connection flood, domain enumeration.
+  const localAttack = createRelay({
+    backendApi: `http://127.0.0.1:${bport}/api`, relayKey: "k", publicDomain: "altb.dev",
+    blocklistIntervalMs: 999999, trustProxy: false, trustCloudflare: false,
+    maxWsPerIp: 1, domainChecksPer10Min: 2,
+    allowedWsOrigins: ["altb-project.vercel.app"],
+  });
+  const aport = await listen(localAttack.server);
+  const wsResult = (headers) => new Promise((resolve) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${aport}/connect`, { headers });
+    ws.on("open", () => { ws.close(); resolve("open"); });
+    ws.on("error", () => resolve("error"));
+    ws.on("unexpected-response", (_req, res) => resolve(res.statusCode));
+  });
+  ok(await wsResult({ Origin: "https://evil.example.com" }) === 403, "cross-site browser WS origin rejected");
+  ok(await wsResult({ Origin: "https://altb-project.vercel.app" }) === "open", "allowed browser WS origin accepted");
+
+  const dc1 = await getWithHeaders(aport, "behruz.altb.dev", "/_domain-check?domain=behruz.altb.dev", {});
+  const dc2 = await getWithHeaders(aport, "behruz.altb.dev", "/_domain-check?domain=behruz.altb.dev", {});
+  const dc3 = await getWithHeaders(aport, "behruz.altb.dev", "/_domain-check?domain=behruz.altb.dev", {});
+  ok(dc1.status === 403 && dc2.status === 403 && dc3.status === 429, "domain-check enumeration limited per IP");
+
+  const connGuard = createRelay({
+    backendApi: `http://127.0.0.1:${bport}/api`, relayKey: "k", publicDomain: "altb.dev",
+    blocklistIntervalMs: 999999, trustProxy: false, trustCloudflare: false, maxWsPerIp: 1,
+  });
+  const cport = await listen(connGuard.server);
+  const hold = new WebSocket(`ws://127.0.0.1:${cport}/connect`);
+  await new Promise((resolve) => { hold.on("open", resolve); hold.on("error", resolve); });
+  const second = await new Promise((resolve) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${cport}/connect`);
+    ws.on("open", () => { ws.close(); resolve("open"); });
+    ws.on("error", () => resolve("error"));
+    ws.on("unexpected-response", (_req, res) => resolve(res.statusCode));
+  });
+  ok(second === 429, "per-IP WebSocket connection limit enforced");
+  hold.close();
+
+  relay.close(); misconf.close(); guarded.close(); localGuard.close(); scanGuard.close(); uaGuard.close(); localAttack.close(); connGuard.close(); backend.close();
   console.log(`\n${passed} ta tekshiruv o'tdi`);
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

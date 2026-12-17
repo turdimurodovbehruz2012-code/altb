@@ -63,6 +63,14 @@ function createRelay(opts = {}) {
     trustCloudflare: String(opts.trustCloudflare || process.env.TRUST_CLOUDFLARE || "0").toLowerCase() === "1",
     maxIpRequestsPer10Min: Number(opts.maxIpRequestsPer10Min || process.env.MAX_IP_REQ_PER_10MIN || 400),
     ipRiskBlockScore: Number(opts.ipRiskBlockScore || process.env.IP_RISK_BLOCK_SCORE || 60),
+    // Downloaded app runs on the attacker's own machine: limit what a single IP can do.
+    maxWsPerIp: Number(opts.maxWsPerIp || process.env.MAX_WS_PER_IP || 15),
+    wsMessagesPerMin: Number(opts.wsMessagesPerMin || process.env.WS_MSG_PER_MIN || 3000),
+    domainChecksPer10Min: Number(opts.domainChecksPer10Min || process.env.DOMAIN_CHECK_PER_10MIN || 60),
+    // Browser-origin WebSocket hijacking: only these hosts may open /connect from a browser.
+    // The desktop app connects with Node's ws (no Origin header) and stays allowed.
+    allowedWsOrigins: String(opts.allowedWsOrigins || process.env.WS_ALLOWED_ORIGINS || "")
+      .split(",").map((x) => x.trim().toLowerCase()).filter(Boolean),
   };
 
   const connections = new Map();     // nom -> { ws, connectedAt, email, requests, windowStart, windowCount }
@@ -182,7 +190,7 @@ function createRelay(opts = {}) {
     const now = Date.now();
     let r = ipHits.get(ip);
     if (!r || now - r.start > 600000) {
-      r = { start: now, count: 0, score: 0, regs: 0, abuse: 0, blockedUntil: 0 };
+      r = { start: now, count: 0, score: 0, regs: 0, abuse: 0, ws: 0, dc: 0, blockedUntil: 0 };
       ipHits.set(ip, r);
     }
     if (ipHits.size > 5000) {
@@ -423,6 +431,11 @@ ${notice}
 
     // Caddy on-demand TLS shu yerdan so'raydi: "domain=X uchun sertifikat beraymi?"
     if (req.url.startsWith("/_domain-check")) {
+      const dc = ipRecord(clientIp(req));
+      if (++dc.dc > cfg.domainChecksPer10Min) {
+        res.setHeader("Retry-After", "600");
+        return plain(res, 429, "Too many requests. Try again later.", abuseUrlFor(req));
+      }
       const domain = (new URL(req.url, "http://x").searchParams.get("domain") || "").toLowerCase();
       return plain(res, connections.has(domain) && !blocked.has(domain) ? 200 : 403, connections.has(domain) ? "ok" : "unknown domain");
     }
@@ -499,8 +512,21 @@ ${notice}
   server.on("upgrade", (req, socket, head) => {
     const pathname = String(req.url || "").split("?")[0];
     if (pathname !== "/connect") return rejectUpgrade(socket, 404, "Not found");
+    // A malicious WEBSITE opened by the victim must not be able to open the
+    // app's control channel via cross-site WebSocket hijacking.
+    const origin = String(req.headers["origin"] || "").trim();
+    if (origin && origin !== "null") {
+      let allowed = false;
+      try {
+        const u = new URL(origin);
+        allowed = u.protocol === "file:" || cfg.allowedWsOrigins.includes(u.host.toLowerCase());
+      } catch (e) { allowed = false; }
+      if (!allowed) return rejectUpgrade(socket, 403, "Forbidden");
+    }
     const rip = ipRecord(clientIp(req));
     if (rip.blockedUntil > Date.now()) return rejectUpgrade(socket, 429, "Too many requests");
+    if (rip.ws >= cfg.maxWsPerIp) return rejectUpgrade(socket, 429, "Too many connections");
+    rip.ws++;
     // /connect is the app's own authenticated control channel (token + claim
     // limits); it is reached directly, so no Cloudflare origin header here.
     wss.handleUpgrade(req, socket, head, (ws) => {
@@ -511,11 +537,21 @@ ${notice}
   wss.on("connection", (ws, req) => {
     let boundName = null;
     let registering = false;
+    let msgWindow = Date.now();
+    let msgCount = 0;
     ws.isAlive = true;
     ws.on("pong", () => { ws.isAlive = true; });
     const ip = clientIp(req);
+    const wsIpRec = ipRecord(ip);
+    ws.on("close", () => { if (wsIpRec.ws > 0) wsIpRec.ws--; });
 
     ws.on("message", async (raw) => {
+      const t = Date.now();
+      if (t - msgWindow >= 60000) { msgWindow = t; msgCount = 0; }
+      if (++msgCount > cfg.wsMessagesPerMin) {
+        try { ws.close(1008, "Too many messages"); } catch (e) {}
+        return;
+      }
       let msg;
       try { msg = JSON.parse(raw.toString()); } catch (e) { return; }
 

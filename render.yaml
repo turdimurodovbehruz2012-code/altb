@@ -1,6 +1,7 @@
 # Render Blueprint — Dashboard: New -> Blueprint -> repozitoriyni tanlang.
 # Baza (Postgres) bu yerda YARATILMAYDI — Neon bepul bazasi ishlatiladi.
-# Blueprint so'raydigan 2 ta qiymat: ADMIN_PASSWORD (salom12@) va DATABASE_URL (Neon).
+# Blueprint so'raydigan qiymatlar: ADMIN_PASSWORD (kuchli parol/hash) va DATABASE_URL (Neon).
+# Maxfiy qiymatlarni bu faylga YAZMANG — faqat Render Dashboard env'da saqlang.
 services:
   - type: web
     name: altb-backend

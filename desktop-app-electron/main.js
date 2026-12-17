@@ -6,7 +6,7 @@
  * URL'ni renderer'ga qaytaradi.
  */
 
-const { app, BrowserWindow, ipcMain, shell, dialog, Tray, Menu, nativeImage, globalShortcut, clipboard } = require("electron");
+const { app, BrowserWindow, ipcMain, shell, dialog, Tray, Menu, nativeImage, globalShortcut, clipboard, safeStorage } = require("electron");
 const { spawn } = require("child_process");
 const path = require("path");
 const fs = require("fs");
@@ -20,15 +20,58 @@ const { autoUpdater } = require("electron-updater");
 
 const store = new Store();
 
+// Maxfiy qiymatlar (token, litsenziya kaliti) OS darajasida shifrlanadi.
+// Eski ochiq matn qiymatlar avtomatik tarzda shifrliga o'tkaziladi.
+function getSecret(key) {
+  const enc = store.get(key + "Enc");
+  if (enc) {
+    try { return safeStorage.decryptString(Buffer.from(enc, "base64")); }
+    catch (e) { return ""; }
+  }
+  return store.get(key, "") || "";
+}
+function setSecret(key, value) {
+  if (!value) { deleteSecret(key); return; }
+  if (safeStorage && safeStorage.isEncryptionAvailable()) {
+    store.set(key + "Enc", safeStorage.encryptString(String(value)).toString("base64"));
+    store.delete(key);
+  } else {
+    store.set(key, String(value));
+  }
+}
+function deleteSecret(key) {
+  store.delete(key + "Enc");
+  store.delete(key);
+}
+
 // -----------------------------------------------------------------
 // IPC XAVFSIZ RO'YXATDAN O'TKAZISH
 // Bir xil kanal ikki marta ro'yxatdan o'tkazilsa, Electron butun ilovani
 // ishga tushirmay qo'yadi ("Attempted to register a second handler").
 // Shu sabab avval eski handlerni olib tashlab, keyin yangisini qo'shamiz.
 // -----------------------------------------------------------------
+function senderAllowed(event) {
+  try {
+    const frame = event.senderFrame;
+    const raw = frame ? frame.url : (event.sender ? event.sender.getURL() : "");
+    if (!raw) return false;
+    const u = new URL(raw);
+    // Faqat o'z renderer'imiz (file://.../renderer/index.html) imtiyozli IPC'ni chaqira oladi.
+    if (u.protocol === "file:")
+      return u.pathname.replace(/\\/g, "/").toLowerCase().endsWith("/renderer/index.html");
+    // Dev rejimida lokal dev server ham ruxsat etiladi.
+    if (!app.isPackaged && (u.protocol === "http:" || u.protocol === "https:"))
+      return ["localhost", "127.0.0.1"].includes(u.hostname);
+    return false;
+  } catch (e) { return false; }
+}
+
 function handle(channel, listener) {
   try { ipcMain.removeHandler(channel); } catch (e) { /* handler yo'q edi */ }
-  ipcMain.handle(channel, listener);
+  ipcMain.handle(channel, (event, ...args) => {
+    if (!senderAllowed(event)) throw new Error("Forbidden IPC sender");
+    return listener(event, ...args);
+  });
 }
 
 // -----------------------------------------------------------------
@@ -89,12 +132,17 @@ async function loadRemoteConfig() {
     if (!res.ok) return;
     const j = await res.json();
     if (j && typeof j.api_base === "string" && /^https:\/\//.test(j.api_base)) {
-      remoteApiBase = j.api_base.replace(/\/+$/, "");
-      store.set("apiBaseCache", remoteApiBase);
+      try {
+        const u = new URL(j.api_base);
+        if (["altb-backend.onrender.com", "localhost", "127.0.0.1"].includes(u.hostname.toLowerCase())) {
+          remoteApiBase = j.api_base.replace(/\/+$/, "");
+          store.set("apiBaseCache", remoteApiBase);
+        }
+      } catch (e) { /* ignore */ }
     }
     // Relay manzilini build qilmasdan almashtirish imkoniyati (bulutga ko'chganda kerak).
-    if (j && typeof j.relay_url === "string" && /^wss:\/\/[^\s]+$/i.test(j.relay_url)) {
-      remoteRelayUrl = j.relay_url;
+    if (j && typeof j.relay_url === "string" && isAllowedRelayUrl(j.relay_url)) {
+      remoteRelayUrl = j.relay_url.trim();
     }
     if (j && typeof j.relay_domain === "string" && /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?\.[a-z]{2,}$/i.test(j.relay_domain)) {
       remoteRelayDomain = j.relay_domain.toLowerCase();
@@ -320,10 +368,12 @@ handle("google-login", async () => {
   if (status !== 200) throw new Error(body.error || "Sign-in failed.");
 
   store.set("accountEmail", body.email);
-  store.set("accountToken", body.token || "");
+  setSecret("accountToken", body.token || "");
   store.set("accountName", body.name || "");
   store.set("accountPicture", body.picture || "");
-  return body;
+  // Token'es renderer'ga qaytarilmaydi: XSS bo'lsa ham o'g'irlanib bo'lmaydi.
+  const { token: _hiddenToken, ...safeBody } = body;
+  return safeBody;
 });
 
 // -----------------------------------------------------------------
@@ -417,10 +467,12 @@ handle("github-login", async () => {
   if (status !== 200) throw new Error(body.error || "Sign-in failed.");
 
   store.set("accountEmail", body.email);
-  store.set("accountToken", body.token || "");
+  setSecret("accountToken", body.token || "");
   store.set("accountName", body.name || "");
   store.set("accountPicture", body.picture || "");
-  return body;
+  // Token'es renderer'ga qaytarilmaydi: XSS bo'lsa ham o'g'irlanib bo'lmaydi.
+  const { token: _hiddenToken, ...safeBody } = body;
+  return safeBody;
 });
 
 // -----------------------------------------------------------------
@@ -438,7 +490,7 @@ function pickBetterLicense(local, remote) {
 }
 
 function signOutLocal() {
-  store.delete("accountToken");
+  deleteSecret("accountToken");
   store.delete("accountEmail");
   store.delete("accountName");
   store.delete("accountPicture");
@@ -448,7 +500,7 @@ function signOutLocal() {
 }
 
 async function syncLicenseFromAccount() {
-  const token = store.get("accountToken");
+  const token = getSecret("accountToken");
   if (!token) return { synced: false, reason: "no-token" };
 
   let res;
@@ -464,7 +516,7 @@ async function syncLicenseFromAccount() {
   }
   if (res.status !== 200) return { synced: false, error: (res.body && res.body.error) || "Server error" };
 
-  if (res.body.token) store.set("accountToken", res.body.token);    // sessiya yangilanadi
+  if (res.body.token) setSecret("accountToken", res.body.token);    // sessiya yangilanadi
 
   const before = getLicenseState();
   const remote = res.body.license;
@@ -723,7 +775,7 @@ handle("get-warmup-state", () => warmupState);
 // MENING ALTB MANZILLARIM (token bilan)
 // -----------------------------------------
 async function altbAddressRequest(path, payload) {
-  const token = store.get("accountToken");
+  const token = getSecret("accountToken");
   if (!token) return { ok: false, reauth: true, error: "Sign in to ALTB to see your addresses." };
 
   let res;
@@ -740,8 +792,9 @@ async function altbAddressRequest(path, payload) {
   if (res.status !== 200) {
     return { ok: false, error: (res.body && res.body.error) || "Server error", code: res.body && res.body.code };
   }
-  if (res.body && res.body.token) store.set("accountToken", res.body.token);
-  return { ok: true, ...res.body };
+  if (res.body && res.body.token) setSecret("accountToken", res.body.token);
+  const { token: _hiddenToken, ...safeBody } = res.body || {};
+  return { ok: true, ...safeBody };
 }
 
 handle("get-altb-addresses", () => altbAddressRequest("/tunnel/mine/", {}));
@@ -806,6 +859,7 @@ handle("get-referral-status", async (event, { email }) => {
 // olinib, relay-server joylashtirilgach, shu manzilni yangilang:
 const DEFAULT_RELAY_URL = "wss://altb-relay.onrender.com/connect";
 const DEFAULT_RELAY_DOMAIN = "altb.bbroot.com";
+const ALLOWED_RELAY_HOSTS = new Set(["altb-relay.onrender.com", "localhost", "127.0.0.1"]);
 
 // Eski versiyalarda saqlanib qolgan manzillar (jprq.run, localhost, eski tunnel)
 // yangi bulut relay'ga o'tishga xalaqit bermasligi uchun ular e'tiborsiz qoldiriladi.
@@ -813,11 +867,28 @@ const STALE_RELAY_DOMAINS = ["jprq.run", "altb.live", "altb.dev"];
 function usableStoredRelayUrl(value) {
   return value && !/localhost|127\.0\.0\.1|trycloudflare\.com/i.test(value) ? value : "";
 }
+function isAllowedRelayUrl(value) {
+  if (!value || typeof value !== "string") return false;
+  try {
+    const u = new URL(value.trim());
+    const host = u.hostname.toLowerCase();
+    const local = host === "localhost" || host === "127.0.0.1";
+    if (local) return u.protocol === "ws:" || u.protocol === "wss:";
+    return u.protocol === "wss:" && ALLOWED_RELAY_HOSTS.has(host);
+  } catch (e) { return false; }
+}
 // Ustuvorlik: muhit o'zgaruvchisi -> foydalanuvchi sozlamasi -> remote config -> build default.
 function relayUrl() {
-  return process.env.ALTB_RELAY_URL || usableStoredRelayUrl(store.get("relayUrl", "")) || remoteRelayUrl || DEFAULT_RELAY_URL;
+  const remote = remoteConfigCache || loadRemoteConfigCache() || {};
+  const remoteRelayUrl = isAllowedRelayUrl(remote.relayUrl) ? remote.relayUrl.trim() : "";
+  const stored = store.get("relayUrl", "");
+  const storedRelayUrl = isAllowedRelayUrl(stored) ? stored.trim() : "";
+  const envUrl = isAllowedRelayUrl(process.env.ALTB_RELAY_URL) ? process.env.ALTB_RELAY_URL.trim() : "";
+  return envUrl || storedRelayUrl || remoteRelayUrl || DEFAULT_RELAY_URL;
 }
 function relayDomainDefault() {
+  const remote = remoteConfigCache || loadRemoteConfigCache() || {};
+  const remoteRelayDomain = typeof remote.relayDomain === "string" ? remote.relayDomain.trim().toLowerCase() : "";
   const stored = String(store.get("relayDomain", "") || "").trim().toLowerCase();
   return (STALE_RELAY_DOMAINS.includes(stored) ? "" : stored) || remoteRelayDomain || DEFAULT_RELAY_DOMAIN;
 }
@@ -835,8 +906,16 @@ handle("get-relay-config", () => ({
 }));
 
 handle("set-relay-config", (event, { relayUrl, relayDomain }) => {
-  if (relayUrl) store.set("relayUrl", relayUrl);
-  if (relayDomain) store.set("relayDomain", relayDomain);
+  // Lokal hujumchi app'ni o'zgartirib tokenni o'z serveriga yubora olmasligi uchun.
+  if (relayUrl) {
+    if (!isAllowedRelayUrl(relayUrl)) throw new Error("Relay URL is not allowed");
+    store.set("relayUrl", relayUrl.trim());
+  }
+  if (relayDomain) {
+    const d = String(relayDomain || "").trim().toLowerCase();
+    if (!/^[a-z0-9.-]+$/.test(d)) throw new Error("Relay domain is not allowed");
+    store.set("relayDomain", d);
+  }
   return true;
 });
 
@@ -848,7 +927,7 @@ function startRelayTunnel(proxyPort, tunnelId, requestedSubdomain, customDomain,
     }
 
     // ALTB manzil faqat tizimga kirgan foydalanuvchiga beriladi (relay backend'dan tekshiradi)
-    const token = store.get("accountToken", "");
+    const token = getSecret("accountToken");
     if (!token) {
       reject(relayError({ code: "invalid_token", error: "Sign in to ALTB to get a free ALTB address." }));
       return;
@@ -1229,6 +1308,19 @@ function createWindow() {
   });
 
   mainWindow.loadFile(path.join(__dirname, "renderer", "index.html"));
+
+  // Renderer ichidan yangi oyna ochilmasin; tashqi https havola faqat allowlist bilan ochilsin.
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    try {
+      const u = new URL(String(url || ""));
+      if (u.protocol === "https:") shell.openExternal(u.toString());
+    } catch (e) { /* ignore */ }
+    return { action: "deny" };
+  });
+  mainWindow.webContents.on("will-navigate", (event, url) => {
+    const current = mainWindow.webContents.getURL();
+    if (url !== current) event.preventDefault();
+  });
 
   // Renderer (UI) jarayoni butunlay qulab tushsa (masalan xotira yetishmasa),
   // buni jurnalga yozamiz — aks holda oyna shunchaki oq/bo'sh bo'lib qoladi
@@ -1961,7 +2053,11 @@ handle("replay-request", async (event, { requestId }) => {
 });
 
 handle("open-external", (event, url) => {
-  shell.openExternal(url);
+  // Faqat https havolalar — ixtiyoriy sxema/file:// orqali OS buyrug'i ishga tushmasin.
+  let u;
+  try { u = new URL(String(url || "")); } catch (e) { throw new Error("Invalid link"); }
+  if (u.protocol !== "https:") throw new Error("Only https links can be opened");
+  return shell.openExternal(u.toString());
 });
 
 handle("get-app-version", () => app.getVersion());

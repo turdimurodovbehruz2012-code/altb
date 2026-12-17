@@ -28,8 +28,13 @@
 - [x] **Admin paroli** endi Django hash (pbkdf2/argon2/...) shaklida ham saqlanishi mumkin
       (oddiy matn ham ishlayveradi); kutubxona yo‘q bo‘lsa fail-closed.
 - [x] **IDN/homograph** (`xn--`) domenlar bloklangan (phishing domenlariga qarshi).
+- [x] **Yuklab olingan ilova lokal hujumiga qarshi relay choralari:** IP ga 15 ta WS ulanish
+      cheklovi, har ulanishga 3000 xabar/min, `/_domain-check` domen enumerate limiti
+      (60/10min), brauzer Origin bilan cross-site WebSocket hijacking rad etiladi
+      (`WS_ALLOWED_ORIGINS` orqali ruxsat berilgan hostlar bundan mustasno; desktop
+      app Origin'siz ulanadi va ishlayveradi).
 - [x] Lokal testlar: `python backend-auth/tests/run_all.py` PASS (barcha fayl),
-      `python backend-auth/check_deploy.py` OK, `altb-relay npm test` 37/37 PASS.
+      `python backend-auth/check_deploy.py` OK, `altb-relay npm test` 41/41 PASS.
 - [x] Jonli tekshiruv (oldin): backend `/api/health/` va relay `/_health` -> OK.
 - [ ] **GitHub Desktop orqali Push origin qiling** (lokalda yangi commitlar bor).
       Push qilinmasa Render auto-deploy yangi himoyalarni olmaydi.

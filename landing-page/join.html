@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -54,7 +54,7 @@
 </style>
 </head>
 <body>
-<header><a class="wordmark" href="index.html">ALTB</a><button class="langbtn" data-lang-toggle data-no-i18n>🌐 UZ</button></header>
+<header><a class="wordmark" href="index.html">ALTB</a><button class="langbtn" data-lang-toggle data-no-i18n>рџЊђ UZ</button></header>
 <main>
   <div class="card">
     <h1 id="title">Create your account</h1>
@@ -96,12 +96,10 @@
   const $ = (id) => document.getElementById(id);
 
   // Backend manzili bitta joydan boshqariladi (repo'dagi site-config.json).
-  // Tunnel URL o'zgarsa, faqat shu fayl yangilanadi — saytni qayta deploy qilish shart emas.
+  // Tunnel URL o'zgarsa, faqat shu fayl yangilanadi вЂ” saytni qayta deploy qilish shart emas.
   const LOCAL = location.protocol === "file:" || location.hostname === "localhost" || location.hostname === "127.0.0.1";
-  const CONFIG_URL = "https://raw.githubusercontent.com/turdimurodovbehruz2012-code/altb/main/site-config.json";
-  let API_BASE = LOCAL
-    ? "http://localhost:8000/api/auth"
-    : "https://altb-backend.onrender.com/api/auth";
+  const CONFIG_URL = "/site-config.json";
+  const DEFAULT_API_BASE = "https://altb-backend.onrender.com/api/auth";`n  let API_BASE = LOCAL ? "http://localhost:8000/api/auth" : DEFAULT_API_BASE;
   let configReady = null;
   function loadConfig() {
     if (configReady) return configReady;
@@ -112,7 +110,12 @@
         if (!r.ok) return;
         const j = await r.json();
         if (j && typeof j.api_base === "string" && /^https:\/\//.test(j.api_base)) {
-          API_BASE = j.api_base.replace(/\/+$/, "") + "/auth";
+          try {
+            const u = new URL(j.api_base);
+            if (["altb-backend.onrender.com", "localhost", "127.0.0.1"].includes(u.hostname.toLowerCase())) {
+              API_BASE = j.api_base.replace(/\/+$/, "") + "/auth";
+            }
+          } catch (e) { /* fallback */ }
         }
       } catch (e) { /* fallback ishlatiladi */ }
     })();
@@ -168,11 +171,6 @@
       await loadConfig();
       const data = await post("/send-code/", { email: v });
       email = v; $("sentTo").textContent = v;
-      if (data && data.dev_code) {
-        $("demoNote").textContent = "Demo rejimi (email hali sozlanmagan). Kod: " + data.dev_code;
-        $("demoNote").hidden = false;
-        $("code").value = data.dev_code;
-      }
       step("stepCode"); $("code").focus();
     } catch (e) { showErr(e.message); }
     finally { busy($("sendBtn"), false); }
@@ -207,9 +205,9 @@
 })();
 </script>
 <!-- ALTB-I18N-START -->
-<script>window.ALTB_DICT={"Create your ALTB account":"ALTB hisobini yarating","Create your account":"Hisob yarating","Sign up with your email, then use the same address to sign in to the ALTB desktop app.":"Email'ingiz bilan ro'yxatdan o'ting, keyin ALTB desktop ilovasiga ham shu manzil bilan kiring.","A friend invited you":"Sizni do'stingiz taklif qildi","The server is waking up. The first request can take up to a minute.":"Server uyg'onmoqda. Birinchi so'rov bir daqiqagacha cho'zilishi mumkin.","Send me a code":"Kod yuboring","We sent a 6-digit code to":"6 xonali kod yuborildi:",". Check spam too.":". Spam papkasini ham tekshiring.","Verify":"Tasdiqlash","Use a different email":"Boshqa email ishlatish","Your invite link. Three friends who sign up = one free month of Pro":"Sizning taklif havolangiz. Uch do'stingiz ro'yxatdan o'tsa, Pro bir oy bepul","Copy":"Nusxalash","Copied":"Nusxalandi","Download ALTB":"ALTB'ni yuklab olish","Already installed? Open the app and sign in with this email.":"O'rnatib bo'lganmisiz? Ilovani oching va shu email bilan kiring.","Sending...":"Yuborilmoqda...","Verifying...":"Tekshirilmoqda...","Enter a valid email address.":"To'g'ri email manzilini kiriting.","Enter the 6-digit code from your email.":"Email'ingizga kelgan 6 xonali kodni kiriting.","The server is starting up. Try again in a minute.":"Server ishga tushmoqda. Bir daqiqadan keyin qayta urinib ko'ring.","Something went wrong. Try again.":"Nimadir xato ketdi. Qayta urinib ko'ring.","The server took too long to respond. Try again in a moment.":"Server juda uzoq javob bermadi. Birozdan keyin qayta urinib ko'ring.","Couldn't reach the server. Check your connection and try again.":"Serverga ulanib bo'lmadi. Internetni tekshirib, qayta urinib ko'ring.","You're in":"Kirdingiz","Your account is ready.":"Hisobingiz tayyor.","Please wait a minute before requesting another code.":"Yangi kod so'rashdan oldin bir daqiqa kuting.","Too many requests for this email today. Try again tomorrow.":"Bu email uchun bugun juda ko'p so'rov yuborildi. Ertaga qayta urinib ko'ring.","Too many requests from this network. Please try again later.":"Bu tarmoqdan juda ko'p so'rov keldi. Keyinroq qayta urinib ko'ring.","Code expired or not found. Request a new one.":"Kod eskirgan yoki topilmadi. Yangisini so'rang.","Incorrect code.":"Kod noto'g'ri."};window.ALTB_KEEP=["ALTB","Email","you@example.com","🌐 UZ","🌐 EN"];window.ALTB_PATTERNS=[];</script>
+<script>window.ALTB_DICT={"Create your ALTB account":"ALTB hisobini yarating","Create your account":"Hisob yarating","Sign up with your email, then use the same address to sign in to the ALTB desktop app.":"Email'ingiz bilan ro'yxatdan o'ting, keyin ALTB desktop ilovasiga ham shu manzil bilan kiring.","A friend invited you":"Sizni do'stingiz taklif qildi","The server is waking up. The first request can take up to a minute.":"Server uyg'onmoqda. Birinchi so'rov bir daqiqagacha cho'zilishi mumkin.","Send me a code":"Kod yuboring","We sent a 6-digit code to":"6 xonali kod yuborildi:",". Check spam too.":". Spam papkasini ham tekshiring.","Verify":"Tasdiqlash","Use a different email":"Boshqa email ishlatish","Your invite link. Three friends who sign up = one free month of Pro":"Sizning taklif havolangiz. Uch do'stingiz ro'yxatdan o'tsa, Pro bir oy bepul","Copy":"Nusxalash","Copied":"Nusxalandi","Download ALTB":"ALTB'ni yuklab olish","Already installed? Open the app and sign in with this email.":"O'rnatib bo'lganmisiz? Ilovani oching va shu email bilan kiring.","Sending...":"Yuborilmoqda...","Verifying...":"Tekshirilmoqda...","Enter a valid email address.":"To'g'ri email manzilini kiriting.","Enter the 6-digit code from your email.":"Email'ingizga kelgan 6 xonali kodni kiriting.","The server is starting up. Try again in a minute.":"Server ishga tushmoqda. Bir daqiqadan keyin qayta urinib ko'ring.","Something went wrong. Try again.":"Nimadir xato ketdi. Qayta urinib ko'ring.","The server took too long to respond. Try again in a moment.":"Server juda uzoq javob bermadi. Birozdan keyin qayta urinib ko'ring.","Couldn't reach the server. Check your connection and try again.":"Serverga ulanib bo'lmadi. Internetni tekshirib, qayta urinib ko'ring.","You're in":"Kirdingiz","Your account is ready.":"Hisobingiz tayyor.","Please wait a minute before requesting another code.":"Yangi kod so'rashdan oldin bir daqiqa kuting.","Too many requests for this email today. Try again tomorrow.":"Bu email uchun bugun juda ko'p so'rov yuborildi. Ertaga qayta urinib ko'ring.","Too many requests from this network. Please try again later.":"Bu tarmoqdan juda ko'p so'rov keldi. Keyinroq qayta urinib ko'ring.","Code expired or not found. Request a new one.":"Kod eskirgan yoki topilmadi. Yangisini so'rang.","Incorrect code.":"Kod noto'g'ri."};window.ALTB_KEEP=["ALTB","Email","you@example.com","рџЊђ UZ","рџЊђ EN"];window.ALTB_PATTERNS=[];</script>
 <script>
-/* ALTB i18n engine — DOM'dagi barcha matnni (va placeholder/title/aria-label) tarjima qiladi.
+/* ALTB i18n engine вЂ” DOM'dagi barcha matnni (va placeholder/title/aria-label) tarjima qiladi.
    Inglizcha matn manba hisoblanadi; tilni almashtirganda asl matn aynan tiklanadi.
    Dinamik qo'shilgan/o'zgargan matnlar MutationObserver orqali ham tarjima qilinadi. */
 (function () {
