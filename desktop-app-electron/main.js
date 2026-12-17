@@ -121,13 +121,24 @@ let remoteApiBase = null;
 let remoteRelayUrl = null;
 let remoteRelayDomain = null;
 let remoteConfigCache = null;
-const REMOTE_CONFIG_CACHE_FILE = path.join(app.getPath("userData"), "remote-config.json");
+function remoteConfigCacheFile() {
+  try { return path.join(app.getPath("userData"), "remote-config.json"); } catch (e) { return null; }
+}
 function loadRemoteConfigCache() {
-  try { remoteConfigCache = JSON.parse(fs.readFileSync(REMOTE_CONFIG_CACHE_FILE, "utf8")); return remoteConfigCache; }
-  catch (e) { return null; }
+  try {
+    const file = remoteConfigCacheFile();
+    if (!file) return null;
+    remoteConfigCache = JSON.parse(fs.readFileSync(file, "utf8"));
+    return remoteConfigCache;
+  } catch (e) { return null; }
 }
 function saveRemoteConfigCache(obj) {
-  try { fs.mkdirSync(path.dirname(REMOTE_CONFIG_CACHE_FILE), { recursive: true }); fs.writeFileSync(REMOTE_CONFIG_CACHE_FILE, JSON.stringify(obj), "utf8"); } catch (e) {}
+  try {
+    const file = remoteConfigCacheFile();
+    if (!file) return;
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(obj), "utf8");
+  } catch (e) {}
 }
 function apiBase() {
   const envBase = process.env.ALTB_API_BASE;

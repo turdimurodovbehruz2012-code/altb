@@ -2482,7 +2482,15 @@ function applyLicenseUI(license) {
     protectionToggle.classList.add("disabled-look");
     protectionToggle.style.opacity = "0.4";
     protectionToggle.style.cursor = "not-allowed";
-    protectionHint.innerHTML = '🔒 Pro feature — <a href="#" id="upsellLink" style="color:var(--accent);">upgrade in Settings</a> to protect tunnels with a password.';
+    protectionHint.innerHTML = '';
+    protectionHint.append('Pro feature: ');
+    const ups = document.createElement('a');
+    ups.href = '#';
+    ups.id = 'upsellLink';
+    ups.style.color = 'var(--accent)';
+    ups.textContent = 'upgrade in Settings';
+    protectionHint.appendChild(ups);
+    protectionHint.append(' to protect tunnels with a password.');
     protectionToggle.classList.remove("on");
     document.getElementById("protectionFields").style.display = "none";
   } else {
