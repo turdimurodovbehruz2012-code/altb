@@ -120,8 +120,21 @@ const REMOTE_CONFIG_URL = "https://raw.githubusercontent.com/turdimurodovbehruz2
 let remoteApiBase = null;
 let remoteRelayUrl = null;
 let remoteRelayDomain = null;
+let remoteConfigCache = null;
+const REMOTE_CONFIG_CACHE_FILE = path.join(app.getPath("userData"), "remote-config.json");
+function loadRemoteConfigCache() {
+  try { remoteConfigCache = JSON.parse(fs.readFileSync(REMOTE_CONFIG_CACHE_FILE, "utf8")); return remoteConfigCache; }
+  catch (e) { return null; }
+}
+function saveRemoteConfigCache(obj) {
+  try { fs.mkdirSync(path.dirname(REMOTE_CONFIG_CACHE_FILE), { recursive: true }); fs.writeFileSync(REMOTE_CONFIG_CACHE_FILE, JSON.stringify(obj), "utf8"); } catch (e) {}
+}
 function apiBase() {
-  return (process.env.ALTB_API_BASE || remoteApiBase || store.get("apiBaseCache", "") || DEFAULT_API_BASE).replace(/\/+$/, "");
+  const envBase = process.env.ALTB_API_BASE;
+  if (envBase) {
+    try { const u = new URL(envBase); if (["altb-backend.onrender.com", "localhost", "127.0.0.1"].includes(u.hostname.toLowerCase())) return envBase.replace(/\/+$/, ""); } catch (e) {}
+  }
+  return (remoteApiBase || DEFAULT_API_BASE).replace(/\/+$/, "");
 }
 async function loadRemoteConfig() {
   try {
@@ -136,16 +149,21 @@ async function loadRemoteConfig() {
         const u = new URL(j.api_base);
         if (["altb-backend.onrender.com", "localhost", "127.0.0.1"].includes(u.hostname.toLowerCase())) {
           remoteApiBase = j.api_base.replace(/\/+$/, "");
-          store.set("apiBaseCache", remoteApiBase);
+          remoteConfigCache = { ...(remoteConfigCache || {}), api_base: remoteApiBase };
+          saveRemoteConfigCache(remoteConfigCache);
         }
       } catch (e) { /* ignore */ }
     }
     // Relay manzilini build qilmasdan almashtirish imkoniyati (bulutga ko'chganda kerak).
     if (j && typeof j.relay_url === "string" && isAllowedRelayUrl(j.relay_url)) {
       remoteRelayUrl = j.relay_url.trim();
+      remoteConfigCache = { ...(remoteConfigCache || {}), relayUrl: remoteRelayUrl };
+      saveRemoteConfigCache(remoteConfigCache);
     }
     if (j && typeof j.relay_domain === "string" && /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?\.[a-z]{2,}$/i.test(j.relay_domain)) {
       remoteRelayDomain = j.relay_domain.toLowerCase();
+      remoteConfigCache = { ...(remoteConfigCache || {}), relayDomain: remoteRelayDomain };
+      saveRemoteConfigCache(remoteConfigCache);
     }
   } catch (e) { /* offline: cache yoki default ishlatiladi */ }
 }

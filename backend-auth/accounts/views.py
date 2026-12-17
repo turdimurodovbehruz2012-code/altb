@@ -143,15 +143,16 @@ def send_code(request):
         )
 
     payload = {"status": "sent"}
-    # XAVFSIZLIK: kodni javobda faqat allowlist'dagi (ALTB_DEMO_EMAILS) emaillarga
-    # qaytaramiz. Aks holda istalgan odam istalgan email bilan kirib olardi.
+    # XAVFSIZLIK: kod API javobida HECH QACHON qaytarilmaydi.
+    # Demo rejim faqat server logida ko'rinadi (DEBUG), allowlist email uchun.
     demo_emails = getattr(settings, "ALTB_DEMO_EMAILS", []) or []
     if (
         getattr(settings, "ALTB_DEMO_CODE", False)
         and not mail_configured()
         and email in demo_emails
+        and getattr(settings, "DEBUG", False)
     ):
-        payload["dev_code"] = verification.code
+        logger.warning("ALTB DEMO CODE for %s: %s (DEBUG only)", email, verification.code)
     return JsonResponse(payload)
 
 
