@@ -38,7 +38,7 @@ services:
       - key: ALTB_PUBLIC_DOMAINS
         value: altb.bbroot.com
       - key: CORS_ORIGINS
-        value: https://altb-project.vercel.app,https://jprq-frontend.vercel.app,https://turdimurodovbehruz2012-code.github.io
+        value: https://altb-project.vercel.app
       - key: ALTB_DEMO_CODE
         value: "true"
       # Demo kod faqat shu emaillarga qaytariladi (aks holda begona odam
