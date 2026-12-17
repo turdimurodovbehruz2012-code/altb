@@ -74,10 +74,15 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 2) API / KURS MA'LUMOTLARI — "Network First, fallback Cache"
-  //    Ma'lumot yangilansin, lekin internet bo'lmasa eski nusxa ko'rsatilsin
+  // 2) API / KURS MA'LUMOTLARI ? Network First, fallback Cache
+  // Faqat ommaviy GET endpointlar keshlanadi (auth/profil/progress leak bo'lmasin).
   if (url.pathname.startsWith("/api/")) {
-    event.respondWith(networkFirstApi(event.request));
+    const sensitive = /auth|login|logout|profile|progress|admin|me|token|session/i.test(url.pathname);
+    if (event.request.method !== "GET" || sensitive) {
+      event.respondWith(fetch(event.request).catch(() => new Response(JSON.stringify({ error: "offline" }), { status: 503, headers: { "Content-Type": "application/json" } })));
+    } else {
+      event.respondWith(networkFirstApi(event.request));
+    }
     return;
   }
 

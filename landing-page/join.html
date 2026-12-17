@@ -99,7 +99,9 @@
   // Tunnel URL o'zgarsa, faqat shu fayl yangilanadi вЂ” saytni qayta deploy qilish shart emas.
   const LOCAL = location.protocol === "file:" || location.hostname === "localhost" || location.hostname === "127.0.0.1";
   const CONFIG_URL = "/site-config.json";
-  const DEFAULT_API_BASE = "https://altb-backend.onrender.com/api/auth";`n  let API_BASE = LOCAL ? "http://localhost:8000/api/auth" : DEFAULT_API_BASE;
+  const DEFAULT_API_BASE = "https://altb-backend.onrender.com/api/auth";
+  const ALLOWED_API_HOSTS = new Set(["altb-backend.onrender.com", "localhost", "127.0.0.1"]);
+  let API_BASE = LOCAL ? "http://localhost:8000/api/auth" : DEFAULT_API_BASE;
   let configReady = null;
   function loadConfig() {
     if (configReady) return configReady;
@@ -112,7 +114,7 @@
         if (j && typeof j.api_base === "string" && /^https:\/\//.test(j.api_base)) {
           try {
             const u = new URL(j.api_base);
-            if (["altb-backend.onrender.com", "localhost", "127.0.0.1"].includes(u.hostname.toLowerCase())) {
+            if (ALLOWED_API_HOSTS.has(u.hostname.toLowerCase())) {
               API_BASE = j.api_base.replace(/\/+$/, "") + "/auth";
             }
           } catch (e) { /* fallback */ }

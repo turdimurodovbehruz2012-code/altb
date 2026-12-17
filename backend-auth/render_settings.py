@@ -58,7 +58,7 @@ if _ON_RENDER:
         MIDDLEWARE.insert(0, "corsheaders.middleware.CorsMiddleware")
     CORS_ALLOWED_ORIGINS = [
         o for o in _os.environ.get(
-            "CORS_ORIGINS", "https://jprq-frontend.vercel.app,https://altb-project.vercel.app,https://steady-gnome-747a0f.netlify.app"
+            "CORS_ORIGINS", "https://altb-project.vercel.app"
         ).split(",") if o
     ]
 

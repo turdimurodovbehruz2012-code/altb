@@ -213,10 +213,7 @@ CORS_ALLOWED_ORIGINS = [
     o
     for o in os.environ.get(
         "CORS_ORIGINS",
-        "https://jprq-frontend.vercel.app,"
         "https://altb-project.vercel.app,"
-        "https://turdimurodovbehruz2012-code.github.io,"
-        "https://steady-gnome-747a0f.netlify.app,"
         "http://localhost:8000,"
         "http://127.0.0.1:8000",
     ).split(",")
@@ -287,10 +284,7 @@ if _ON_RENDER:
     CORS_ALLOWED_ORIGINS = [
         o for o in _os.environ.get(
             "CORS_ORIGINS",
-            "https://jprq-frontend.vercel.app,"
-            "https://altb-project.vercel.app,"
-            "https://turdimurodovbehruz2012-code.github.io,"
-            "https://steady-gnome-747a0f.netlify.app",
+            "https://altb-project.vercel.app",
         ).split(",") if o
     ]
 
