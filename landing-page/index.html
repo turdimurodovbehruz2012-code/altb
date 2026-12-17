@@ -2191,12 +2191,7 @@ function initSheets() {
   });
 
   /* copy card number */
-  const copyCard = document.getElementById("copyCard");
-  if (copyCard) copyCard.addEventListener("click", () => {
-    copyText(document.getElementById("payCard").textContent.trim());
-    copyCard.textContent = "Copied";
-    setTimeout(() => { copyCard.textContent = "Copy"; }, 1400);
-  });
+
 
   /* all downloads sheet */
   const dlList = document.getElementById("dlList");

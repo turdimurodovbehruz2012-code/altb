@@ -324,6 +324,7 @@ handle("google-login", async () => {
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const port = server.address().port;
   const redirectUri = `http://127.0.0.1:${port}/callback`;
+  const oauthState = base64url(crypto.randomBytes(24));
 
   const authUrl =
     "https://accounts.google.com/o/oauth2/v2/auth?" +
@@ -334,6 +335,7 @@ handle("google-login", async () => {
       scope: "openid email profile",
       code_challenge: challenge,
       code_challenge_method: "S256",
+      state: oauthState,
       prompt: "select_account",
     }).toString();
 
@@ -341,40 +343,45 @@ handle("google-login", async () => {
 
   const code = await new Promise((resolve, reject) => {
     const timeout = setTimeout(() => {
-      server.close();
+      try { server.close(); } catch (e) {}
       reject(new Error("Timed out waiting for Google sign-in."));
     }, 120000);
 
     server.on("request", (req, res) => {
       const url = new URL(req.url, redirectUri);
-      if (url.pathname !== "/callback") { res.writeHead(404); res.end(); return; }
-
-      const authCode = url.searchParams.get("code");
-      const error = url.searchParams.get("error");
-
-      const ok = !error && !!authCode;
-      const title = ok ? "Signed in" : "Sign-in didn't finish";
-      const detail = ok
-        ? "You can close this tab and return to ALTB."
-        : (error === "access_denied"
-            ? "Access was denied. If the app is in Testing mode, ask the owner to add your Gmail as a Test user in Google Cloud Console."
-            : "You can close this tab and try again in ALTB.");
-      res.writeHead(200, { "Content-Type": "text/html" });
-      res.end(`<html><body style="font-family:sans-serif;background:#141A22;color:#E8EDF2;display:grid;place-items:center;height:100vh;margin:0;"><div style="text-align:center;"><h2>${title}</h2><p style="color:#94A3B2;">${detail}</p></div></body></html>`);
-
-      clearTimeout(timeout);
-      server.close();
-      if (error || !authCode) {
-        const friendly = {
-          access_denied: "Google sign-in was cancelled or access was denied. If this Google app is still in Testing mode, your Gmail must be added as a Test user in Google Cloud Console.",
-          invalid_scope: "Google sign-in failed: invalid scope.",
-          server_error: "Google sign-in failed: Google server error. Please try again.",
-          temporarily_unavailable: "Google sign-in is temporarily unavailable. Please try again.",
-        };
-        reject(new Error(friendly[error] || (error ? `Google sign-in failed: ${error}` : "No code returned from Google.")));
-      } else {
-        resolve(authCode);
+      if (url.pathname !== "/callback") {
+        res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+        res.end("Not found");
+        return;
       }
+      const err = url.searchParams.get("error");
+      const code = url.searchParams.get("code");
+      const gotState = url.searchParams.get("state") || "";
+      clearTimeout(timeout);
+      try { server.close(); } catch (e) {}
+
+      if (!gotState || gotState !== oauthState) {
+        res.writeHead(400, { "Content-Type": "text/html; charset=utf-8" });
+        res.end("<h2>Sign-in failed.</h2><p>Security check failed. Please return to ALTB and try again.</p>");
+        reject(new Error("Google sign-in security check failed."));
+        return;
+      }
+      if (err) {
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+        res.end("<h2>Sign-in cancelled.</h2><p>You can close this tab and return to ALTB.</p>");
+        reject(new Error("Google sign-in was cancelled."));
+        return;
+      }
+      if (!code) {
+        res.writeHead(400, { "Content-Type": "text/html; charset=utf-8" });
+        res.end("<h2>Sign-in failed.</h2><p>Missing authorization code. Please try again.</p>");
+        reject(new Error("Google sign-in did not return a code."));
+        return;
+      }
+
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      res.end("<h2>Signed in!</h2><p>You can close this tab and return to ALTB.</p>");
+      resolve(code);
     });
   });
 
@@ -1369,6 +1376,12 @@ function createWindow() {
   mainWindow.webContents.on("will-navigate", (event, url) => {
     const current = mainWindow.webContents.getURL();
     if (url !== current) event.preventDefault();
+  });
+  mainWindow.webContents.on("will-attach-webview", (event) => {
+    event.preventDefault();
+  });
+  mainWindow.webContents.session.setPermissionRequestHandler((_wc, _permission, callback) => {
+    callback(false);
   });
 
   // Renderer (UI) jarayoni butunlay qulab tushsa (masalan xotira yetishmasa),
