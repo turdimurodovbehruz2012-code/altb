@@ -143,6 +143,8 @@ CACHES = {
 ADMIN_API_KEY = os.environ.get("ADMIN_API_KEY")
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
 ADMIN_SESSION_MAX_AGE = int(os.environ.get("ADMIN_SESSION_MAX_AGE", "43200"))   # 12 soat
+# Ixtiyoriy TOTP 2FA: base32 sekret. Bo'sh bolsa 2FA ochik (backward-compatible).
+ADMIN_TOTP_SECRET = os.environ.get("ADMIN_TOTP_SECRET", "").strip()
 RELAY_API_KEY = os.environ.get("RELAY_API_KEY")
 RELAY_REQUIRE_SIGNATURE = os.environ.get("RELAY_REQUIRE_SIGNATURE", "false").lower() == "true"
 # Optional: when set, requests must include matching X-Altb-Origin (Cloudflare Transform Rule).
@@ -236,6 +238,7 @@ if _ON_RENDER:
     ADMIN_API_KEY = _os.environ.get("ADMIN_API_KEY")
     ADMIN_PASSWORD = _os.environ.get("ADMIN_PASSWORD", "")
     ADMIN_SESSION_MAX_AGE = int(_os.environ.get("ADMIN_SESSION_MAX_AGE", "43200"))
+    ADMIN_TOTP_SECRET = _os.environ.get("ADMIN_TOTP_SECRET", "").strip()
     GOOGLE_CLIENT_ID = _os.environ.get("GOOGLE_CLIENT_ID")
     # Relay server (altb-relay) shu kalit bilan /api/tunnel/* ga murojaat qiladi. Ikkala serverda bir xil.
     RELAY_API_KEY = _os.environ.get("RELAY_API_KEY")

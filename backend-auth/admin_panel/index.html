@@ -110,9 +110,10 @@
 <section class="gate" id="gate" hidden>
   <form class="gate-box" id="gateForm">
     <h1>ALTB boshqaruv paneli</h1>
-    <p id="gateMsg">Admin panelga kirish uchun parolni kiriting (Gmail emas). Parol shu brauzer sessiyasida saqlanadi.</p>
+    <p id="gateMsg">Admin panelga kirish uchun parolni kiriting (Gmail emas). 2FA yoqilgan bo'lsa, authenticator ilovasidagi 6 xonali kodni ham kiriting.</p>
     <div class="err" id="gateErr" hidden></div>
     <div class="field"><label for="keyInput">Parol</label><input id="keyInput" type="password" autocomplete="current-password" spellcheck="false"></div>
+    <div class="field"><label for="totpInput">Tasdiqlash kodi (2FA)</label><input id="totpInput" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="2FA yo'q bo'lsa bo'sh qoldiring"></div>
     <button class="btn" id="gateBtn" style="width:100%;">Kirish</button>
   </form>
 </section>
@@ -221,7 +222,7 @@
   function showGate(msg, isErr) {
     $("#shell").hidden = true; $("#gate").hidden = false;
     const err = $("#gateErr"); err.hidden = !msg; err.textContent = msg || "";
-    $("#gateBtn").disabled = false; $("#keyInput").value = ""; $("#keyInput").focus();
+    $("#gateBtn").disabled = false; $("#keyInput").value = ""; $("#totpInput").value = ""; $("#keyInput").focus();
   }
   function signOut(msg) { sessionStorage.removeItem(SS); SESS = ""; closeModal(); showGate(msg); }
   async function enter(password) {
@@ -229,7 +230,7 @@
     try {
       const r = await fetch(BASE + "/login/", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password }),
+        body: JSON.stringify({ password, totp: $("#totpInput").value.trim() }),
       });
       let data = null; try { data = await r.json(); } catch (e) {}
       if (!r.ok) throw new ApiError((data && data.error) || "Kirish rad etildi.", r.status);
@@ -239,6 +240,7 @@
     } catch (e) {
       SESS = "";
       $("#gateBtn").disabled = false;
+      $("#totpInput").value = "";
       showGate(e.status === 500 ? "Serverda ADMIN_PASSWORD sozlanmagan. .env faylga qo'shing." : e.message);
     }
   }

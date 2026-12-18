@@ -72,6 +72,14 @@ Domen boshqaruv panelida qo‘shing:
 - [ ] https://github.com/turdimurodovbehruz2012-code/altb/settings/security_analysis
       (Dependabot alerts, security features, private vulnerability reporting)
 
+## 5a) Admin TOTP 2FA (ixtiyoriy, tashqi servis yo'q)
+- [ ] Lokalda `python deploy/totp_setup.py` bajarib, chiqqan sekretni **faqat** Render >
+      `altb-backend` > Environment > `ADMIN_TOTP_SECRET` ga kiriting.
+- [ ] Sekretni authenticator ilovasiga qo'shing (skript `otpauth://` URI ham chiqaradi).
+- [ ] Keyin admin login **parol + 6 xonali kod** talab qiladi; kod 30 s da almashadi, ±1 qadam oynasi.
+- [ ] Sekret o'chirilsa 2FA avtomatik o'chadi (mavjud oqim buzilmaydi).
+- [ ] Sekret yo'qolsa: yangi sekret yaratib env'ni yangilang — eski kodlar ishlamaydi.
+
 ## 5b) Relay ↔ backend HMAC imzosi (replay/body-tamper himoyasi)
 Relay backendga har so'rovda `X-Altb-Timestamp` + `X-Altb-Signature` yuboradi:
 `HMAC-SHA256(RELAY_API_KEY, "ts.METHOD./api/path.body")`. Vaxt derazasi ±300 s.

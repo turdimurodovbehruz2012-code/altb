@@ -28,6 +28,7 @@ from .models import (
     License, MAX_BONUS_NAMES, PLAN_NAME_LIMITS, ReferredUser, Subdomain, TunnelAccount,
 )
 from .netutil import client_ip
+from .totp import verify as totp_verify
 
 MAX_DAYS = 366
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -139,14 +140,22 @@ def login(request):
     if not expected:
         return JsonResponse({"error": "Server misconfigured: ADMIN_PASSWORD not set."}, status=500)
     given = str(data.get("password") or "")
-    if not password_matches(given, expected):
+    password_ok = password_matches(given, expected)
+    totp_secret = str(getattr(settings, "ADMIN_TOTP_SECRET", "") or "")
+    # Sekret bo'lmaganda 2FA o'chik — mavjud deployment'lar buzilmaydi.
+    totp_ok = True
+    if password_ok and totp_secret:
+        totp_ok = totp_verify(str(data.get("totp") or ""), totp_secret)
+    if not (password_ok and totp_ok):
         # atomik bo'lmagan oddiy hisoblagich: bitta instansiyada ishonchli.
         try:
             cache.set(cache_key, fails + 1, timeout=window)
         except Exception:
             pass
         time.sleep(0.35)  # brute-force'ni sekinlashtirish
-        return JsonResponse({"error": "Parol noto'g'ri."}, status=403)
+        # Parol va kod farqi oshkor qilinmaydi (password oracle bo'lmasin).
+        return JsonResponse({"error": "Parol yoki tasdiqlash kodi noto'g'ri.",
+                             "totp_required": bool(totp_secret)}, status=403)
 
     try:
         cache.delete(cache_key)

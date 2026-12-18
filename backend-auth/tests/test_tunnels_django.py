@@ -287,6 +287,21 @@ r = _strict.post("/api/admin/login/", _json.dumps({"password": "salom12@"}),
                  content_type="application/json", REMOTE_ADDR="10.9.9.30")
 check(r.status_code == 200, "admin: CSRF tekshiruvi login'ni to'smaydi")
 
+# --- admin TOTP 2FA (ikkinchi faktor). Sekret yo'q bo'lsa eski oqim ishlayveradi.
+from accounts import totp as _totp  # noqa: E402
+TOTP_SECRET = "JBSWY3DPEHPK3PXP"
+with override_settings(ADMIN_TOTP_SECRET=TOTP_SECRET):
+    good = _totp.code_at(TOTP_SECRET)
+    r = post("/api/admin/login/", {"password": "salom12@"}, REMOTE_ADDR="10.9.9.41")
+    check(r.status_code == 403 and r.json().get("totp_required") is True, "admin: 2FA yoqilganda kodsiz login rad etiladi")
+    r = post("/api/admin/login/", {"password": "salom12@", "totp": "000000" if good != "000000" else "111111"},
+             REMOTE_ADDR="10.9.9.42")
+    check(r.status_code == 403, "admin: noto'g'ri TOTP kodi rad etiladi")
+    r = post("/api/admin/login/", {"password": "salom12@", "totp": good}, REMOTE_ADDR="10.9.9.43")
+    check(r.status_code == 200 and "token" in r.json(), "admin: to'g'ri parol + TOTP -> sessiya")
+    r = post("/api/admin/login/", {"password": "wrong", "totp": good}, REMOTE_ADDR="10.9.9.44")
+    check(r.status_code == 403, "admin: to'g'ri kod, lekin noto'g'ri parol ham rad etiladi")
+
 # --- demo kod API javobida qaytarilmaydi (xavfsizlik: hisob egallashning oldini olish)
 r = post("/api/auth/send-code/", {"email": "demo@x.uz"})
 check(r.status_code == 200 and "dev_code" not in r.json(), "demo emailda ham dev_code javobga chiqmaydi")
