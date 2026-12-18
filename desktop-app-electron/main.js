@@ -28,7 +28,15 @@ function getSecret(key) {
     try { return safeStorage.decryptString(Buffer.from(enc, "base64")); }
     catch (e) { return ""; }
   }
-  return store.get(key, "") || "";
+  const plain = store.get(key, "") || "";
+  // Eski ochiq matnni avtomatik shifrlab, plaintext nusxani o'chiramiz.
+  if (plain && safeStorage && safeStorage.isEncryptionAvailable()) {
+    try {
+      store.set(key + "Enc", safeStorage.encryptString(String(plain)).toString("base64"));
+      store.delete(key);
+    } catch (e) { /* ignore */ }
+  }
+  return plain;
 }
 function setSecret(key, value) {
   if (!value) { deleteSecret(key); return; }
@@ -868,6 +876,7 @@ handle("get-default-altb-name", () => String(store.get("defaultAltbName", "") ||
 
 handle("set-default-altb-name", (event, { name }) => {
   const next = String(name || "").trim().toLowerCase();
+  if (next && !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(next)) throw new Error("Invalid ALTB name.");
   if (next) store.set("defaultAltbName", next);
   else store.delete("defaultAltbName");
   return { ok: true, name: next };
@@ -1387,12 +1396,20 @@ function createWindow() {
   });
 
   mainWindow.loadFile(path.join(__dirname, "renderer", "index.html"));
+  if (app.isPackaged) {
+    mainWindow.webContents.on("devtools-opened", () => {
+      try { mainWindow.webContents.closeDevTools(); } catch (e) {}
+    });
+  }
 
   // Renderer ichidan yangi oyna ochilmasin; tashqi https havola faqat allowlist bilan ochilsin.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     try {
       const u = new URL(String(url || ""));
-      if (u.protocol === "https:") shell.openExternal(u.toString());
+      const host = u.hostname.toLowerCase();
+      if (u.protocol === "https:" && host && host !== "localhost" && host !== "127.0.0.1" && !host.endsWith(".local")) {
+        shell.openExternal(u.toString());
+      }
     } catch (e) { /* ignore */ }
     return { action: "deny" };
   });
@@ -1475,7 +1492,32 @@ function createTray() {
   });
 }
 
+app.on("web-contents-created", (_event, contents) => {
+  contents.setWindowOpenHandler(({ url }) => {
+    try {
+      const u = new URL(String(url || ""));
+      const host = u.hostname.toLowerCase();
+      if (u.protocol === "https:" && host && host !== "localhost" && host !== "127.0.0.1" && !host.endsWith(".local")) {
+        shell.openExternal(u.toString());
+      }
+    } catch (e) { /* ignore */ }
+    return { action: "deny" };
+  });
+  contents.on("will-attach-webview", (event) => event.preventDefault());
+  contents.on("will-navigate", (event, url) => {
+    try {
+      const current = contents.getURL();
+      if (url !== current) event.preventDefault();
+    } catch (e) { event.preventDefault(); }
+  });
+});
+
 app.whenReady().then(async () => {
+  try {
+    const ses = require("electron").session.defaultSession;
+    ses.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
+    ses.setPermissionCheckHandler(() => false);
+  } catch (e) { /* ignore */ }
   // Backend manzilini bulutdagi config'dan yangilaymiz (offline bo'lsa cache ishlatiladi).
   await loadRemoteConfig();
   // Mac'da ham menyu panelini (File/Edit/View/Window/Help) butunlay yo'q qilamiz —
