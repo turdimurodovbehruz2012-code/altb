@@ -5,7 +5,6 @@ jprq — Email Verification Code model
 Bu faylni asosiy Django app'ingdagi models.py'ga qo'sh (masalan accounts/models.py).
 """
 
-import random
 import secrets
 from django.db import models
 from django.utils import timezone
@@ -33,7 +32,9 @@ class EmailVerificationCode(models.Model):
 
     @staticmethod
     def generate_code():
-        return str(random.randint(100000, 999999))
+        # Kriptografik tasodifiy: Mersenne Twister (random) kuzatilib,
+        # keyingi kodlarni bashorat qilish mumkin edi.
+        return str(secrets.randbelow(900000) + 100000)
 
     @classmethod
     def create_for_email(cls, email, ip_address=None):

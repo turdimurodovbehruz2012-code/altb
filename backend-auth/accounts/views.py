@@ -10,6 +10,8 @@ import json
 import logging
 import re
 import hmac
+import threading
+import time
 import urllib.request
 import urllib.parse
 from .mailer import send_mail, configured as mail_configured
@@ -25,11 +27,32 @@ from .models import EmailVerificationCode, License, Referral, ReferredUser
 from .netutil import client_ip
 
 
+_LOCAL_RL = {}
+_LOCAL_RL_LOCK = threading.Lock()
+
+
+def _local_ratelimit_hit(key, limit, window):
+    """Cache ishlamaganda ham jarayon ichida fixed-window limit (fail-closed)."""
+    now = time.monotonic()
+    with _LOCAL_RL_LOCK:
+        if len(_LOCAL_RL) > 5000:
+            for old in [k for k, (_n, exp) in _LOCAL_RL.items() if exp <= now]:
+                _LOCAL_RL.pop(old, None)
+        count, expires = _LOCAL_RL.get(key, (0, 0))
+        if expires <= now:
+            _LOCAL_RL[key] = (1, now + window)
+            return False
+        if count >= int(limit):
+            return True
+        _LOCAL_RL[key] = (count + 1, expires)
+        return False
+
+
 def _ratelimit_hit(bucket, limit, window):
-    """Oddiy fixed-window rate limit (cache). Xato/cache yo'q bo'lsa fail-open."""
+    """Fixed-window rate limit. Cache xato bersa ham limit ishlaydi."""
+    key = f"rl:{bucket}"
     try:
         from django.core.cache import cache
-        key = f"rl:{bucket}"
         n = cache.get(key)
         if n is None:
             cache.set(key, 1, window)
@@ -42,7 +65,7 @@ def _ratelimit_hit(bucket, limit, window):
             cache.set(key, int(n) + 1, window)
         return False
     except Exception:
-        return False
+        return _local_ratelimit_hit(key, limit, window)
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 logger = logging.getLogger(__name__)
