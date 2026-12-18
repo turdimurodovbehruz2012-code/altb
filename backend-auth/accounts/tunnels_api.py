@@ -23,9 +23,11 @@ Qoidalar:
   - 30 kun ishlatilmagan nom boshqaga o'tishi mumkin.
   - 24 soatda 3 xil IP'dan shikoyat kelsa nom avtomatik to'xtatiladi (admin qaytarishi mumkin).
 """
+import hashlib
 import hmac
 import ipaddress
 import re
+import time
 from datetime import timedelta
 from urllib.parse import urlparse
 
@@ -138,6 +140,22 @@ def _origin_denied(request):
     return None
 
 
+def _signature_valid(request, expected):
+    """X-Altb-Timestamp + X-Altb-Signature: HMAC-SHA256(ts.method.path.body)."""
+    ts = request.headers.get("X-Altb-Timestamp", "")
+    sig = request.headers.get("X-Altb-Signature", "")
+    try:
+        stamp = int(ts)
+    except (TypeError, ValueError):
+        return False
+    if abs(time.time() - stamp) > 300:
+        return False
+    body = request.body or b""
+    msg = f"{stamp}.{request.method}.{request.path}.".encode("utf-8") + bytes(body)
+    mac = hmac.new(expected.encode("utf-8"), msg, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(sig.strip().lower(), mac)
+
+
 def relay_endpoint(*methods):
     def deco(fn):
         @csrf_exempt
@@ -150,6 +168,11 @@ def relay_endpoint(*methods):
                 return JsonResponse({"error": "Server misconfigured: RELAY_API_KEY not set."}, status=500)
             given = request.headers.get("X-Relay-Key", "")
             if not hmac.compare_digest(given.encode("utf-8"), expected.encode("utf-8")):
+                return JsonResponse({"error": "Forbidden"}, status=403)
+            signed = bool(request.headers.get("X-Altb-Signature"))
+            if signed and not _signature_valid(request, expected):
+                return JsonResponse({"error": "Forbidden"}, status=403)
+            if getattr(settings, "RELAY_REQUIRE_SIGNATURE", False) and not signed:
                 return JsonResponse({"error": "Forbidden"}, status=403)
             if request.method not in methods:
                 return JsonResponse({"error": "Method not allowed"}, status=405)

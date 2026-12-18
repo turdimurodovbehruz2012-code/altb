@@ -2,8 +2,12 @@
 ALTB manzillar (tunnels_api.py) — HAQIQIY Django + SQLite (xotirada) bilan.
 Ishga tushirish:  pip install "django>=5.2,<5.3"  &&  python backend-auth/tests/test_tunnels_django.py
 """
+import hashlib
+import hmac
+import json
 import os
 import sys
+import time
 from datetime import timedelta
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -92,6 +96,31 @@ with override_settings(ORIGIN_SECRET="s3cr3t"):
     check(r.status_code == 403, "noto'g'ri origin secret rad etiladi")
     r = post("/api/tunnel/claim/", {"token": "bad.token"}, HTTP_X_RELAY_KEY="relay-key", HTTP_X_ALTB_ORIGIN="s3cr3t")
     check(r.status_code == 401 and r.json()["code"] == "invalid_token", "to'g'ri origin secret + relay key bilan so'rov o'tadi (keyin token tekshiriladi)")
+
+# --- relay HMAC imzosi (timestamp + method + path + body, replay/body-tamper himoyasi)
+def signed(body_str, ts=None, key="relay-key"):
+    ts = str(int(time.time()) if ts is None else ts)
+    msg = f"{ts}.POST./api/tunnel/claim/.".encode("utf-8") + body_str.encode("utf-8")
+    sig = hmac.new(key.encode("utf-8"), msg, hashlib.sha256).hexdigest()
+    return {"HTTP_X_RELAY_KEY": key, "HTTP_X_ALTB_TIMESTAMP": ts, "HTTP_X_ALTB_SIGNATURE": sig}
+
+
+with override_settings(RELAY_REQUIRE_SIGNATURE=True):
+    raw = json.dumps({"token": "bad.token", "name": "sigtest"})
+    url = "/api/tunnel/claim/"
+    no_sig = c.post(url, raw, content_type="application/json", HTTP_X_RELAY_KEY="relay-key")
+    check(no_sig.status_code == 403, "imzo majburiy bo'lganda imzosiz relay so'rovi rad etiladi")
+    bad = signed(raw); bad["HTTP_X_ALTB_SIGNATURE"] = "0" * 64
+    r = c.post(url, raw, content_type="application/json", **bad)
+    check(r.status_code == 403, "noto'g'ri HMAC imzo rad etiladi")
+    stale = signed(raw, ts=int(time.time()) - 600)
+    r = c.post(url, raw, content_type="application/json", **stale)
+    check(r.status_code == 403, "eskirgan timestamp (replay) rad etiladi")
+    h = signed(raw)  # boshqa body uchun imzolangan
+    r = c.post(url, json.dumps({"token": "bad.token", "name": "tampered"}), content_type="application/json", **h)
+    check(r.status_code == 403, "body o'zgartirilgan so'rov rad etiladi")
+    r = c.post(url, raw, content_type="application/json", **signed(raw))
+    check(r.status_code == 401 and r.json()["code"] == "invalid_token", "to'g'ri HMAC imzo tekshiruvdan o'tadi (keyin token tekshiriladi)")
 
 # --- birinchi nom, sinov boshlanadi
 r = claim("ali@x.uz", "Ali Dev")

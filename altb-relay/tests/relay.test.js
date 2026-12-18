@@ -1,6 +1,7 @@
 // node altb-relay/tests/relay.test.js — relay'ni soxta backend va soxta ilova bilan sinaydi
 const http = require("http");
 const assert = require("assert");
+const crypto = require("crypto");
 const WebSocket = require("ws");
 const { createRelay } = require("../server");
 
@@ -22,6 +23,14 @@ const backend = http.createServer((req, res) => {
       return abuseStatus === 200 ? send(200, { ok: true }) : send(abuseStatus, { error: "Too many reports from this network. Try again later." });
     }
     if (req.headers["x-relay-key"] !== "k") return send(403, { error: "Forbidden" });
+    // Relay har bir backend chaqiruvini HMAC bilan imzolashi shart (replay/mitM himoyasi).
+    const ts = req.headers["x-altb-timestamp"];
+    const sig = req.headers["x-altb-signature"];
+    assert.ok(ts && sig, "relay HMAC sarlavhalari mavjud");
+    assert.ok(Math.abs(Date.now() / 1000 - Number(ts)) <= 300, "HMAC vaqti yangi");
+    const expected = crypto.createHmac("sha256", "k")
+      .update(`${ts}.${req.method}.${req.url}.${body}`, "utf8").digest("hex");
+    assert.strictEqual(sig, expected, "HMAC imzosi method/path/body bilan mos");
     if (req.url === "/api/tunnel/blocklist/") return send(200, { names: blocklist });
     if (req.url === "/api/tunnel/release/") { released.push(JSON.parse(body)); return send(200, { ok: true }); }
     const d = JSON.parse(body);

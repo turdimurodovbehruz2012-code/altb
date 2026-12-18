@@ -89,10 +89,20 @@ function createRelay(opts = {}) {
   async function backend(path, { method = "GET", body } = {}) {
     const headers = { "X-Relay-Key": cfg.relayKey, ...(body ? { "Content-Type": "application/json" } : {}) };
     if (cfg.originSecret) headers["X-Altb-Origin"] = cfg.originSecret;
+    const payload = body ? JSON.stringify(body) : "";
+    if (cfg.relayKey) {
+      // normalizeBackendUrl har doim '/api' bilan tugaydi -> Django request.path '/api/...' ko'radi.
+      const signedPath = "/api" + path;
+      const ts = String(Math.floor(Date.now() / 1000));
+      const mac = crypto.createHmac("sha256", cfg.relayKey)
+        .update(`${ts}.${method}.${signedPath}.${payload}`, "utf8").digest("hex");
+      headers["X-Altb-Timestamp"] = ts;
+      headers["X-Altb-Signature"] = mac;
+    }
     const res = await fetch(cfg.backendApi + path, {
       method,
       headers,
-      body: body ? JSON.stringify(body) : undefined,
+      body: payload || undefined,
       signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS),
     });
     let data = null;

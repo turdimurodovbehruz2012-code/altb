@@ -72,6 +72,15 @@ Domen boshqaruv panelida qo‘shing:
 - [ ] https://github.com/turdimurodovbehruz2012-code/altb/settings/security_analysis
       (Dependabot alerts, security features, private vulnerability reporting)
 
+## 5b) Relay ↔ backend HMAC imzosi (replay/body-tamper himoyasi)
+Relay backendga har so'rovda `X-Altb-Timestamp` + `X-Altb-Signature` yuboradi:
+`HMAC-SHA256(RELAY_API_KEY, "ts.METHOD./api/path.body")`. Vaxt derazasi ±300 s.
+- [ ] Kod tayyor: relay imzolaydi, backend imzoni tasdiqlaydi (imzo bo'lsa).
+- [ ] **Rollout tartibi:** avval backend + relay'ni yangilang (relay imzolaydi, backend tekshiradi),
+      keyin ixtiyoriy ravishda backend env'ga `RELAY_REQUIRE_SIGNATURE=true` qo'ying —
+      shunda imzosiz so'rovlar ham rad etiladi. Bu eski relay bilan moslikni saqlaydi.
+- [ ] Kalit `RELAY_API_KEY` ikki servisda bir xil bo'lishi shart (rotatsiya qilingach yangilang).
+
 ## 6) Dependency audit (CI)
 - [ ] `.github/dependabot.yml` haftalik yangilanishlarni yuboradi (npm/pip/actions).
 - [ ] `.github/workflows/dependency-audit.yml` **runtime** dependency'larni tekshiradi:

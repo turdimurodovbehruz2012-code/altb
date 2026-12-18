@@ -144,6 +144,7 @@ ADMIN_API_KEY = os.environ.get("ADMIN_API_KEY")
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
 ADMIN_SESSION_MAX_AGE = int(os.environ.get("ADMIN_SESSION_MAX_AGE", "43200"))   # 12 soat
 RELAY_API_KEY = os.environ.get("RELAY_API_KEY")
+RELAY_REQUIRE_SIGNATURE = os.environ.get("RELAY_REQUIRE_SIGNATURE", "false").lower() == "true"
 # Optional: when set, requests must include matching X-Altb-Origin (Cloudflare Transform Rule).
 # Protects against direct origin bypass. Leave empty until the secret is active on both sides.
 ORIGIN_SECRET = os.environ.get("ORIGIN_SECRET", "")
@@ -238,6 +239,7 @@ if _ON_RENDER:
     GOOGLE_CLIENT_ID = _os.environ.get("GOOGLE_CLIENT_ID")
     # Relay server (altb-relay) shu kalit bilan /api/tunnel/* ga murojaat qiladi. Ikkala serverda bir xil.
     RELAY_API_KEY = _os.environ.get("RELAY_API_KEY")
+    RELAY_REQUIRE_SIGNATURE = _os.environ.get("RELAY_REQUIRE_SIGNATURE", "false").lower() == "true"
     ORIGIN_SECRET = _os.environ.get("ORIGIN_SECRET", "")
     ALTB_PUBLIC_DOMAIN = _os.environ.get("ALTB_PUBLIC_DOMAIN", "altb.bbroot.com")
     ALTB_PUBLIC_DOMAINS = _os.environ.get("ALTB_PUBLIC_DOMAINS", "")
