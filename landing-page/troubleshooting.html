@@ -258,6 +258,16 @@
   </details>
 
   <details>
+    <summary>How do I verify the downloaded installer?</summary>
+    <div class="body">
+      <p>Every release publishes a <code>SHA256SUMS.txt</code> file. Compare the hash of the file you downloaded with the value listed for it:</p>
+      <pre style="background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow:auto;font-size:12.5px;color:var(--ink);margin:10px 0;">PowerShell:  Get-FileHash .\ALTB-Setup.exe -Algorithm SHA256
+macOS/Linux: shasum -a 256 ./ALTB-Setup.pkg</pre>
+      <p>The two hex strings must match exactly. A mismatch means the file is corrupted or was replaced — delete it and download again from <a href="https://github.com/turdimurodovbehruz2012-code/altb/releases/latest">GitHub Releases</a>. A checksum proves file integrity, not publisher identity: only download from the official repository.</p>
+    </div>
+  </details>
+
+  <details>
     <summary>Where are the logs?</summary>
     <div class="body">
       <p>Open <strong>Settings → Open log folder</strong>. Logs stay on your computer — nothing is uploaded automatically. If you report a bug, attach the log file and a short description of what you did.</p>
