@@ -1,0 +1,31 @@
+name: CLI tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'altb-cli/**'
+      - '.github/workflows/cli-tests.yml'
+  pull_request:
+    paths:
+      - 'altb-cli/**'
+      - '.github/workflows/cli-tests.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: altb-cli
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Syntax check
+        run: node --check bin/altb.js
+      - name: Run tests
+        run: npm test

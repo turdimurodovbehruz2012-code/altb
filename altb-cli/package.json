@@ -5,6 +5,9 @@
   "bin": {
     "altb": "./bin/altb.js"
   },
+  "scripts": {
+    "test": "node tests/cli.test.js"
+  },
   "engines": {
     "node": ">=16"
   },
