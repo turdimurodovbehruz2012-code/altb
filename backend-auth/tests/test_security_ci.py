@@ -28,3 +28,8 @@ print("3 SBOM (CycloneDX) release'da artifact sifatida yaratiladi   OK")
 csp = open(os.path.join(ROOT, "landing-page", "vercel.json"), encoding="utf-8").read()
 assert "'unsafe-inline'" not in csp.split("script-src")[1].split(";")[0]
 print("4 website CSP script-src da unsafe-inline yo'q               OK")
+
+ren = open(os.path.join(ROOT, "desktop-app-electron", "renderer", "index.html"), encoding="utf-8").read()
+ren_src = ren.split("script-src")[1].split(";")[0]
+assert "unsafe-inline" not in ren_src and "sha256-" in ren_src
+print("5 renderer CSP script-src ham hash asosida                   OK")

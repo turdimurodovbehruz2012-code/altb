@@ -5,11 +5,13 @@ on:
     branches: [main]
     paths:
       - 'landing-page/**'
+      - 'desktop-app-electron/renderer/index.html'
       - 'deploy/csp-hashes.py'
       - '.github/workflows/csp-check.yml'
   pull_request:
     paths:
       - 'landing-page/**'
+      - 'desktop-app-electron/renderer/index.html'
       - 'deploy/csp-hashes.py'
       - '.github/workflows/csp-check.yml'
 
