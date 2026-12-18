@@ -64,9 +64,14 @@ Hech qanday Cloudflare talab qilmaydi; tashqi servisga bog‘liq emas. Xohlasang
       ilova ishlayveradi. Sekret yo‘q bo‘lsa ham tizim ishlaydi (faqat qo‘shimcha qatlam yo‘q).
 
 ## 4) DNS anti-spoofing (ixtiyoriy, DNSHE da)
-Domen boshqaruv panelida qo‘shing:
-- [ ] `@` TXT: `v=spf1 -all`
-- [ ] `_dmarc` TXT: `v=DMARC1; p=reject; adkim=s; aspf=s`
+Domen boshqaruv panelida qo'shing:
+- [ ] `@` TXT: `v=spf1 -all`  (agar email Brevo/Google yoki boshqa xizmatdan kelsa,
+      ularning `include:` qismini qo'shing — aks holda tasdiqlash kodlari spamga tushadi)
+- [ ] `_dmarc` TXT: `v=DMARC1; p=none; rua=mailto:<siz@domengiz>` — avval **none** bilan
+      kuzating, hisobotlarni o'qib chiqqach `p=reject` ga o'tkazing.
+- [ ] DKIM: email yuboruvchi xizmat (Brevo/Google Workspace) bergan TXT yozuvini qo'ying.
+- [ ] CAA: `@` CAA `0 issue "letsencrypt.org"` — faqat ruxsat etilgan CA sertifikat bera oladi.
+- [ ] Tekshiruv: `dig +short TXT domen`, `dig +short CAA domen` (yoki DNSHE "DNS lookup").
 
 ## 5) GitHub repo himoyasi
 - [ ] https://github.com/turdimurodovbehruz2012-code/altb/settings/security_analysis
@@ -99,6 +104,38 @@ Relay backendga har so'rovda `X-Altb-Timestamp` + `X-Altb-Signature` yuboradi:
       versiyalarida audit ogohlantirishlari qolgan. Ular release'ga kirmaydi, lekin
       build mashinasida ishlaydi — keyingi katta yangilashda `electron@45` va
       `electron-builder@26` ga o'tish rejalashtirilgan.
+
+## 7) Maxfiy kalit skaneri + SBOM (CI)
+- [ ] `.github/workflows/secret-scan.yml` butun git tarixini gitleaks bilan tekshiradi
+      (`.gitleaks.toml` da sinov fixture'lari istisno qilingan).
+- [ ] **Agar skaner eski commit'larda kalit topsa — uni rotatsiya qiling** (fayldan o'chirish
+      yetarli emas). Oshkor bo'lgan Google OAuth secret, `RELAY_API_KEY`, `ADMIN_PASSWORD`
+      va eski GitHub token hali rotatsiya qilinmagan.
+- [ ] `.github/workflows/sbom.yml` har release'da CycloneDX SBOM yaratadi (npm + pip).
+      Bu "kim nimadan yig'ilganini" ko'rish imkonini beradi (SLSA/SBOM qatlamining bir qismi).
+
+## 8) Qolgan qatlamlar (panel / keyingi bosqich)
+Bularning ba'zisini agent kodda qila olmaydi — tashqi panel yoki sertifikat talab qiladi:
+
+- [ ] **GitHub branch protection:** `main` ga to'g'ridan-to'g'ri push yo'q; CI tekshiruvlari
+      (backend/relay/cli/desktop/dependency/CSP/secret-scan) majburiy; forced push taqiq.
+      https://github.com/turdimurodovbehruz2012-code/altb/settings/branches
+- [ ] **Signed commit/tag:** lokal `git config --global commit.gpgsign true` + GitHub'da ochiq kalit.
+- [ ] **Code signing (Windows):** EV/OV sertifikati oling, electron-builder'ga `certFile`/
+      `signingHashAlgorithms` bering. Hozir SHA256 manifest bor, lekin **imzo yo'q** —
+      SmartScreen ogohlantirishi saqlanadi. Keyingi release'da qo'shish rejalashtirilgan.
+- [ ] **2FA barcha panellarda:** GitHub, Render, Vercel, DNSHE, Brevo/Google.
+- [ ] **mTLS** (relay↔backend, desktop↔relay): bepul, lekin kalit boshqaruvi murakkab.
+      Hozir HMAC + origin-lock + relay key bor — mTLS qo'shimcha qatlam bo'ladi.
+- [ ] **Distributed rate-limit:** hozir jarayon ichi/LocMemCache. Ko'p instance bo'lsa
+      Upstash Redis kabi bepul xizmat bilan `IP + account` bo'yicha umumiy limit kerak.
+- [ ] **Audit log + masklash:** login, license, tunnel va admin harakatlari; log'da parol/kalit/
+      token hech qachon ko'rinmasligi kerak. Hozir faqat xato loglari bor.
+- [ ] **Anti-tamper / ASAR integrity:** lokal fayl almashtirishni aniqlash. Foydalanuvchi
+      admin huquqiga ega bo'lsa, bu qatlam yorib o'tiladi — oxirgi chora sifatida qaraladi.
+- [ ] **WAF (ModSecurity/OWASP CRS):** faqat o'z VPS'ingiz bo'lganda; Cloudflare ishlatilmaydi.
+- [ ] **Mustaqil pentest / bounty:** `security.txt` tayyor, lekin haqiqiy tester jalb qilish
+      eng katta qo'shimcha qiymat beradi.
 
 ## Tekshiruv linklari
 - Backend: https://altb-backend.onrender.com/api/health/

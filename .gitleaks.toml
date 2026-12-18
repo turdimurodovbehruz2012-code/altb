@@ -1,0 +1,25 @@
+title = "ALTB secret scan"
+
+[extend]
+useDefault = true
+
+# Sinov fixture'lari va hujjatlardagi misol qiymatlar haqiqiy kalit emas.
+[allowlist]
+paths = [
+  '''(^|/)tests/''',
+  '''(^|/)deploy/SECURITY-CHECKLIST\.md$''',
+  '''(^|/)deploy/RELEASE-INTEGRITY\.md$''',
+  '''(^|/)deploy/totp_setup\.py$''',
+  '''(^|/)\.gitleaks\.toml$''',
+  '''(^|/)package-lock\.json$''',
+  '''(^|/)\.venv/''',
+  '''(^|/)node_modules/''',
+]
+regexes = [
+  '''relay-key''',
+  '''admin-key''',
+  '''test-secret''',
+  '''salom12@''',
+  '''test-key''',
+  '''s3cr3t''',
+]
