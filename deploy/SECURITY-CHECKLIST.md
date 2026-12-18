@@ -72,6 +72,17 @@ Domen boshqaruv panelida qo‘shing:
 - [ ] https://github.com/turdimurodovbehruz2012-code/altb/settings/security_analysis
       (Dependabot alerts, security features, private vulnerability reporting)
 
+## 6) Dependency audit (CI)
+- [ ] `.github/dependabot.yml` haftalik yangilanishlarni yuboradi (npm/pip/actions).
+- [ ] `.github/workflows/dependency-audit.yml` **runtime** dependency'larni tekshiradi:
+      `npm audit --omit=dev --audit-level=high` va `pip-audit -r requirements.txt`.
+- [ ] Hozirgi holat: relay va CLI runtime 0 zaiflik; Desktop runtime 0 zaiflik
+      (`electron-updater` 6.8.12 + `semver` 7.8.6 override).
+- [ ] Faqat **dev/build** vaqtida ishlatiladigan `electron`/`electron-builder` eski
+      versiyalarida audit ogohlantirishlari qolgan. Ular release'ga kirmaydi, lekin
+      build mashinasida ishlaydi — keyingi katta yangilashda `electron@45` va
+      `electron-builder@26` ga o'tish rejalashtirilgan.
+
 ## Tekshiruv linklari
 - Backend: https://altb-backend.onrender.com/api/health/
 - Relay: https://altb-relay.onrender.com/_health

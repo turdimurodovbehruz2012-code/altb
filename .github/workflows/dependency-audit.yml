@@ -1,0 +1,54 @@
+name: Dependency audit
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**/package.json'
+      - '**/package-lock.json'
+      - 'backend-auth/requirements.txt'
+      - '.github/dependabot.yml'
+      - '.github/workflows/dependency-audit.yml'
+  pull_request:
+    paths:
+      - '**/package.json'
+      - '**/package-lock.json'
+      - 'backend-auth/requirements.txt'
+      - '.github/dependabot.yml'
+      - '.github/workflows/dependency-audit.yml'
+  schedule:
+    - cron: '17 4 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  npm-runtime:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        dir: [desktop-app-electron, altb-relay, altb-cli]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install lockfile deps
+        working-directory: ${{ matrix.dir }}
+        run: |
+          if [ -f package-lock.json ]; then npm ci --ignore-scripts; else npm install --ignore-scripts; fi
+      - name: Audit runtime dependencies
+        working-directory: ${{ matrix.dir }}
+        run: npm audit --omit=dev --audit-level=high
+
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pip-audit
+        run: python -m pip install --quiet pip-audit
+      - name: Audit backend requirements
+        run: python -m pip_audit -r backend-auth/requirements.txt
