@@ -1253,12 +1253,17 @@ function createLocalProxy(targetPort, tunnelId, protection) {
     const server = http.createServer((req, res) => {
       // PRO XUSUSIYAT: parol bilan himoyalangan tunnel (HTTP Basic Auth)
       if (protection && protection.username) {
-        const authHeader = req.headers["authorization"];
+        const authHeader = String(req.headers["authorization"] || "");
         const expected = "Basic " + Buffer.from(`${protection.username}:${protection.password}`).toString("base64");
-        if (authHeader !== expected) {
+        const a = Buffer.from(authHeader);
+        const b = Buffer.from(expected);
+        const ok = a.length === b.length && crypto.timingSafeEqual(a, b);
+        if (!ok) {
           res.writeHead(401, {
             "WWW-Authenticate": 'Basic realm="jprq tunnel"',
-            "Content-Type": "text/plain",
+            "Content-Type": "text/plain; charset=utf-8",
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
           });
           res.end("Authentication required.");
           return;
@@ -1332,6 +1337,21 @@ function createLocalProxy(targetPort, tunnelId, protection) {
     });
 
     server.on("upgrade", (req, socket, head) => {
+      // Parol himoyalangan tunnelda WS ham auth talab qiladi (local bypass bo'lmasin).
+      if (protection && protection.username) {
+        const authHeader = String(req.headers["authorization"] || "");
+        const expected = "Basic " + Buffer.from(`${protection.username}:${protection.password}`).toString("base64");
+        const a = Buffer.from(authHeader);
+        const b = Buffer.from(expected);
+        const ok = a.length === b.length && crypto.timingSafeEqual(a, b);
+        if (!ok) {
+          try {
+            socket.write("HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"jprq tunnel\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+          } catch (e) {}
+          try { socket.destroy(); } catch (e) {}
+          return;
+        }
+      }
       proxy.ws(req, socket, head);
     });
 
@@ -1606,25 +1626,51 @@ function downloadCloudflared() {
 
     const binName = platform === "win32" ? "cloudflared.exe" : "cloudflared";
     const dest = path.join(destDir, binName);
-    const file = fs.createWriteStream(dest);
+    const tmp = dest + ".download";
+    try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch (e) {}
 
-    function get(url) {
-      https.get(url, (res) => {
-        // GitHub redirects to the actual asset URL
+    function fail(err) {
+      try { file.destroy(); } catch (e) {}
+      try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch (e) {}
+      reject(err);
+    }
+
+    const file = fs.createWriteStream(tmp, { mode: 0o755 });
+    let redirects = 0;
+    function get(current) {
+      let parsed;
+      try { parsed = new URL(current); } catch (e) { return fail(new Error("Invalid download URL")); }
+      if (parsed.protocol !== "https:") return fail(new Error("Refusing non-HTTPS download"));
+      const allowedHosts = new Set(["github.com", "githubusercontent.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"]);
+      const host = parsed.hostname.toLowerCase();
+      const hostOk = [...allowedHosts].some((h) => host === h || host.endsWith("." + h));
+      if (!hostOk) return fail(new Error("Refusing untrusted download host"));
+
+      https.get(parsed, (res) => {
         if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-          return get(res.headers.location);
+          if (++redirects > 5) return fail(new Error("Too many redirects"));
+          const next = new URL(res.headers.location, parsed).toString();
+          res.resume();
+          return get(next);
         }
         if (res.statusCode !== 200) {
-          reject(new Error(`Download failed: ${res.statusCode}`));
-          return;
+          res.resume();
+          return fail(new Error(`Download failed: ${res.statusCode}`));
         }
         res.pipe(file);
         file.on("finish", () => {
-          file.close();
-          if (platform !== "win32") fs.chmodSync(dest, 0o755);
-          resolve(dest);
+          file.close(() => {
+            try {
+              const st = fs.statSync(tmp);
+              if (!st.size || st.size < 1024 * 1024) return fail(new Error("Downloaded file is too small"));
+              if (fs.existsSync(dest)) fs.unlinkSync(dest);
+              fs.renameSync(tmp, dest);
+              if (platform !== "win32") fs.chmodSync(dest, 0o755);
+              resolve(dest);
+            } catch (e) { fail(e); }
+          });
         });
-      }).on("error", reject);
+      }).on("error", fail);
     }
     get(url);
   });
@@ -1709,6 +1755,18 @@ handle("get-recent-tunnels", () => store.get("recentTunnels", []));
 handle("clear-recent-tunnels", () => { store.set("recentTunnels", []); return true; });
 
 handle("start-tunnel", async (event, { port, domain, protection, useRelay, relaySubdomain, ownDomain, relayDomain }) => {
+  port = Number(port);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Invalid local port.");
+  domain = String(domain || "").trim().toLowerCase();
+  relaySubdomain = String(relaySubdomain || "").trim().toLowerCase();
+  ownDomain = String(ownDomain || "").trim().toLowerCase();
+  relayDomain = String(relayDomain || "").trim().toLowerCase();
+  const NAME_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+  const DOMAIN_RE = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+  if (useRelay && !ownDomain && relaySubdomain && !NAME_RE.test(relaySubdomain)) throw new Error("Invalid ALTB name.");
+  if (useRelay && ownDomain && !DOMAIN_RE.test(ownDomain)) throw new Error("Invalid custom domain.");
+  if (domain && !DOMAIN_RE.test(domain)) throw new Error("Invalid domain.");
+  if (relayDomain && !DOMAIN_RE.test(relayDomain)) throw new Error("Invalid relay domain.");
   // Agar foydalanuvchi nom yozmasa, Sozlamalarda tanlangan "asosiy" manzil ishlatiladi.
   if (useRelay && !ownDomain && !relaySubdomain) {
     relaySubdomain = String(store.get("defaultAltbName", "") || "").trim().toLowerCase();
