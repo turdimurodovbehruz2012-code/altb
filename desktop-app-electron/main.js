@@ -1380,6 +1380,9 @@ function createWindow() {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
       nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
     },
   });
 
@@ -2173,10 +2176,12 @@ handle("replay-request", async (event, { requestId }) => {
 });
 
 handle("open-external", (event, url) => {
-  // Faqat https havolalar — ixtiyoriy sxema/file:// orqali OS buyrug'i ishga tushmasin.
+  // Faqat https havolalar ? ixtiyoriy sxema/file:// orqali OS buyrug'i ishga tushmasin.
   let u;
   try { u = new URL(String(url || "")); } catch (e) { throw new Error("Invalid link"); }
   if (u.protocol !== "https:") throw new Error("Only https links can be opened");
+  const host = u.hostname.toLowerCase();
+  if (!host || host === "localhost" || host === "127.0.0.1" || host.endsWith(".local")) throw new Error("Link host is not allowed");
   return shell.openExternal(u.toString());
 });
 
