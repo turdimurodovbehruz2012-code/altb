@@ -27,6 +27,10 @@ def build(check_only=False):
         if new != html:
             stale.append(rel)
             if not check_only: open(path, "w", encoding="utf-8").write(new)
+    if stale and not check_only:
+        # Inline script matni o'zgardi -> CSP hashlarini qayta hisoblaymiz.
+        import subprocess
+        subprocess.run([sys.executable, os.path.join(ROOT, "deploy", "csp-hashes.py")], check=False)
     return stale
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self' https://altb-backend.onrender.com; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://altb-backend.onrender.com https://fonts.googleapis.com https://fonts.gstatic.com; worker-src 'none'; manifest-src 'self'; upgrade-insecure-requests"
+          "value": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self' https://altb-backend.onrender.com; script-src 'self' 'sha256-+BcRFiNb8kKUv990M3nK7IeBUgCWADv5Hdk+3XqSvzE=' 'sha256-6M753ZkPJ+1dLeDEmfgsi2Si0yGYL9iP5lgrsrqixSw=' 'sha256-F0PMELhWbc90YTD9UI1/GgSI8rZhF0wIFOHEKNVRxVI=' 'sha256-HiTehSpMEwmWlSf8B29GV4yIynMh62sSWnetLUFF4UQ=' 'sha256-LZVFRaSswQxE5uxuL4jOIuCqwmbHBZsNfLPI104Crik=' 'sha256-afWDWG0gPUcI03Ft4REnDZZ08pbNxaB0jVWDboQ6M78=' 'sha256-p/z/JdcoMdZclQsEOCEV92BA+BQG2L8OsPc1HBxjppE=' 'sha256-sE9W7OJKqMn9Veyaek/AdljOx1O1qYdJOFxR5Hc3YFE=' 'sha256-sQ92/pdPXryowtLYaALYl3+j0Fcy9jDZWkCiAvvrk1E='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://altb-backend.onrender.com https://fonts.googleapis.com https://fonts.gstatic.com; worker-src 'none'; manifest-src 'self'; upgrade-insecure-requests"
         },
         {
           "key": "Strict-Transport-Security",
