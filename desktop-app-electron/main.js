@@ -1655,11 +1655,18 @@ function getCloudflaredPath() {
   return null; // topilmadi — yuklab olish kerak
 }
 
+function sha256Matches(filePath, expected) {
+  const crypto = require("crypto");
+  const want = String(expected || "").trim().toLowerCase().replace(/^sha256:/i, "");
+  if (!/^[a-f0-9]{64}$/.test(want)) return false;
+  const got = crypto.createHash("sha256").update(fs.readFileSync(filePath)).digest("hex");
+  return got === want;
+}
+
 function downloadCloudflared() {
   return new Promise((resolve, reject) => {
     const platform = process.platform;
     const arch = process.arch === "arm64" ? "arm64" : "amd64";
-
     let assetName;
     if (platform === "win32") assetName = `cloudflared-windows-${arch}.exe`;
     else if (platform === "darwin") assetName = `cloudflared-darwin-${arch}.tgz`;
@@ -1668,49 +1675,68 @@ function downloadCloudflared() {
     const url = `https://github.com/cloudflare/cloudflared/releases/latest/download/${assetName}`;
     const destDir = path.join(app.getPath("userData"), "bin");
     fs.mkdirSync(destDir, { recursive: true });
-
     const binName = platform === "win32" ? "cloudflared.exe" : "cloudflared";
     const dest = path.join(destDir, binName);
     const tmp = dest + ".download";
     try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch (e) {}
 
+    let settled = false;
     function fail(err) {
+      if (settled) return;
+      settled = true;
       try { file.destroy(); } catch (e) {}
       try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch (e) {}
       reject(err);
     }
 
-    const file = fs.createWriteStream(tmp, { mode: 0o755 });
+    const file = fs.createWriteStream(tmp, { mode: 0o700 });
+    file.on("error", fail);
     let redirects = 0;
+    const trustedHosts = new Set([
+      "github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com",
+    ]);
     function get(current) {
       let parsed;
       try { parsed = new URL(current); } catch (e) { return fail(new Error("Invalid download URL")); }
       if (parsed.protocol !== "https:") return fail(new Error("Refusing non-HTTPS download"));
-      const allowedHosts = new Set(["github.com", "githubusercontent.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"]);
-      const host = parsed.hostname.toLowerCase();
-      const hostOk = [...allowedHosts].some((h) => host === h || host.endsWith("." + h));
-      if (!hostOk) return fail(new Error("Refusing untrusted download host"));
+      if (parsed.port && parsed.port !== "443") return fail(new Error("Refusing non-standard port"));
+      if (!trustedHosts.has(parsed.hostname.toLowerCase())) return fail(new Error("Refusing untrusted download host"));
 
       https.get(parsed, (res) => {
-        if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-          if (++redirects > 5) return fail(new Error("Too many redirects"));
-          const next = new URL(res.headers.location, parsed).toString();
+        const status = res.statusCode || 0;
+        if (status >= 300 && status < 400 && res.headers.location) {
+          if (++redirects > 5) { res.resume(); return fail(new Error("Too many redirects")); }
+          let next;
+          try { next = new URL(res.headers.location, parsed).toString(); }
+          catch (e) { res.resume(); return fail(new Error("Invalid redirect")); }
           res.resume();
           return get(next);
         }
-        if (res.statusCode !== 200) {
+        if (status !== 200) { res.resume(); return fail(new Error(`Download failed: ${status}`)); }
+        const claimed = Number(res.headers["content-length"] || 0);
+        if (claimed && (claimed > 100 * 1024 * 1024 || claimed < 1024 * 1024)) {
           res.resume();
-          return fail(new Error(`Download failed: ${res.statusCode}`));
+          return fail(new Error("Unexpected download size"));
         }
+        let bytes = 0;
+        res.on("data", (chunk) => {
+          bytes += chunk.length;
+          if (bytes > 100 * 1024 * 1024) { file.destroy(); res.destroy(); fail(new Error("Download exceeded size limit")); }
+        });
+        res.on("aborted", () => fail(new Error("Download aborted")));
+        res.on("error", fail);
         res.pipe(file);
         file.on("finish", () => {
           file.close(() => {
+            if (settled) return;
             try {
-              const st = fs.statSync(tmp);
-              if (!st.size || st.size < 1024 * 1024) return fail(new Error("Downloaded file is too small"));
+              if (!bytes || bytes < 1024 * 1024) return fail(new Error("Downloaded file is too small"));
+              const expectedSha = process.env.ALTB_CLOUDFLARED_SHA256;
+              if (expectedSha && !sha256Matches(tmp, expectedSha)) return fail(new Error("cloudflared checksum mismatch"));
               if (fs.existsSync(dest)) fs.unlinkSync(dest);
               fs.renameSync(tmp, dest);
               if (platform !== "win32") fs.chmodSync(dest, 0o755);
+              settled = true;
               resolve(dest);
             } catch (e) { fail(e); }
           });

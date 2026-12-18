@@ -1,0 +1,39 @@
+name: Desktop security tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'desktop-app-electron/main.js'
+      - 'desktop-app-electron/preload.js'
+      - 'desktop-app-electron/renderer/**'
+      - 'desktop-app-electron/tests/**'
+      - 'desktop-app-electron/package.json'
+      - '.github/workflows/desktop-tests.yml'
+  pull_request:
+    paths:
+      - 'desktop-app-electron/main.js'
+      - 'desktop-app-electron/preload.js'
+      - 'desktop-app-electron/renderer/**'
+      - 'desktop-app-electron/tests/**'
+      - 'desktop-app-electron/package.json'
+      - '.github/workflows/desktop-tests.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: desktop-app-electron
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Syntax check
+        run: node --check main.js
+      - name: Security regression tests
+        run: npm run test:security

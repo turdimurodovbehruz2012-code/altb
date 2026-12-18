@@ -2121,7 +2121,7 @@ async function scanForRunningServers() {
       const chip = document.createElement("button");
       chip.className = "port-chip";
       chip.type = "button";
-      chip.innerHTML = `<span class="signal" style="width:5px;height:5px;"></span> :${port} — ${label}`;
+      chip.innerHTML = `<span class="signal" style="width:5px;height:5px;"></span> :${escapeHtml(String(port))} — ${escapeHtml(String(label))}`;
       chip.addEventListener("click", () => {
         portInput.value = port;
         portField.classList.remove("invalid");
@@ -2308,7 +2308,7 @@ async function refreshRecentTunnels() {
       </div>
       <div class="recent-info">
         <div class="recent-title">${escapeHtml(label)}</div>
-        <div class="recent-sub">Port ${r.port} · ${escapeHtml(sub)}</div>
+        <div class="recent-sub">Port ${escapeHtml(String(r.port))} · ${escapeHtml(sub)}</div>
       </div>
       <span class="recent-relaunch">Relaunch</span>
     `;
@@ -2345,7 +2345,7 @@ function addTunnelCard(tunnelId, port, url, isProtected, detectedName) {
   const emptyState = document.getElementById("tunnelsEmptyState");
   if (emptyState) emptyState.style.display = "none";
 
-  const displayName = detectedName ? escapeHtml(detectedName) : `localhost:${port}`;
+  const displayName = detectedName ? escapeHtml(detectedName) : `localhost:${escapeHtml(String(port))}`;
 
   const card = document.createElement("div");
   card.className = "tunnel-card";
@@ -2356,7 +2356,7 @@ function addTunnelCard(tunnelId, port, url, isProtected, detectedName) {
     <div class="tunnel-info">
       <div class="tunnel-name">${displayName} ${isProtected ? '<span class="plan-tag pro" style="margin-left:6px;">🔒 protected</span>' : ""}</div>
       <div class="tunnel-url"></div>
-      <div class="tunnel-meta">localhost:${port} · just started</div>
+      <div class="tunnel-meta">localhost:${escapeHtml(String(port))} · just started</div>
     </div>
     <div class="tunnel-actions">
       <button class="icon-btn" title="Copy URL" data-action="copy">
@@ -3004,7 +3004,7 @@ async function renderStarters() {
     b.className = "starter";
     b.innerHTML = `
       <span class="pulse"></span>
-      <span class="s-port">localhost:${port}</span>
+      <span class="s-port">localhost:${escapeHtml(String(port))}</span>
       <span class="s-kind">${escapeHtml(label)}</span>
       <span class="s-go">Share this</span>
     `;
