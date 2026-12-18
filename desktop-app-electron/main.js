@@ -2253,7 +2253,6 @@ handle("open-external", (event, url) => {
   return shell.openExternal(u.toString());
 });
 
-handle("get-app-version", () => app.getVersion());
 
 handle("get-onboarding-seen", () => store.get("onboardingSeen", false));
 handle("mark-onboarding-seen", () => { store.set("onboardingSeen", true); return true; });
