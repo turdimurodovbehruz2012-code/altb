@@ -36,7 +36,9 @@ def sources(hs):
 
 def site_hashes():
     out = []
-    for path in sorted(glob.glob(os.path.join(ROOT, "landing-page", "*.html"))):
+    # Barcha ichki papkalar (legal/, .well-known/ va boshqalar) ham qamrab olinishi shart:
+    # aks holda subpapkaga qo'shilgan inline script CSP hash'iga kirmay qoladi.
+    for path in sorted(glob.glob(os.path.join(ROOT, "landing-page", "**", "*.html"), recursive=True)):
         out.extend(file_hashes(path))
     return sorted(set(out))
 

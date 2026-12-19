@@ -141,10 +141,43 @@ def _origin_denied(request):
     return None
 
 
+# Cache ishlamagan taqdirda ham replay himoyasi jarayon ichida ishda qolsin.
+_LOCAL_NONCES = {}
+_NONCE_LIMIT = 4096
+_NONCE_TTL = 310  # imzo oynasi (300 s) + kichik ilova
+
+
+def _nonce_seen(key):
+    """Nonce bir marta ishlatiladi. Cache bo'lmasa lokal zaxira ishlatiladi."""
+    now = time.time()
+    if len(_LOCAL_NONCES) > _NONCE_LIMIT:
+        for old_key in [k for k, until in list(_LOCAL_NONCES.items()) if until < now]:
+            _LOCAL_NONCES.pop(old_key, None)
+    if _LOCAL_NONCES.get(key, 0) > now:
+        return True
+    try:
+        from django.core.cache import cache
+
+        if cache.get(key) is not None:
+            return True
+        cache.set(key, 1, timeout=_NONCE_TTL)
+    except Exception:
+        pass
+    _LOCAL_NONCES[key] = now + _NONCE_TTL
+    return False
+
+
 def _signature_valid(request, expected):
-    """X-Altb-Timestamp + X-Altb-Signature: HMAC-SHA256(ts.method.path.body)."""
+    """X-Altb-Timestamp + X-Altb-Nonce + X-Altb-Signature HMAC tekshiruvi.
+
+    Eski relay'lar nonce yubormasa, eski format (ts.method.path.body) qabul qilinadi.
+    Nonce bo'lsa u imzoga kiritiladi va bir marta ishlatilishdan keyin esdan chiqariladi.
+    """
     ts = request.headers.get("X-Altb-Timestamp", "")
     sig = request.headers.get("X-Altb-Signature", "")
+    nonce = str(request.headers.get("X-Altb-Nonce", "") or "").strip()
+    if nonce and (len(nonce) > 128 or not re.fullmatch(r"[A-Za-z0-9._-]+", nonce)):
+        return False
     try:
         stamp = int(ts)
     except (TypeError, ValueError):
@@ -152,9 +185,19 @@ def _signature_valid(request, expected):
     if abs(time.time() - stamp) > 300:
         return False
     body = request.body or b""
-    msg = f"{stamp}.{request.method}.{request.path}.".encode("utf-8") + bytes(body)
+    prefix = f"{stamp}." + (nonce + "." if nonce else "")
+    msg = (prefix + f"{request.method}.{request.path}.").encode("utf-8") + bytes(body)
     mac = hmac.new(expected.encode("utf-8"), msg, hashlib.sha256).hexdigest()
-    return hmac.compare_digest(sig.strip().lower(), mac)
+    if not hmac.compare_digest(sig.strip().lower(), mac):
+        return False
+    if nonce:
+        replay_key = "relay:nonce:" + hmac.new(
+            expected.encode("utf-8"), nonce.encode("utf-8"), hashlib.sha256
+        ).hexdigest()[:32]
+        if _nonce_seen(replay_key):
+            auditlog.log_event("relay_signature_replayed", request=request)
+            return False
+    return True
 
 
 def relay_endpoint(*methods):

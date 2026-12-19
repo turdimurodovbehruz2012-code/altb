@@ -13,6 +13,7 @@ const ok = (cond, label) => { assert.ok(cond, label); passed++; console.log("  o
 
 const released = [];
 const abuseReports = [];
+const relayNonces = new Set();
 let abuseStatus = 200;
 let blocklist = [];
 const backend = http.createServer((req, res) => {
@@ -28,11 +29,14 @@ const backend = http.createServer((req, res) => {
     // Relay har bir backend chaqiruvini HMAC bilan imzolashi shart (replay/mitM himoyasi).
     const ts = req.headers["x-altb-timestamp"];
     const sig = req.headers["x-altb-signature"];
-    assert.ok(ts && sig, "relay HMAC sarlavhalari mavjud");
+    const nonce = req.headers["x-altb-nonce"];
+    assert.ok(ts && sig && nonce, "relay HMAC sarlavhalari mavjud (timestamp, nonce, signature)");
     assert.ok(Math.abs(Date.now() / 1000 - Number(ts)) <= 300, "HMAC vaqti yangi");
+    assert.ok(!relayNonces.has(nonce), "har backend chaqiruvida yangi nonce (replay oldini olish)");
+    relayNonces.add(nonce);
     const expected = crypto.createHmac("sha256", "k")
-      .update(`${ts}.${req.method}.${req.url}.${body}`, "utf8").digest("hex");
-    assert.strictEqual(sig, expected, "HMAC imzosi method/path/body bilan mos");
+      .update(`${ts}.${nonce}.${req.method}.${req.url}.${body}`, "utf8").digest("hex");
+    assert.strictEqual(sig, expected, "HMAC imzosi nonce/method/path/body bilan mos");
     if (req.url === "/api/tunnel/blocklist/") return send(200, { names: blocklist });
     if (req.url === "/api/tunnel/release/") { released.push(JSON.parse(body)); return send(200, { ok: true }); }
     const d = JSON.parse(body);
@@ -53,6 +57,22 @@ function connect(port, register, { echo = true } = {}) {
         ws.send(JSON.stringify({ type: "http-response", requestId: msg.requestId, status: 200,
           headers: { "content-type": "text/plain", "transfer-encoding": "chunked" },
           body: Buffer.from(`hello ${msg.path} ${msg.headers["x-forwarded-proto"]}`).toString("base64") }));
+      }
+    });
+    ws.on("error", reject);
+  });
+}
+
+// Maxsus javob yuboradigan ilova (javob sarlavhalarini sinash uchun).
+function connectRaw(port, register, responder) {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/connect`);
+    ws.on("open", () => ws.send(JSON.stringify({ type: "register", ...register })));
+    ws.on("message", (raw) => {
+      const msg = JSON.parse(raw);
+      if (msg.type === "registered" || msg.type === "register-error") resolve({ ws, msg });
+      if (msg.type === "http-request" && responder) {
+        ws.send(JSON.stringify(responder(msg)));
       }
     });
     ws.on("error", reject);
@@ -140,6 +160,45 @@ function postForm(port, host, path, fields) {
     }).on("error", reject);
   });
   ok(viaEdge.status === 200 && viaEdge.body === "hello /edge https", "X-Altb-Host orqali wildcard edge routing ishlaydi");
+
+  // Ijarachilararo yo'naltirish (cross-tenant): tunnel hostiga kelgan so'rovda
+  // qo'shimcha X-Forwarded-Host boshqa tunnelga o'tishga yordam bermasligi shart.
+  const spoof = await getWithHeaders(port, "behruz.altb.dev", "/spoof", { "X-Forwarded-Host": "other.altb.dev" });
+  ok(spoof.status === 200 && spoof.body.includes("hello /spoof"), "spoofed X-Forwarded-Host boshqa tunnelga yo'naltira olmaydi");
+
+  // Noto'g'ri/katta register maydonlari backend'ga umuman yuborilmaydi.
+  const badReg = await connect(port, { token: "good", subdomain: "bad name!" });
+  ok(badReg.msg.code === "invalid_input", "noto'g'ri nom belgilari rad etiladi");
+  badReg.ws.close();
+  const bigReg = await connect(port, { token: "x".repeat(5000), subdomain: "bigreg" });
+  ok(bigReg.msg.code === "invalid_input", "juda katta token rad etiladi");
+  bigReg.ws.close();
+
+  // Javob sarlavhalari: har xil registrdagi hop-by-hop tozalanadi, relay sarlavhalari spoof qilinmaydi.
+  const mixed = await connectRaw(port, { token: "good", subdomain: "mixedcase" }, (m) => ({
+    type: "http-response", requestId: m.requestId, status: 200,
+    headers: {
+      "Content-Type": "text/plain", "Transfer-Encoding": "chunked",
+      "Connection": "keep-alive", "X-Altb-Report-Abuse": "https://evil.example/",
+      "X-Evil\r\nInjected": "1",
+    },
+    body: Buffer.from("mixed-ok").toString("base64"),
+  }));
+  ok(mixed.msg.type === "registered", "aralash javob sinovi uchun tunnel ochildi");
+  const mixedRes = await get(port, "mixedcase.altb.dev", "/");
+  ok(mixedRes.status === 200 && mixedRes.body === "mixed-ok", "tozalangan javob yetib boradi");
+  ok(!mixedRes.headers["transfer-encoding"], "har xil registrdagi Transfer-Encoding o'chiriladi");
+  ok(!/evil\.example/.test(JSON.stringify(mixedRes.headers)), "tunnel relay xavfsizlik sarlavhasini soxtalashtira olmaydi");
+  mixed.ws.close();
+
+  // Noto'g'ri javob obyekti xavfsiz 504 qaytaradi, server ishdan chiqmaydi.
+  const invalid = await connectRaw(port, { token: "good", subdomain: "invalidresp" }, (m) => ({
+    type: "http-response", requestId: m.requestId, status: "not-a-status", headers: {}, body: "!!!",
+  }));
+  ok(invalid.msg.type === "registered", "noto'g'ri javob sinovi uchun tunnel ochildi");
+  const invalidRes = await get(port, "invalidresp.altb.dev", "/");
+  ok(invalidRes.status === 504, "noto'g'ri javob obyekti -> 504 (server o'chmaydi)");
+  invalid.ws.close();
 
   const pong = await new Promise((resolve, reject) => {
     const ws = new WebSocket(`ws://127.0.0.1:${port}/connect`);
@@ -243,6 +302,7 @@ function postForm(port, host, path, fields) {
     ws.on("unexpected-response", (_req, res) => resolve(res.statusCode));
   });
   ok(await wsResult({ Origin: "https://evil.example.com" }) === 403, "cross-site browser WS origin rejected");
+  ok(await wsResult({ Origin: "null" }) === 403, "null origin (sandbox/data sahifa) ham rad etiladi");
   ok(await wsResult({ Origin: "https://altb-project.vercel.app" }) === "open", "allowed browser WS origin accepted");
 
   const dc1 = await getWithHeaders(aport, "behruz.altb.dev", "/_domain-check?domain=behruz.altb.dev", {});

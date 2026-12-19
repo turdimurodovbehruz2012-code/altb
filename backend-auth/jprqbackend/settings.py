@@ -127,6 +127,18 @@ SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SAMESITE = "Lax"
+# Secure flag faqat Render blokida emas, istalgan HTTPS deploy'da yoqilishi kerak.
+# "auto": DEBUG=1 lokal HTTP'da o'chik, aks holda yoqilgan. Env bilan majburan boshqarish mumkin.
+_SECURE_COOKIES = os.environ.get("SESSION_COOKIE_SECURE", "auto").strip().lower()
+if _SECURE_COOKIES == "auto":
+    _SECURE_COOKIES = "false" if DEBUG else "true"
+_SESSION_SECURE = _SECURE_COOKIES in ("1", "true", "yes")
+SESSION_COOKIE_SECURE = _SESSION_SECURE
+CSRF_COOKIE_SECURE = _SESSION_SECURE
+# 30 daqiqalik idle timeout: faol foydalanuvchi har so'rovda muddatni yangilaydi.
+SESSION_COOKIE_AGE = int(os.environ.get("SESSION_IDLE_SECONDS", "1800"))
+SESSION_SAVE_EVERY_REQUEST = True
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 DATA_UPLOAD_MAX_MEMORY_SIZE = 2 * 1024 * 1024  # 2 MB (API JSON uchun yetarli)
 DATA_UPLOAD_MAX_NUMBER_FIELDS = 1000
 SILENCED_SYSTEM_CHECKS = ["security.W004"]  # HSTS prod blokda env bilan boshqariladi

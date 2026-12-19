@@ -74,6 +74,9 @@ function createRelay(opts = {}) {
     // origin'ga to'g'ridan-to'g'ri kelgan so'rovlar (Render URL'iga bypass) rad etiladi.
     // Render health check /_health bundan mustasno.
     originSecret: String(opts.originSecret || process.env.ORIGIN_SECRET || ""),
+    // Relay'ning o'z hosti: forwarded Host sarlavhasiga faqat shu kirish nuqtasidan ishonamiz.
+    relayHost: String(opts.relayHost || process.env.RELAY_HOST || process.env.RENDER_EXTERNAL_HOSTNAME || "")
+      .trim().toLowerCase().replace(/:\d+$/, ""),
     // No Cloudflare here: never trust client-supplied CF/XFF headers by default.
     trustProxy: String(opts.trustProxy ?? process.env.TRUST_PROXY ?? (process.env.RENDER ? "1" : "0")).toLowerCase() === "1",
     trustCloudflare: String(opts.trustCloudflare || process.env.TRUST_CLOUDFLARE || "0").toLowerCase() === "1",
@@ -102,6 +105,67 @@ function createRelay(opts = {}) {
   const ATTACK_RE = /(union\s+select|or\s+1\s*=\s*1|<script|document\.cookie|\.\.\/|%2e%2e%2f|xp_cmdshell|sleep\s*\(|benchmark\s*\(|etc\/passwd|win\.ini)/i;
   let blocked = new Set();
 
+  // --- host ishonchliligi va javob tozalash qo'shimcha himoyalari ---
+  function isPublicHost(host) {
+    const h = String(host || "").trim().toLowerCase().replace(/:\d+$/, "");
+    return cfg.publicDomains.some((pd) => h === pd || h.endsWith("." + pd));
+  }
+
+  function publicHostFor(req) {
+    const direct = String(req.headers.host || "").trim().toLowerCase().replace(/:\d+$/, "");
+    const forwarded = String(req.headers["x-altb-host"] || req.headers["x-forwarded-host"] || "")
+      .trim().toLowerCase().replace(/:\d+$/, "");
+    // X-Forwarded-Host faqat relay/proxy hostiga kelgan so'rovda ishonchli.
+    // Agar so'rov allaqachon tunnel hostiga kelgan bo'lsa, qo'shimcha sarlavha
+    // bilan boshqa ijarachining tunneliga yo'naltirishga urinish rad etiladi.
+    if (forwarded && !isPublicHost(direct) && isPublicHost(forwarded)) return forwarded;
+    return direct;
+  }
+
+  function secretsEqual(a, b) {
+    const x = Buffer.from(String(a || ""), "utf8");
+    const y = Buffer.from(String(b || ""), "utf8");
+    return x.length === y.length && crypto.timingSafeEqual(x, y);
+  }
+
+  const HEADER_NAME_RE = /^[!#$%&'*+.^_`|~0-9A-Za-z]+$/;
+  const UPSTREAM_BLOCKED_HEADERS = new Set([
+    ...HOP_BY_HOP.map((h) => h.toLowerCase()),
+    "proxy-authenticate", "proxy-authorization", "x-altb-origin",
+    "x-altb-signature", "x-altb-timestamp", "x-altb-nonce", "x-altb-report-abuse",
+  ]);
+
+  function sanitizeUpstreamHeaders(input) {
+    const out = {};
+    if (!input || typeof input !== "object" || Array.isArray(input)) return out;
+    for (const [key, value] of Object.entries(input)) {
+      const name = String(key || "").trim().toLowerCase();
+      if (!HEADER_NAME_RE.test(name) || UPSTREAM_BLOCKED_HEADERS.has(name)) continue;
+      // CRLF va ortiqcha uzunlik: sarlavha orqali javob bo'linishining oldini oladi.
+      out[name] = String(value == null ? "" : value).replace(/[\r\n]+/g, " ").slice(0, 4096);
+    }
+    return out;
+  }
+
+  function validTunnelResponse(msg) {
+    if (!msg || typeof msg !== "object" || Array.isArray(msg)) return false;
+    const status = Number(msg.status);
+    if (!Number.isInteger(status) || status < 100 || status > 599) return false;
+    if (typeof msg.body !== "string" || msg.body.length > MAX_BODY_BYTES * 2) return false;
+    return /^[A-Za-z0-9+/=\s]*$/.test(msg.body);
+  }
+
+  const REGISTER_NAME_RE = /^[a-z0-9._-]{1,253}$/i;
+  function validRegisterFields(msg) {
+    const str = (v) => (typeof v === "string" ? v : "");
+    if (str(msg.token).length > 4096) return false;
+    for (const field of ["subdomain", "customDomain", "domain"]) {
+      const value = str(msg[field]);
+      if (value && (value.length > 253 || !REGISTER_NAME_RE.test(value))) return false;
+    }
+    return true;
+  }
+
   async function backend(path, { method = "GET", body } = {}) {
     const headers = { "X-Relay-Key": cfg.relayKey, ...(body ? { "Content-Type": "application/json" } : {}) };
     if (cfg.originSecret) headers["X-Altb-Origin"] = cfg.originSecret;
@@ -110,9 +174,13 @@ function createRelay(opts = {}) {
       // normalizeBackendUrl har doim '/api' bilan tugaydi -> Django request.path '/api/...' ko'radi.
       const signedPath = "/api" + path;
       const ts = String(Math.floor(Date.now() / 1000));
+      // Har so'rov uchun alohida nonce: backend uni bir marta ishlatilishini tekshiradi,
+      // shu sababli eski imzolangan so'rovni qayta yuborish (replay) rad etiladi.
+      const nonce = crypto.randomUUID();
       const mac = crypto.createHmac("sha256", cfg.relayKey)
-        .update(`${ts}.${method}.${signedPath}.${payload}`, "utf8").digest("hex");
+        .update(`${ts}.${nonce}.${method}.${signedPath}.${payload}`, "utf8").digest("hex");
       headers["X-Altb-Timestamp"] = ts;
+      headers["X-Altb-Nonce"] = nonce;
       headers["X-Altb-Signature"] = mac;
     }
     const res = await fetch(cfg.backendApi + path, {
@@ -289,8 +357,7 @@ function createRelay(opts = {}) {
   }
 
   function hostFor(req) {
-    return String(req.headers["x-altb-host"] || req.headers["x-forwarded-host"] || req.headers.host || "")
-      .trim().toLowerCase();
+    return publicHostFor(req);
   }
 
   function siteUrlFor(req) {
@@ -444,7 +511,7 @@ ${notice}
   const ORIGIN_EXEMPT_PATHS = new Set(["/_health", "/connect", "/_domain-check"]);
   function originAllowed(req) {
     if (!cfg.originSecret) return true;
-    if (req.headers["x-altb-origin"] === cfg.originSecret) return true;
+    if (secretsEqual(req.headers["x-altb-origin"], cfg.originSecret)) return true;
     return ORIGIN_EXEMPT_PATHS.has(String(req.url || "").split("?")[0]);
   }
 
@@ -470,7 +537,7 @@ ${notice}
     // Shikoyat sahifasi tunnel ishlamasa ham ochiladi (relay o'zi beradi).
     const pathname = req.url.split("?")[0];
     if (pathname === ABUSE_PATH || pathname === ABUSE_PATH + "/") {
-      const name = hostFor(req) || keyFromHost(req.headers["x-altb-host"] || req.headers["x-forwarded-host"] || req.headers.host) || "this address";
+      const name = hostFor(req) || "this address";
       if (req.method === "POST") return handleAbuseReport(req, res, name);
       if (req.method !== "GET" && req.method !== "HEAD") return plain(res, 405, "Method not allowed", abuseUrlFor(req));
       return sendAbusePage(res, 200, name);
@@ -478,7 +545,8 @@ ${notice}
 
     // Cloudflare Worker orqali kelganda Host header relay hostiga o'zgaradi.
     // Shuning uchun asl host X-Altb-Host / X-Forwarded-Host da keladi.
-    const key = keyFromHost(req.headers["x-altb-host"] || req.headers["x-forwarded-host"] || req.headers.host);
+    // Faqat ishonchli manbadan kelgan host bo'yicha tunnel tanlanadi (ijarachilararo yo'naltirish oldini olish).
+    const key = keyFromHost(hostFor(req));
     if (key && blocked.has(key)) return plain(res, 451, "This address was suspended for violating the ALTB acceptable use policy.", abuseUrlFor(req));
     const conn = key ? connections.get(key) : null;
     if (!conn) return plain(res, 404, `No active tunnel for "${key || ""}". Is the ALTB app running?\n\nReport abuse: ${abuseUrlFor(req)}`, abuseUrlFor(req));
@@ -504,9 +572,9 @@ ${notice}
     try {
       conn.ws.send(JSON.stringify({ type: "http-request", requestId, method: req.method, path: req.url, headers, body: bodyBuffer.toString("base64") }));
       const response = await responsePromise;
-      const out = { ...(response.headers || {}) };
-      for (const h of HOP_BY_HOP) delete out[h];
-      const buf = Buffer.from(response.body || "", "base64");
+      if (!validTunnelResponse(response)) throw new Error("Local server returned an invalid response.");
+      const out = sanitizeUpstreamHeaders(response.headers);
+      const buf = Buffer.from(response.body, "base64");
       out["content-length"] = buf.length;
       out["cache-control"] = "no-store";
       out["x-content-type-options"] = "nosniff";
@@ -542,7 +610,9 @@ ${notice}
     // A malicious WEBSITE opened by the victim must not be able to open the
     // app's control channel via cross-site WebSocket hijacking.
     const origin = String(req.headers["origin"] || "").trim();
-    if (origin && origin !== "null") {
+    // "null" origin (sandbox iframe / data: sahifa) ham cross-site hijacking vektori.
+    if (origin === "null") return rejectUpgrade(socket, 403, "Forbidden");
+    if (origin) {
       let allowed = false;
       try {
         const u = new URL(origin);
@@ -591,6 +661,11 @@ ${notice}
 
       if (msg.type === "register") {
         if (boundName || registering) return;
+        if (!validRegisterFields(msg)) {
+          // Katta/kelishmovchilikdagi maydonlar backend'ga umuman yetib bormasligi shart.
+          ws.send(JSON.stringify({ type: "register-error", error: "Invalid tunnel request.", code: "invalid_input", suggestions: [] }));
+          return;
+        }
         const regRec = ipRecord(ip);
         if (regRec.regs >= 30 || regRec.blockedUntil > Date.now()) {
           ws.send(JSON.stringify({ type: "register-error", error: "Too many tunnel registrations from this network.", code: "rate_limited", suggestions: [] }));

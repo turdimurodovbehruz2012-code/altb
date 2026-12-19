@@ -18,6 +18,8 @@ import hmac
 import json
 import logging
 import os
+import re
+import threading
 from datetime import datetime, timezone
 
 logger = logging.getLogger("security.audit")
@@ -30,6 +32,91 @@ _SENSITIVE_MARKERS = (
 _PII_KEYS = ("ip", "client_ip", "proxy_ip", "email", "user_email", "remote_addr")
 _MAX_LEN = 256
 _REDACTED = "[REDACTED]"
+# Kalit nomi noodatiy bo'lsa ham, aniq ko'rinishdagi maxfiy qiymat logga chiqmasin.
+_SECRET_VALUE_RE = re.compile(
+    r"(?:ya29\.|gh[pousr]_[A-Za-z0-9]{16,}|sk-[A-Za-z0-9]{16,}|rk-live-|"
+    r"AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----)",
+    re.IGNORECASE,
+)
+
+# Hash zanjiri: har yozuv oldingi yozuvning MAC'ini saqlaydi.
+# Shu sababli faylni o'chirish/tahrirlash/yoki orasiga yozuv qo'shish aniqlanadi.
+_CHAIN = {"seq": 0, "prev": ""}
+_CHAIN_LOCK = threading.Lock()
+_DROPPED = {"count": 0}
+
+
+def _chain_key():
+    """Zanjir kaliti: AUDIT_CHAIN_SECRET yoki Django SECRET_KEY."""
+    explicit = os.environ.get("AUDIT_CHAIN_SECRET", "").strip()
+    if explicit:
+        return explicit.encode("utf-8")
+    try:
+        from django.conf import settings
+
+        return str(getattr(settings, "SECRET_KEY", "") or "altb-audit").encode("utf-8")
+    except Exception:
+        return b"altb-audit"
+
+
+def _canonical(record):
+    return json.dumps(record, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def _chain_record(record):
+    with _CHAIN_LOCK:
+        seq = _CHAIN["seq"] + 1
+        prev = _CHAIN["prev"]
+        record["seq"] = seq
+        record["prev"] = prev
+        mac = hmac.new(_chain_key(), _canonical(record).encode("utf-8"), hashlib.sha256).hexdigest()
+        record["chain"] = mac
+        _CHAIN["seq"] = seq
+        _CHAIN["prev"] = mac
+    return record
+
+
+def audit_stats():
+    """Zanjir holati va yozilmay qolgan voqealar soni (maxfiy qiymatsiz)."""
+    return {"seq": _CHAIN["seq"], "dropped": _DROPPED["count"]}
+
+
+def verify_chain(lines, expected_count=None):
+    """Audit log satrlarini tekshiradi -> (ok, count, xato_matni).
+
+    ``expected_count`` berilsa, logning oxiri qisqartirilgani (yo'qotilgan yozuv)
+    ham aniqlanadi.
+    """
+    prev = ""
+    expected_seq = 1
+    count = 0
+    for line in lines:
+        text = str(line).strip()
+        if not text:
+            continue
+        try:
+            record = json.loads(text)
+        except Exception as exc:
+            return False, count, f"invalid JSON at record {expected_seq}: {exc}"
+        chain = record.pop("chain", None)
+        if record.get("seq") != expected_seq or record.get("prev") != prev or not chain:
+            return False, count, f"broken link at record {expected_seq}"
+        expected = hmac.new(_chain_key(), _canonical(record).encode("utf-8"), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(str(chain), expected):
+            return False, count, f"bad MAC at record {expected_seq}"
+        prev = str(chain)
+        expected_seq += 1
+        count += 1
+    if expected_count is not None and count != expected_count:
+        return False, count, f"missing records: expected {expected_count}, found {count}"
+    return True, count, ""
+
+
+def _looks_secret(value):
+    if not isinstance(value, (str, bytes)):
+        return False
+    text = value.decode("utf-8", "replace") if isinstance(value, bytes) else value
+    return bool(_SECRET_VALUE_RE.search(text[:4096]))
 
 
 def _env_on(name, default="0"):
@@ -68,7 +155,7 @@ def redact(fields):
     safe = {}
     for key, value in (fields or {}).items():
         name = str(key or "").lower()
-        if any(marker in name for marker in _SENSITIVE_MARKERS):
+        if any(marker in name for marker in _SENSITIVE_MARKERS) or _looks_secret(value):
             safe[key] = _REDACTED
         elif name in _PII_KEYS:
             safe[key] = _hash_pii(value)
@@ -95,7 +182,9 @@ def log_event(event, request=None, **fields):
             record["method"] = str(getattr(request, "method", ""))[:16]
             record["path"] = str(getattr(request, "path", ""))[:200]
         record.update(redact(fields))
+        _chain_record(record)
         logger.info(json.dumps(record, ensure_ascii=False, separators=(",", ":")))
         return record
     except Exception:
+        _DROPPED["count"] += 1
         return None

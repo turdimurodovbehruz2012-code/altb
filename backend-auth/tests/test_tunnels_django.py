@@ -122,6 +122,30 @@ with override_settings(RELAY_REQUIRE_SIGNATURE=True):
     r = c.post(url, raw, content_type="application/json", **signed(raw))
     check(r.status_code == 401 and r.json()["code"] == "invalid_token", "to'g'ri HMAC imzo tekshiruvdan o'tadi (keyin token tekshiriladi)")
 
+# --- yangi himoya: har so'rovga alohida nonce, bir xil imzoni qayta ishlatib bo'lmaydi
+def signed_nonce(body_str, nonce, ts=None, key="relay-key"):
+    ts = str(int(time.time()) if ts is None else ts)
+    msg = f"{ts}.{nonce}.POST./api/tunnel/claim/.".encode("utf-8") + body_str.encode("utf-8")
+    sig = hmac.new(key.encode("utf-8"), msg, hashlib.sha256).hexdigest()
+    return {
+        "HTTP_X_RELAY_KEY": key, "HTTP_X_ALTB_TIMESTAMP": ts,
+        "HTTP_X_ALTB_NONCE": nonce, "HTTP_X_ALTB_SIGNATURE": sig,
+    }
+
+
+with override_settings(RELAY_REQUIRE_SIGNATURE=True):
+    raw_n = json.dumps({"token": "bad.token", "name": "nonce-replay"})
+    h1 = signed_nonce(raw_n, "nonce-test-1")
+    r1 = c.post("/api/tunnel/claim/", raw_n, content_type="application/json", **h1)
+    check(r1.status_code == 401, "nonce bilan imzolangan so'rov birinchi marta o'tadi")
+    r2 = c.post("/api/tunnel/claim/", raw_n, content_type="application/json", **h1)
+    check(r2.status_code == 403, "ayni nonce/imzo qayta yuborilsa (replay) rad etiladi")
+    r3 = c.post("/api/tunnel/claim/", raw_n, content_type="application/json", **signed_nonce(raw_n, "nonce-test-2"))
+    check(r3.status_code == 401, "yangi nonce bilan so'rov yana o'tadi")
+    bad_nonce = signed_nonce(raw_n, "bad nonce!")
+    r4 = c.post("/api/tunnel/claim/", raw_n, content_type="application/json", **bad_nonce)
+    check(r4.status_code == 403, "noto'g'ri formatdagi nonce rad etiladi")
+
 # --- birinchi nom, sinov boshlanadi
 r = claim("ali@x.uz", "Ali Dev")
 d = r.json()
@@ -301,6 +325,8 @@ with override_settings(ADMIN_TOTP_SECRET=TOTP_SECRET):
     check(r.status_code == 200 and "token" in r.json(), "admin: to'g'ri parol + TOTP -> sessiya")
     r = post("/api/admin/login/", {"password": "wrong", "totp": good}, REMOTE_ADDR="10.9.9.44")
     check(r.status_code == 403, "admin: to'g'ri kod, lekin noto'g'ri parol ham rad etiladi")
+    r = post("/api/admin/login/", {"password": "salom12@", "totp": good}, REMOTE_ADDR="10.9.9.43")
+    check(r.status_code == 403, "admin: bir marta ishlatilgan TOTP kodi qayta ishlamaydi (replay)")
 
 # --- demo kod API javobida qaytarilmaydi (xavfsizlik: hisob egallashning oldini olish)
 r = post("/api/auth/send-code/", {"email": "demo@x.uz"})

@@ -79,4 +79,78 @@ settings_text = open(os.path.join(BACKEND, "jprqbackend", "settings.py"), encodi
 assert '"security.audit"' in settings_text and '"propagate": False' in settings_text
 print("5 audit barcha sezgir nuqtalarda sozlangan                    OK")
 
-print("ALL 5 AUDIT CHECKS PASSED")
+
+# 6 - hash zanjiri: yozuvlar ketma-ket bog'lanadi va tekshiriladi
+lines = []
+auditlog._CHAIN["seq"] = 0
+auditlog._CHAIN["prev"] = ""
+
+
+def capture(msg):
+    lines.append(msg)
+
+
+with mock.patch.object(auditlog.logger, "info", side_effect=capture):
+    r1 = auditlog.log_event("chain_first", reason="a")
+    r2 = auditlog.log_event("chain_second", reason="b")
+assert r1["seq"] + 1 == r2["seq"] and r2["prev"] == r1["chain"]
+ok, count, err = auditlog.verify_chain(lines)
+assert ok and count == 2 and not err, err
+print("6 audit hash zanjiri yaratiladi va tekshiriladi               OK")
+
+
+# 7 - tahrirlash yoki oxirni qisqartirish aniqlanadi
+tampered = json.loads(lines[-1])
+tampered["reason"] = "attacker"
+broken = lines[:-1] + [json.dumps(tampered, ensure_ascii=False, separators=(",", ":"))]
+assert auditlog.verify_chain(broken)[0] is False, "o'zgartirilgan yozuv aniqlanishi shart"
+assert auditlog.verify_chain(lines, expected_count=3)[0] is False, "qisqartirilganlog aniqlanishi shart"
+print("7 audit log tahriri/qisqartirilishi aniqlanadi                OK")
+
+
+# 8 - kalit noodatiy bo'lsa ham, maxfiy ko'rinishdagi qiymat yashiriladi
+odd = auditlog.redact({"note": "here: ya29.abcDEF123456789, ghp_" + "A" * 30})
+assert odd["note"] == "[REDACTED]" and "ya29." not in json.dumps(odd)
+print("8 noodatiy kalitdagi secret ham logdan chiqmaydi             OK")
+
+
+# 9 - yozilmay qolgan voqea hisoblanadi (kuzatuv uchun)
+before_drop = auditlog.audit_stats()["dropped"]
+with mock.patch.object(auditlog.logger, "info", side_effect=RuntimeError("down")):
+    assert auditlog.log_event("dropped_probe") is None
+assert auditlog.audit_stats()["dropped"] == before_drop + 1
+print("9 yozilmay qolgan voqealar soni kuzatiladi                    OK")
+
+
+# 10 - deploy/verify-audit.py haqiqiy faylni tekshiradi va tahrirni ushlaydi
+import subprocess  # noqa: E402
+import tempfile  # noqa: E402
+
+verify_script = os.path.join(os.path.dirname(BACKEND), "deploy", "verify-audit.py")
+verify_env = dict(os.environ, AUDIT_CHAIN_SECRET="verify-test")
+with mock.patch.dict(os.environ, {"AUDIT_CHAIN_SECRET": "verify-test"}):
+    auditlog._CHAIN["seq"] = 0
+    auditlog._CHAIN["prev"] = ""
+    emitted = []
+    with mock.patch.object(auditlog.logger, "info", side_effect=emitted.append):
+        auditlog.log_event("verify_probe", reason="ok")
+    fd, log_path = tempfile.mkstemp(suffix=".log")
+    os.close(fd)
+    try:
+        with open(log_path, "w", encoding="utf-8") as fh:
+            fh.write(emitted[-1] + "\n")
+        good = subprocess.run([sys.executable, verify_script, log_path, "--expect", "1"],
+                              env=verify_env, capture_output=True, text=True)
+        assert good.returncode == 0, good.stdout + good.stderr
+        bad = json.loads(emitted[-1])
+        bad["reason"] = "tampered"
+        with open(log_path, "w", encoding="utf-8") as fh:
+            fh.write(json.dumps(bad, ensure_ascii=False, separators=(",", ":")) + "\n")
+        tampered = subprocess.run([sys.executable, verify_script, log_path],
+                                  env=verify_env, capture_output=True, text=True)
+        assert tampered.returncode == 1, tampered.stdout + tampered.stderr
+    finally:
+        os.unlink(log_path)
+print("10 verify-audit.py zanjirni tasdiqlaydi va tahrirni ushlaydi  OK")
+
+print("ALL 10 AUDIT CHECKS PASSED")

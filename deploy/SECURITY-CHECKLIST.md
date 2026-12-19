@@ -123,6 +123,37 @@ Relay backendga har so'rovda `X-Altb-Timestamp` + `X-Altb-Signature` yuboradi:
 - [ ] Ko'p instance ishlatsangiz Render'ga bepul Redis (masalan Upstash) ulang va
       `REDIS_URL=rediss://...` env qo'ying. `redis` paketi `requirements.txt` da bor.
 
+## 5d) Qo'shimcha himoya qatlami (kod tayyor, 19-dekabr)
+- [x] **Relay HMAC replay himoyasi:** relay har so'rovga alohida `X-Altb-Nonce` yuboradi
+      va u imzoga kiritiladi; backend bir xil nonce'ni ikkinchi marta qabul qilmaydi
+      (Redis bo'lmasa ham jarayon ichi zaxira ishda). Eski relay'lar nonce'siz ham ishda.
+- [x] **TOTP bir marta ishlatiladi:** 30 s qadam uchun bir kod faqat bir marta login qiladi;
+      ±1 qadam oynasida qayta kiritish rad etiladi.
+- [x] **Session cookie xavfsizligi:** `Secure` flag endi faqat Render'da emas, istalgan
+      `DEBUG=0` muhitida yoqilgan; `SESSION_COOKIE_SECURE` env bilan majburan boshqariladi.
+      30 daqiqalik idle timeout, `HttpOnly`, `SameSite=Lax`, brauzer yopilsa tugash.
+- [x] **Relay javob tozalash:** `Transfer-Encoding`/`Connection` kabi hop-by-hop sarlavhalar
+      har xil registrda ham o'chiriladi; noto'g'ri status/body xavfsiz 504 qaytaradi;
+      tunnel bizning `X-ALTB-*` sarlavhalarimizni soxtalashtira olmaydi.
+- [x] **Relay register validatsiyasi:** token/nom/domain maydonlari uzunlik va belgilari
+      bo'yicha tekshiriladi; katta yoki noto'g'ri payload backend'ga yetib bormaydi.
+- [x] **Ijarachilararo yo'naltirish himoyasi:** `X-Forwarded-Host` faqat relay/proxy
+      hostiga kelgan so'rovda inobatga olinadi; tunnel hostiga kelgan so'rov boshqa
+      tunnelga yo'naltirila olmaydi. `Origin: null` WebSocket ulanishi rad etiladi.
+- [x] **Audit log butunligi:** har yozuv oldingi yozuvning HMAC zanjirini saqlaydi;
+      tahrir, orasiga yozuv qo'shish yoki oxirni qisqartirish aniqlanadi.
+      Yangi maxfiy ko'rinishdagi qiymatlar (ya29., ghp_, sk-, rk-live-, AKIA, PEM)
+      kalit nomidan qat'i nazar yashiriladi.
+- [x] **CSP hash qamrovi:** `deploy/csp-hashes.py` endi `landing-page/**/*.html` ni
+      (ichki papkalar bilan) skan qiladi; yangi test har inline script hash'ining
+      `vercel.json` da borligini tasdiqlaydi.
+- [x] **Checksum tekshiruvi:** `deploy/checksums.ps1` manifest yaratadi, yangi
+      `deploy/verify-checksums.py` esa yuklab olingan faylni solishtiradi va manifest
+      ichidagi `..` yo'llarini rad etadi.
+- [ ] **Amaliy qadam:** audit log faylini saqlasangiz, `AUDIT_CHAIN_SECRET` env qo'ying
+      va `python deploy/verify-audit.py <log-fayl> [--expect N]` bilan vaqti-vaqti bilan
+      zanjirni tekshiring. `N` = joriy `audit_stats()['seq']` (qisqartirishni ham ushlaydi).
+
 ## 6) Dependency audit (CI)
 - [ ] `.github/dependabot.yml` haftalik yangilanishlarni yuboradi (npm/pip/actions).
 - [ ] `.github/workflows/dependency-audit.yml` **runtime** dependency'larni tekshiradi:

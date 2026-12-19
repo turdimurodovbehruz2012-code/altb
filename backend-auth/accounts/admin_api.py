@@ -31,7 +31,29 @@ from .models import (
     License, MAX_BONUS_NAMES, PLAN_NAME_LIMITS, ReferredUser, Subdomain, TunnelAccount,
 )
 from .netutil import client_ip
-from .totp import verify as totp_verify
+from .totp import verify as totp_verify, used_step as totp_used_step
+
+# TOTP kodining bir marta ishlatilishi: Redis/LocMem unavailable bo'lsa ham ishda qoladi.
+_LOCAL_TOTP_USED = {}
+_TOTP_USE_TTL = 90
+
+
+def _totp_use_once(key):
+    now = time.time()
+    if len(_LOCAL_TOTP_USED) > 512:
+        for old_key in [k for k, until in list(_LOCAL_TOTP_USED.items()) if until < now]:
+            _LOCAL_TOTP_USED.pop(old_key, None)
+    if _LOCAL_TOTP_USED.get(key, 0) > now:
+        return True
+    try:
+        if cache.get(key):
+            return True
+        cache.set(key, 1, timeout=_TOTP_USE_TTL)
+    except Exception:
+        pass
+    _LOCAL_TOTP_USED[key] = now + _TOTP_USE_TTL
+    return False
+
 
 MAX_DAYS = 366
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -148,7 +170,16 @@ def login(request):
     # Sekret bo'lmaganda 2FA o'chik — mavjud deployment'lar buzilmaydi.
     totp_ok = True
     if password_ok and totp_secret:
-        totp_ok = totp_verify(str(data.get("totp") or ""), totp_secret)
+        step = totp_used_step(str(data.get("totp") or ""), totp_secret)
+        totp_ok = step is not None
+        if totp_ok:
+            # Sekret log/cache kalitiga kirmaydi: faqat uning HMAC qisqartmasi + qadam.
+            used_key = "altb:totp-used:" + hmac.new(
+                totp_secret.encode("utf-8"), str(step).encode("utf-8"), hashlib.sha256
+            ).hexdigest()[:24]
+            if _totp_use_once(used_key):
+                totp_ok = False
+                auditlog.log_event("admin_totp_replayed", request=request)
     if not (password_ok and totp_ok):
         # atomik bo'lmagan oddiy hisoblagich: bitta instansiyada ishonchli.
         try:

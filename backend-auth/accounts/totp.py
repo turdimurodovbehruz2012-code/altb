@@ -48,6 +48,24 @@ def code_at(secret, t=None):
     return _code_for_counter(_key(secret), int(stamp // PERIOD))
 
 
+def used_step(code, secret, window=1, t=None):
+    """Mos kod bo'lsa uning qadam counter'ini qaytaradi, aks holda None.
+
+    Bir marta ishlatilishni kuzatish uchun ishlatiladi: kod ±1 qadam oynasida
+    qayta kiritilsa ham ikkinchi urinish rad etiladi.
+    """
+    code = str(code or "").strip()
+    if not code.isdigit() or len(code) != DIGITS:
+        return None
+    stamp = time.time() if t is None else float(t)
+    step = int(stamp // PERIOD)
+    key = _key(secret)
+    for delta in range(-window, window + 1):
+        if hmac.compare_digest(code, _code_for_counter(key, step + delta)):
+            return step + delta
+    return None
+
+
 def verify(code, secret, window=1, t=None):
     """±window qadam ichida mos kod bo'lsa True. Doimiy vaqtli taqqoslash."""
     code = str(code or "").strip()
