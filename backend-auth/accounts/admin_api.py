@@ -6,6 +6,8 @@ Master kalit (X-Admin-Key) ham API uchun ishlaydi. Kalit ham, parol ham sozlanma
 bo'lsa HECH KIM kira olmaydi (fail-closed).
 """
 import csv
+import base64
+import hashlib
 import hmac
 import io
 import json
@@ -50,7 +52,7 @@ def _origin_denied(request):
         return None
     given = request.headers.get("X-Altb-Origin", "")
     if not hmac.compare_digest(given.encode("utf-8"), expected.encode("utf-8")):
-        return JsonResponse({"error": "Forbidden"}, status=403)
+        return _j({"error": "Forbidden"}, status=403)
     return None
 
 
@@ -76,8 +78,8 @@ def _denied(request):
             pass
 
     if not expected_key and not getattr(settings, "ADMIN_PASSWORD", None):
-        return JsonResponse({"error": "Server misconfigured: ADMIN_PASSWORD / ADMIN_API_KEY not set."}, status=500)
-    return JsonResponse({"error": "Forbidden - invalid or missing admin credentials."}, status=403)
+        return _j({"error": "Server misconfigured: ADMIN_PASSWORD / ADMIN_API_KEY not set."}, status=500)
+    return _j({"error": "Forbidden - invalid or missing admin credentials."}, status=403)
 
 
 def _client_ip(request):
@@ -115,7 +117,7 @@ def login(request):
     bo'lsa, 429 qaytariladi (parolni cheksiz terib ko'rishning oldini oladi).
     """
     if request.method != "POST":
-        return JsonResponse({"error": "Method not allowed"}, status=405)
+        return _j({"error": "Method not allowed"}, status=405)
     denied = _origin_denied(request)
     if denied:
         return denied
@@ -135,10 +137,10 @@ def login(request):
 
     data = _body(request)
     if data is None:
-        return JsonResponse({"error": "Invalid request"}, status=400)
+        return _j({"error": "Invalid request"}, status=400)
     expected = getattr(settings, "ADMIN_PASSWORD", None)
     if not expected:
-        return JsonResponse({"error": "Server misconfigured: ADMIN_PASSWORD not set."}, status=500)
+        return _j({"error": "Server misconfigured: ADMIN_PASSWORD not set."}, status=500)
     given = str(data.get("password") or "")
     password_ok = password_matches(given, expected)
     totp_secret = str(getattr(settings, "ADMIN_TOTP_SECRET", "") or "")
@@ -154,7 +156,7 @@ def login(request):
             pass
         time.sleep(0.35)  # brute-force'ni sekinlashtirish
         # Parol va kod farqi oshkor qilinmaydi (password oracle bo'lmasin).
-        return JsonResponse({"error": "Parol yoki tasdiqlash kodi noto'g'ri.",
+        return _j({"error": "Parol yoki tasdiqlash kodi noto'g'ri.",
                              "totp_required": bool(totp_secret)}, status=403)
 
     try:
@@ -162,7 +164,7 @@ def login(request):
     except Exception:
         pass
     token = signing.dumps({"scope": "admin"}, salt=ADMIN_SALT, compress=True)
-    return JsonResponse({"ok": True, "token": token,
+    return _j({"ok": True, "token": token,
                          "expires_in": int(getattr(settings, "ADMIN_SESSION_MAX_AGE", 43200))})
 
 
@@ -174,7 +176,7 @@ def admin_endpoint(*methods):
             if denied:
                 return denied
             if request.method not in methods:
-                return JsonResponse({"error": "Method not allowed"}, status=405)
+                return _j({"error": "Method not allowed"}, status=405)
             return fn(request, *a, **k)
         wrapper.__name__ = fn.__name__
         return wrapper
@@ -228,6 +230,19 @@ def _csv_cell(value):
         return "yes" if value else "no"
     text = str(value)
     return "'" + text if text.startswith(_CSV_UNSAFE) else text
+
+
+def _no_store(resp):
+    try:
+        resp["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        resp["Pragma"] = "no-cache"
+    except Exception:
+        pass
+    return resp
+
+
+def _j(data, status=200):
+    return _no_store(JsonResponse(data, status=status))
 
 
 def csv_response(header, rows, filename):
@@ -321,7 +336,7 @@ def overview(request):
         "secure_cookies": bool(getattr(settings, "SESSION_COOKIE_SECURE", False) and getattr(settings, "CSRF_COOKIE_SECURE", False)),
         "debug": bool(getattr(settings, "DEBUG", False)),
     }
-    return JsonResponse({
+    return _j({
         "users_total": User.objects.count(),
         "users_last_7d": sum(per_day[d] for d in days[-7:]),
         "signups_14d": [{"date": d.isoformat(), "count": per_day[d]} for d in days],
@@ -338,7 +353,7 @@ def users_list(request):
     q = (request.GET.get("q") or "").strip().lower()
     plan = (request.GET.get("plan") or "all").strip().lower()
     rows = _user_rows(q, plan)
-    return JsonResponse({"users": rows[:100], "total_matching": len(rows), "truncated": len(rows) > 100})
+    return _j({"users": rows[:100], "total_matching": len(rows), "truncated": len(rows) > 100})
 
 
 @admin_endpoint("GET")
@@ -407,10 +422,10 @@ def users_extra(request):
     """Foydalanuvchiga bepul qo'shimcha manzil berish: bonus 0..7."""
     data = _body(request)
     if data is None:
-        return JsonResponse({"error": "Invalid request"}, status=400)
+        return _j({"error": "Invalid request"}, status=400)
     email = (data.get("email") or "").strip().lower()
     if not EMAIL_RE.match(email):
-        return JsonResponse({"error": "Enter a valid email address."}, status=400)
+        return _j({"error": "Enter a valid email address."}, status=400)
     bonus = data.get("bonus")
     if isinstance(bonus, bool):
         bonus = None
@@ -419,14 +434,14 @@ def users_extra(request):
     elif isinstance(bonus, float) and bonus.is_integer():
         bonus = int(bonus)
     if not isinstance(bonus, int) or not 0 <= bonus <= MAX_BONUS_NAMES:
-        return JsonResponse({"error": f"Bonus must be a whole number from 0 to {MAX_BONUS_NAMES}."}, status=400)
+        return _j({"error": f"Bonus must be a whole number from 0 to {MAX_BONUS_NAMES}."}, status=400)
 
     acct, _ = TunnelAccount.objects.get_or_create(email=email)
     acct.bonus_names = bonus
     acct.save(update_fields=["bonus_names"])
     lic = _best_by_email(timezone.now()).get(email)
     plan = lic.plan if lic else "free"
-    return JsonResponse({
+    return _j({
         "ok": True, "email": email, "bonus_names": bonus,
         "name_limit": PLAN_NAME_LIMITS.get(plan, DEFAULT_NAME_LIMIT) + bonus,
     })
@@ -437,7 +452,7 @@ def licenses_list(request):
     q = (request.GET.get("q") or "").strip().lower()
     status = (request.GET.get("status") or "all").lower()
     rows, counts = _licenses_filtered(q, status)
-    return JsonResponse({"licenses": rows[:200], "total_matching": len(rows), "truncated": len(rows) > 200, "counts": counts})
+    return _j({"licenses": rows[:200], "total_matching": len(rows), "truncated": len(rows) > 200, "counts": counts})
 
 
 @admin_endpoint("GET")
@@ -481,16 +496,16 @@ def _grant_email(lic, now):
 def grant(request):
     data = _body(request)
     if data is None:
-        return JsonResponse({"error": "Invalid request"}, status=400)
+        return _j({"error": "Invalid request"}, status=400)
     email = (data.get("email") or "").strip().lower()
     plan = data.get("plan", "pro")
     days = _days(data.get("days"))
     if not EMAIL_RE.match(email):
-        return JsonResponse({"error": "Enter a valid email address."}, status=400)
+        return _j({"error": "Enter a valid email address."}, status=400)
     if plan not in ("pro", "team"):
-        return JsonResponse({"error": "Plan must be pro or team."}, status=400)
+        return _j({"error": "Plan must be pro or team."}, status=400)
     if days is None:
-        return JsonResponse({"error": f"Days must be a whole number from 1 to {MAX_DAYS}."}, status=400)
+        return _j({"error": f"Days must be a whole number from 1 to {MAX_DAYS}."}, status=400)
 
     note = str(data.get("payment_note") or "")[:255]
     lic = License.create_license(email=email, plan=plan, days=days, payment_note=note)
@@ -504,39 +519,39 @@ def grant(request):
             result["email_sent"] = True
         except Exception as e:                                    # litsenziya baribir yaratilgan
             result["email_error"] = str(e)[:200]
-    return JsonResponse(result)
+    return _j(result)
 
 
 @admin_endpoint("POST")
 def extend(request):
     data = _body(request)
     if data is None:
-        return JsonResponse({"error": "Invalid request"}, status=400)
+        return _j({"error": "Invalid request"}, status=400)
     days = _days(data.get("days"))
     if days is None:
-        return JsonResponse({"error": f"Days must be a whole number from 1 to {MAX_DAYS}."}, status=400)
+        return _j({"error": f"Days must be a whole number from 1 to {MAX_DAYS}."}, status=400)
     lic = _find(data.get("key"))
     if lic is None:
-        return JsonResponse({"error": "License key not found."}, status=404)
+        return _j({"error": "License key not found."}, status=404)
     if not lic.is_active:
-        return JsonResponse({"error": "This license is revoked. Restore it first."}, status=409)
+        return _j({"error": "This license is revoked. Restore it first."}, status=409)
     now = timezone.now()
     lic.expires_at = max(lic.expires_at, now) + timedelta(days=days)      # muddati o'tgan bo'lsa, bugundan boshlanadi
     lic.save(update_fields=["expires_at"])
-    return JsonResponse({"license": _lic(lic, now)})
+    return _j({"license": _lic(lic, now)})
 
 
 def _set_active(request, active):
     data = _body(request)
     if data is None:
-        return JsonResponse({"error": "Invalid request"}, status=400)
+        return _j({"error": "Invalid request"}, status=400)
     lic = _find(data.get("key"))
     if lic is None:
-        return JsonResponse({"error": "License key not found."}, status=404)
+        return _j({"error": "License key not found."}, status=404)
     if lic.is_active != active:
         lic.is_active = active
         lic.save(update_fields=["is_active"])
-    return JsonResponse({"license": _lic(lic, timezone.now())})
+    return _j({"license": _lic(lic, timezone.now())})
 
 
 @admin_endpoint("POST")
@@ -558,10 +573,10 @@ def reminders(request):
     """
     data = _body(request)
     if data is None:
-        return JsonResponse({"error": "Invalid request"}, status=400)
+        return _j({"error": "Invalid request"}, status=400)
     days = _days(data.get("days"), default=3)
     if days is None:
-        return JsonResponse({"error": f"Days must be a whole number from 1 to {MAX_DAYS}."}, status=400)
+        return _j({"error": f"Days must be a whole number from 1 to {MAX_DAYS}."}, status=400)
     now = timezone.now()
     target = _utc_date(now + timedelta(days=days))
     best = {}
@@ -583,10 +598,28 @@ def reminders(request):
                 sent.append(email)
             except Exception as e:
                 failed.append({"email": email, "error": str(e)[:120]})
-    return JsonResponse({"dry_run": dry, "matching": len(best), "recipients": sorted(best), "sent": len(sent), "failed": failed})
+    return _j({"dry_run": dry, "matching": len(best), "recipients": sorted(best), "sent": len(sent), "failed": failed})
 
 
 # ----------------------------------------------------------------- the panel itself (same origin -> no CORS to configure)
+def _panel_csp(html_bytes):
+    text = html_bytes.decode("utf-8", errors="replace")
+    def hashes(tag):
+        out = []
+        for m in re.finditer(rf"<{tag}(?![^>]*\bsrc=)[^>]*>(.*?)</{tag}>", text, re.S | re.I):
+            dig = hashlib.sha256(m.group(1).encode("utf-8")).digest()
+            out.append("sha256-" + base64.b64encode(dig).decode("ascii"))
+        return " ".join("'" + h + "'" for h in out)
+    script = hashes("script")
+    style = hashes("style")
+    return (
+        "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; "
+        f"script-src 'self'{(' ' + script) if script else ''}; "
+        f"style-src 'self'{(' ' + style) if style else ''}; "
+        "img-src 'self' data:; connect-src 'self'; form-action 'self'"
+    )
+
+
 @csrf_exempt
 def panel(request):
     denied = _origin_denied(request)
@@ -596,14 +629,14 @@ def panel(request):
         with open(PANEL_PATH, "rb") as f:
             html = f.read()
     except OSError:
-        return JsonResponse({"error": "Admin panel file is missing."}, status=404)
+        return _j({"error": "Admin panel file is missing."}, status=404)
     resp = HttpResponse(html, content_type="text/html; charset=utf-8")
     resp["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
     resp["Pragma"] = "no-cache"
     resp["X-Frame-Options"] = "DENY"
     resp["X-Content-Type-Options"] = "nosniff"
     resp["Referrer-Policy"] = "no-referrer"
-    resp["Content-Security-Policy"] = "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; form-action 'self'"
+    resp["Content-Security-Policy"] = _panel_csp(html)
     resp["X-Robots-Tag"] = "noindex"
     resp["Referrer-Policy"] = "no-referrer"
     resp["X-Frame-Options"] = "DENY"

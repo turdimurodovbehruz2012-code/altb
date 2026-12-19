@@ -33,6 +33,10 @@ class ApiNoStoreMiddleware:
                     resp["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
                 if not resp.has_header("Cross-Origin-Opener-Policy"):
                     resp["Cross-Origin-Opener-Policy"] = "same-origin"
+                if not resp.has_header("Cross-Origin-Resource-Policy"):
+                    resp["Cross-Origin-Resource-Policy"] = "same-origin"
+                if not resp.has_header("X-Permitted-Cross-Domain-Policies"):
+                    resp["X-Permitted-Cross-Domain-Policies"] = "none"
         except Exception:
             pass
         return resp
