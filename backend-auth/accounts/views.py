@@ -76,6 +76,34 @@ def _ratelimit_hit(bucket, limit, window):
         return False
 
 
+def _distinct_account_hit(bucket, value, limit, window):
+    """Bitta IP'dan qisqa vaqtda juda ko'p TURLI account'ni sinash himoyasi.
+
+    Oddiy rate-limit bitta email/kod uchun ishlaydi; bu esa 'email bomb' va
+    credential stuffing'da har xil email bilan bir xil IP'dan yuborishni ushlaydi.
+    Cache ishlamasa boshqa limitlar ishda qoladi (fail-open, xizmat to'xtamaydi).
+    """
+    key = f"rl:{bucket}"
+    try:
+        from django.core.cache import cache
+
+        seen = cache.get(key)
+        if not isinstance(seen, list):
+            seen = []
+        value = str(value or "")[:254]
+        if not value or value in seen:
+            return False
+        if len(seen) >= int(limit):
+            auditlog.log_event("distinct_account_limit", kind=bucket,
+                               limit=int(limit), window=int(window))
+            return True
+        seen.append(value)
+        cache.set(key, seen[:int(limit) + 1], window)
+        return False
+    except Exception:
+        return False
+
+
 def _no_store(resp):
     try:
         resp["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
@@ -130,6 +158,8 @@ def send_code(request):
 
     if not EMAIL_RE.match(email) or len(email) > 254:
         return _j({"error": "Enter a valid email address."}, status=400)
+    if _distinct_account_hit(f"sendcode-emails:{ip or 'none'}", email, 10, 600):
+        return _j({"error": "Too many different accounts from this network. Try again later."}, status=429)
 
     # XAVFSIZLIK: SMTP sozlanmagan bo'lsa, email-kod bilan kirish faqat
     # demo allowlist'idagi emaillarga ishlaydi. Boshqalarga aniq xabar
@@ -243,6 +273,8 @@ def verify_code(request):
         return _j({"error": "Too many attempts. Please try again later."}, status=429)
     if len(email) > 254 or len(code) > 16 or len(referral_code) > 32:
         return _j({"error": "Invalid request."}, status=400)
+    if _distinct_account_hit(f"verify-emails:{ip or 'none'}", email, 15, 600):
+        return _j({"error": "Too many different accounts from this network. Try again later."}, status=429)
 
     verification = (
         EmailVerificationCode.objects

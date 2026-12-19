@@ -38,6 +38,9 @@
       `nosniff`, `no-referrer`, `Permissions-Policy`, COOP/CORP, `X-Permitted-Cross-Domain-Policies`.
 - [x] **Relay request-smuggling himoyasi:** takroriy `Content-Length`, `CL`+`TE` birikmasi,
       headerlardagi CRLF va noto'g'ri/`Host` uzunligi 400 bilan rad etiladi.
+- [x] **Email bomb / credential stuffing himoyasi:** bitta IP 10 daqiqada ko'pi bilan
+      10 xil emailga kod yuboradi va 15 xil emailni verify qiladi (chegaradan keyin 429).
+      Redis ulansa bu hisob barcha instansiyalar uchun umumiy bo'ladi.
 - [x] **Audit log (maxfiysiz)** va ixtiyoriy **Redis orqali distribyutlangan rate-limit**
       qo'shildi (detail: 5c).
 - [x] **Yuklab olingan ilova lokal hujumiga qarshi relay choralari:** IP ga 15 ta WS ulanish
