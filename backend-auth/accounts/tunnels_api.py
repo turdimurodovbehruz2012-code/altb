@@ -39,7 +39,7 @@ from django.http import JsonResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 
-from . import subdomains, tokens
+from . import auditlog, subdomains, tokens
 from .admin_api import admin_endpoint, _body, _iso, csv_response
 from .models import (
     AbuseReport, License, MAX_BONUS_NAMES, PLAN_NAME_LIMITS, Subdomain, TunnelAccount,
@@ -136,6 +136,7 @@ def _origin_denied(request):
         return None
     given = request.headers.get("X-Altb-Origin", "")
     if not hmac.compare_digest(given.encode("utf-8"), expected.encode("utf-8")):
+        auditlog.log_event("origin_rejected", request=request, surface="relay")
         return JsonResponse({"error": "Forbidden"}, status=403)
     return None
 
@@ -168,11 +169,14 @@ def relay_endpoint(*methods):
                 return JsonResponse({"error": "Server misconfigured: RELAY_API_KEY not set."}, status=500)
             given = request.headers.get("X-Relay-Key", "")
             if not hmac.compare_digest(given.encode("utf-8"), expected.encode("utf-8")):
+                auditlog.log_event("relay_key_rejected", request=request)
                 return JsonResponse({"error": "Forbidden"}, status=403)
             signed = bool(request.headers.get("X-Altb-Signature"))
             if signed and not _signature_valid(request, expected):
+                auditlog.log_event("relay_signature_invalid", request=request)
                 return JsonResponse({"error": "Forbidden"}, status=403)
             if getattr(settings, "RELAY_REQUIRE_SIGNATURE", False) and not signed:
+                auditlog.log_event("relay_signature_missing", request=request)
                 return JsonResponse({"error": "Forbidden"}, status=403)
             if request.method not in methods:
                 return JsonResponse({"error": "Method not allowed"}, status=405)

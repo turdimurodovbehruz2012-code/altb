@@ -28,6 +28,11 @@
 - [x] **Admin paroli** endi Django hash (pbkdf2/argon2/...) shaklida ham saqlanishi mumkin
       (oddiy matn ham ishlayveradi); kutubxona yo‘q bo‘lsa fail-closed.
 - [x] **IDN/homograph** (`xn--`) domenlar bloklangan (phishing domenlariga qarshi).
+- [x] **API body limiti:** 256 KB (`ALTB_API_MAX_BODY` bilan o'zgartirish mumkin);
+      katta so'rov 413 bilan rad etiladi va auditga yoziladi. `DATA_UPLOAD_MAX_MEMORY_SIZE`
+      ham shunga teng.
+- [x] **Audit log (maxfiysiz)** va ixtiyoriy **Redis orqali distribyutlangan rate-limit**
+      qo'shildi (detail: 5c).
 - [x] **Yuklab olingan ilova lokal hujumiga qarshi relay choralari:** IP ga 15 ta WS ulanish
       cheklovi, har ulanishga 3000 xabar/min, `/_domain-check` domen enumerate limiti
       (60/10min), brauzer Origin bilan cross-site WebSocket hijacking rad etiladi
@@ -94,6 +99,20 @@ Relay backendga har so'rovda `X-Altb-Timestamp` + `X-Altb-Signature` yuboradi:
       shunda imzosiz so'rovlar ham rad etiladi. Bu eski relay bilan moslikni saqlaydi.
 - [ ] Kalit `RELAY_API_KEY` ikki servisda bir xil bo'lishi shart (rotatsiya qilingach yangilang).
 
+## 5c) Audit log va distribyutlangan rate-limit (kod tayyor)
+- [x] **Audit log:** `accounts/auditlog.py` barcha sezgir voqealarni (login success/fail,
+      TOTP, origin rad etish, relay kalit/imzo xatosi, rate-limit, OAuth token rad etish,
+      email-kod verify) JSON ko'rinishda `security.audit` logger'iga yozadi.
+      Parol/token/kod/cookie/secret **hech qachon** loglanmaydi (kalit bo'yicha qirqiladi);
+      IP/email default HMAC bilan pseudonimlashtiriladi. Log Render stdout'ga chiqadi.
+- [ ] Render dashboard'ida `security.audit` yozuvlarini kuzating. Kerak bo'lsa
+      `AUDIT_LOG_FILE` (fayl) yoki `AUDIT_HASH_PII=0` (faqat tergov uchun ochiq IP) qo'ying.
+- [x] **Distribyutlangan rate-limit:** `REDIS_URL` berilsa barcha instansiyalar umumiy
+      Redis cache ishlatadi; berilmasa eski `LocMemCache` saqlanadi (hech narsa buzilmaydi).
+      Cache ishlamasa ham jarayon ichidagi fail-closed fallback ishda qoladi.
+- [ ] Ko'p instance ishlatsangiz Render'ga bepul Redis (masalan Upstash) ulang va
+      `REDIS_URL=rediss://...` env qo'ying. `redis` paketi `requirements.txt` da bor.
+
 ## 6) Dependency audit (CI)
 - [ ] `.github/dependabot.yml` haftalik yangilanishlarni yuboradi (npm/pip/actions).
 - [ ] `.github/workflows/dependency-audit.yml` **runtime** dependency'larni tekshiradi:
@@ -127,10 +146,8 @@ Bularning ba'zisini agent kodda qila olmaydi — tashqi panel yoki sertifikat ta
 - [ ] **2FA barcha panellarda:** GitHub, Render, Vercel, DNSHE, Brevo/Google.
 - [ ] **mTLS** (relay↔backend, desktop↔relay): bepul, lekin kalit boshqaruvi murakkab.
       Hozir HMAC + origin-lock + relay key bor — mTLS qo'shimcha qatlam bo'ladi.
-- [ ] **Distributed rate-limit:** hozir jarayon ichi/LocMemCache. Ko'p instance bo'lsa
-      Upstash Redis kabi bepul xizmat bilan `IP + account` bo'yicha umumiy limit kerak.
-- [ ] **Audit log + masklash:** login, license, tunnel va admin harakatlari; log'da parol/kalit/
-      token hech qachon ko'rinmasligi kerak. Hozir faqat xato loglari bor.
+- [ ] **Distributed rate-limit sozlamasi:** kod tayyor (5c); faqat Redis ulanishini panelda qilish qoladi.
+- [ ] **Audit log monitoringi:** kod tayyor (5c); ogohlantirish (alert) qo'shish keyingi bosqich.
 - [ ] **Anti-tamper / ASAR integrity:** lokal fayl almashtirishni aniqlash. Foydalanuvchi
       admin huquqiga ega bo'lsa, bu qatlam yorib o'tiladi — oxirgi chora sifatida qaraladi.
 - [ ] **WAF (ModSecurity/OWASP CRS):** faqat o'z VPS'ingiz bo'lganda; Cloudflare ishlatilmaydi.

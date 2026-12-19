@@ -130,12 +130,62 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 2 * 1024 * 1024  # 2 MB (API JSON uchun yetarli)
 DATA_UPLOAD_MAX_NUMBER_FIELDS = 1000
 SILENCED_SYSTEM_CHECKS = ["security.W004"]  # HSTS prod blokda env bilan boshqariladi
 
-# --- cache (login/claim rate-limit ishlashi uchun; multi-instance emas)
-CACHES = {
-    "default": {
-        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
-        "LOCATION": "altb-local",
+# --- cache (login/claim rate-limit ishlashi uchun)
+# REDIS_URL berilsa: barcha instansiyalar bitta rate-limit holatini ishlatadi
+# (distribyutlangan himoya). Berilmasa: eski xatti-harakat saqlanadi (lokal).
+# Katta payload bilan memory exhaustion himoyasi (middleware bilan bir xil qiymat).
+DATA_UPLOAD_MAX_MEMORY_SIZE = int(os.environ.get("ALTB_API_MAX_BODY", "262144"))
+FILE_UPLOAD_MAX_MEMORY_SIZE = DATA_UPLOAD_MAX_MEMORY_SIZE
+
+REDIS_URL = os.environ.get("REDIS_URL", "").strip()
+if REDIS_URL:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": REDIS_URL,
+            "OPTIONS": {"socket_connect_timeout": 2, "socket_timeout": 2},
+            "KEY_PREFIX": "altb",
+            "TIMEOUT": 300,
+        }
     }
+else:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "altb-local",
+        }
+    }
+
+
+# --- xavfsizlik audit logi (JSON, maxfiy qiymatlarsiz) ---
+# Render stdout'ga yoziladi; AUDIT_LOG_FILE berilsa qo'shimcha faylga ham.
+AUDIT_LOG_FILE = os.environ.get("AUDIT_LOG_FILE", "").strip()
+_AUDIT_HANDLERS = {
+    "audit_console": {
+        "class": "logging.StreamHandler",
+        "stream": "ext://sys.stdout",
+        "formatter": "altb_audit",
+    }
+}
+if AUDIT_LOG_FILE:
+    _AUDIT_HANDLERS["audit_file"] = {
+        "class": "logging.FileHandler",
+        "filename": AUDIT_LOG_FILE,
+        "formatter": "altb_audit",
+        "encoding": "utf-8",
+    }
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"altb_audit": {"format": "%(message)s"}},
+    "handlers": _AUDIT_HANDLERS,
+    "loggers": {
+        "security.audit": {
+            "handlers": list(_AUDIT_HANDLERS.keys()),
+            "level": "INFO",
+            "propagate": False,
+        }
+    },
 }
 
 

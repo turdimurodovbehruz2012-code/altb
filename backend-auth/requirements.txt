@@ -5,3 +5,4 @@ dj-database-url>=2.2
 psycopg[binary]>=3.2
 django-cors-headers>=4.4
 python-dotenv>=1.0
+redis>=5.0,<7

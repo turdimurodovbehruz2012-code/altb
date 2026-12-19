@@ -1,10 +1,13 @@
 """Kod tomonidagi lokal himoya qatlami (Cloudflare ishlatilmaydi)."""
+import os
 import re
 import time
 from urllib.parse import unquote
 
 from django.core.cache import cache
 from django.http import JsonResponse
+
+from . import auditlog
 
 try:
     from .netutil import client_ip
@@ -56,6 +59,8 @@ class ApiGuardMiddleware:
     )
     WINDOW = 600
     MAX_REQUESTS = 400
+    # Katta body bilan memory exhaustion qilishning oldini oladi (256 KB default).
+    MAX_BODY_BYTES = int(os.environ.get("ALTB_API_MAX_BODY", "262144"))
     RISK_BLOCK_SCORE = 60
     SCANNER_POINTS = 8
     MALICIOUS_UA_POINTS = 20
@@ -77,6 +82,17 @@ class ApiGuardMiddleware:
         if not path.startswith("/api/") or path == "/api/health/":
             return self._finish(request)
 
+        meta = getattr(request, "META", {}) or {}
+        try:
+            body_len = int(meta.get("CONTENT_LENGTH") or 0)
+        except (TypeError, ValueError):
+            body_len = 0
+        if body_len > self.MAX_BODY_BYTES:
+            auditlog.log_event("api_body_rejected", request=request,
+                               size=body_len, limit=self.MAX_BODY_BYTES)
+            resp = JsonResponse({"error": "Payload too large."}, status=413)
+            return self._finish(request, resp)
+
         ip = client_ip(request) or "unknown"
         bucket = int(time.time() // self.WINDOW)
         key = f"altb:api-guard:{ip}:{bucket}"
@@ -86,7 +102,6 @@ class ApiGuardMiddleware:
             p in (path, relative) or path.startswith(p) or relative.startswith(p)
             for p in self.SCANNER_PATHS
         )
-        meta = getattr(request, "META", {}) or {}
         ua = str(meta.get("HTTP_USER_AGENT") or "")
         query = str(meta.get("QUERY_STRING") or "")
         malicious_ua = bool(ua and self.MALICIOUS_UA_RE.search(ua))
@@ -118,12 +133,16 @@ class ApiGuardMiddleware:
             blocked = False  # fail-open: cache xatoligi xizmatni to'xtatmasin
 
         if blocked or malicious_ua:
+            auditlog.log_event("api_guard_blocked", request=request,
+                               reason="malicious_ua" if malicious_ua else "risk_or_flood")
             resp = JsonResponse(
                 {"error": "Too many requests. Please try again later."}, status=429
             )
             resp["Retry-After"] = str(self.WINDOW)
             return self._finish(request, resp)
         if scanner_hit or attack_hit:
+            auditlog.log_event("api_guard_probe", request=request,
+                               reason="scanner" if scanner_hit else "attack_pattern")
             resp = JsonResponse({"error": "Not found"}, status=404)
             resp["X-Robots-Tag"] = "noindex, nofollow"
             return self._finish(request, resp)

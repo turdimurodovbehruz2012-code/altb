@@ -23,6 +23,7 @@ from django.contrib.auth import get_user_model, login
 from django.utils import timezone
 
 from . import tokens
+from . import auditlog
 from .models import EmailVerificationCode, License, Referral, ReferredUser
 from .netutil import client_ip
 
@@ -58,6 +59,9 @@ def _ratelimit_hit(bucket, limit, window):
             cache.set(key, 1, window)
             return False
         if int(n) >= int(limit):
+            # Bucket ichida IP/email bo'lishi mumkin -> faqat tur qismini yozamiz.
+            auditlog.log_event("rate_limit_hit", kind=str(bucket).split(":", 1)[0],
+                               limit=int(limit), window=int(window))
             return True
         try:
             cache.incr(key)
@@ -65,7 +69,11 @@ def _ratelimit_hit(bucket, limit, window):
             cache.set(key, int(n) + 1, window)
         return False
     except Exception:
-        return _local_ratelimit_hit(key, limit, window)
+        if _local_ratelimit_hit(key, limit, window):
+            auditlog.log_event("rate_limit_hit", kind=str(bucket).split(":", 1)[0],
+                               limit=int(limit), window=int(window), fallback="local")
+            return True
+        return False
 
 
 def _no_store(resp):
@@ -244,12 +252,14 @@ def verify_code(request):
     )
 
     if not verification or not verification.is_valid():
+        auditlog.log_event("verify_code_rejected", request=request, reason="expired_or_missing")
         return _j({"error": "Code expired or not found. Request a new one."}, status=400)
 
     # Brute-force himoyasi: bitta kod uchun 5 tadan ko'p noto'g'ri urinish bo'lmasin.
     if verification.attempts >= 5:
         verification.is_used = True
         verification.save(update_fields=["is_used"])
+        auditlog.log_event("verify_code_blocked", request=request, attempts=5)
         return _j({"error": "Too many incorrect attempts. Request a new code."}, status=429)
 
     if not hmac.compare_digest(str(verification.code), str(code)):
@@ -260,10 +270,13 @@ def verify_code(request):
             verification.save(update_fields=["attempts", "is_used"])
         else:
             verification.save(update_fields=["attempts"])
+        auditlog.log_event("verify_code_failed", request=request,
+                           attempts=int(verification.attempts))
         return _j({"error": "Incorrect code."}, status=400)
 
     verification.is_used = True
     verification.save(update_fields=["is_used"])
+    auditlog.log_event("verify_code_success", request=request, email=email)
 
     return _j(establish_session(request, email, referral_code))
 
@@ -286,13 +299,12 @@ def google_auth(request):
     referral_code = (data.get("referral_code") or "").strip().upper()
 
     if not access_token:
+        auditlog.log_event("oauth_token_rejected", request=request, provider="google",
+                           reason="missing")
         return _j({"error": "Missing access token."}, status=400)
     if len(access_token) > 512:
-        return _j({"error": "Invalid token."}, status=400)
-    ip = get_client_ip(request)
-    if _ratelimit_hit(f"github:{ip or 'none'}", 30, 300):
-        return _j({"error": "Too many requests. Please try again later."}, status=429)
-    if len(access_token) > 512:
+        auditlog.log_event("oauth_token_rejected", request=request, provider="google",
+                           reason="oversized")
         return _j({"error": "Invalid token."}, status=400)
     ip = get_client_ip(request)
     if _ratelimit_hit(f"google:{ip or 'none'}", 30, 300):
@@ -376,16 +388,15 @@ def github_auth(request):
     referral_code = (data.get("referral_code") or "").strip().upper()
 
     if not access_token:
+        auditlog.log_event("oauth_token_rejected", request=request, provider="github",
+                           reason="missing")
         return _j({"error": "Missing access token."}, status=400)
     if len(access_token) > 512:
+        auditlog.log_event("oauth_token_rejected", request=request, provider="github",
+                           reason="oversized")
         return _j({"error": "Invalid token."}, status=400)
     ip = get_client_ip(request)
     if _ratelimit_hit(f"github:{ip or 'none'}", 30, 300):
-        return _j({"error": "Too many requests. Please try again later."}, status=429)
-    if len(access_token) > 512:
-        return _j({"error": "Invalid token."}, status=400)
-    ip = get_client_ip(request)
-    if _ratelimit_hit(f"google:{ip or 'none'}", 30, 300):
         return _j({"error": "Too many requests. Please try again later."}, status=429)
 
     try:

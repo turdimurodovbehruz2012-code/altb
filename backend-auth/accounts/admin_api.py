@@ -25,6 +25,7 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 
 from .mailer import send_mail
+from . import auditlog
 
 from .models import (
     License, MAX_BONUS_NAMES, PLAN_NAME_LIMITS, ReferredUser, Subdomain, TunnelAccount,
@@ -52,6 +53,7 @@ def _origin_denied(request):
         return None
     given = request.headers.get("X-Altb-Origin", "")
     if not hmac.compare_digest(given.encode("utf-8"), expected.encode("utf-8")):
+        auditlog.log_event("origin_rejected", request=request, surface="admin")
         return _j({"error": "Forbidden"}, status=403)
     return None
 
@@ -128,10 +130,9 @@ def login(request):
     window = int(getattr(settings, "ADMIN_LOGIN_WINDOW_SECONDS", 900) or 900)
     fails = int(cache.get(cache_key, 0) or 0)
     if fails >= max_fails:
-        resp = JsonResponse(
-            {"error": "Juda ko'p noto'g'ri urinish. 15 daqiqadan keyin qayta urinib ko'ring."},
-            status=429,
-        )
+        auditlog.log_event("admin_login_blocked", request=request, fails=int(fails))
+        resp = _j({"error": "Juda ko'p noto'g'ri urinish. 15 daqiqadan keyin qayta urinib ko'ring."},
+                  status=429)
         resp["Retry-After"] = str(window)
         return resp
 
@@ -156,9 +157,13 @@ def login(request):
             pass
         time.sleep(0.35)  # brute-force'ni sekinlashtirish
         # Parol va kod farqi oshkor qilinmaydi (password oracle bo'lmasin).
+        auditlog.log_event("admin_login_failed", request=request,
+                           password_ok=bool(password_ok), totp_ok=bool(totp_ok),
+                           totp_required=bool(totp_secret), fails=int(fails) + 1)
         return _j({"error": "Parol yoki tasdiqlash kodi noto'g'ri.",
                              "totp_required": bool(totp_secret)}, status=403)
 
+    auditlog.log_event("admin_login_success", request=request, totp_used=bool(totp_secret))
     try:
         cache.delete(cache_key)
     except Exception:
