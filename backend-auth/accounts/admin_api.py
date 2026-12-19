@@ -636,6 +636,10 @@ def panel(request):
     resp["X-Frame-Options"] = "DENY"
     resp["X-Content-Type-Options"] = "nosniff"
     resp["Referrer-Policy"] = "no-referrer"
+    resp["Cross-Origin-Opener-Policy"] = "same-origin"
+    resp["Cross-Origin-Resource-Policy"] = "same-origin"
+    resp["X-Permitted-Cross-Domain-Policies"] = "none"
+    resp["X-Robots-Tag"] = "noindex, nofollow"
     resp["Content-Security-Policy"] = _panel_csp(html)
     resp["X-Robots-Tag"] = "noindex"
     resp["Referrer-Policy"] = "no-referrer"
