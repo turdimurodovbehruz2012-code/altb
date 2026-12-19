@@ -365,12 +365,28 @@
       } catch (e) { rOut.textContent = e.message; }
     }
 
+    const sec = d.security || {};
+    const mark = (v, good=true) => chip((good?!!v:!v) ? "green":"warn", (good?!!v:!v) ? "Yoqilgan":"O'chik");
+    const secCard = h("div", { class: "card", style: "margin-top:14px" },
+      h("h3", null, "Xavfsizlik holati"),
+      h("p", { class: "sub", style: "margin:0 0 10px" }, "Faqat sozlama holati, maxfiy qiymatlar ko'rsatilmaydi."),
+      h("div", { class: "chips" },
+        h("span", null, "Origin secret: "), mark(sec.origin_secret),
+        h("span", null, "Relay HMAC majburiy: "), mark(sec.relay_signature_required),
+        h("span", null, "Admin 2FA: "), mark(sec.admin_totp_enabled),
+        h("span", null, "HTTPS redirect: "), mark(sec.https_redirect),
+        h("span", null, "Secure cookies: "), mark(sec.secure_cookies),
+        h("span", null, "HSTS: "), mark((sec.hsts_seconds||0) > 0),
+        h("span", null, "DEBUG: "), mark(sec.debug, false)
+      )
+    );
     root.replaceChildren(
       head("Umumiy", "Bu yerdagi ma'lumotlar backenddan jonli olinadi.", h("button", { class: "btn", onclick: () => openGrant("") }, "Litsenziya berish")),
       h("div", { class: "stats" }, stat("Jami foydalanuvchilar", d.users_total), stat("7 kunda yangi", d.users_last_7d), stat("Faol Pro", d.licenses_active.pro || 0), stat("Faol Team", d.licenses_active.team || 0)),
       h("div", { class: "card" }, h("h3", null, "Yangi foydalanuvchilar, oxirgi 14 kun"), chart),
       h("div", { class: "card" }, h("h3", null, "Manba bo'yicha faol litsenziyalar"),
         h("div", { class: "chips" }, chip("", "To'langan yoki boshqa: " + src.paid_or_other), chip("", "Bepul sinov: " + src.free_trial), chip("", "Taklif mukofoti: " + src.referral_reward), chip("", "Ishlatilgan takliflar: " + d.referrals_total))),
+      secCard,
       h("h3", { style: "margin:20px 0 10px;font-size:15px" }, "Keyingi 7 kunda tugaydiganlar"), expiring,
       h("div", { class: "card", style: "margin-top:14px" }, h("h3", null, "Yangilanish eslatmalari"),
         h("div", { class: "row" }, rDays, h("button", { class: "btn ghost", id: "remPreview", onclick: () => runReminders(true) }, "Ko'rish"), h("button", { class: "btn", id: "remSend", onclick: () => runReminders(false) }, "Hozir yuborish")), rOut));

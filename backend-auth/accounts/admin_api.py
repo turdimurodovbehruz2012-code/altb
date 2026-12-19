@@ -312,6 +312,15 @@ def overview(request):
             expiring.append(l)
     expiring.sort(key=lambda l: l.expires_at)
 
+    security = {
+        "origin_secret": bool(getattr(settings, "ORIGIN_SECRET", "")),
+        "relay_signature_required": bool(getattr(settings, "RELAY_REQUIRE_SIGNATURE", False)),
+        "admin_totp_enabled": bool(getattr(settings, "ADMIN_TOTP_SECRET", "")),
+        "https_redirect": bool(getattr(settings, "SECURE_SSL_REDIRECT", False)),
+        "hsts_seconds": int(getattr(settings, "SECURE_HSTS_SECONDS", 0) or 0),
+        "secure_cookies": bool(getattr(settings, "SESSION_COOKIE_SECURE", False) and getattr(settings, "CSRF_COOKIE_SECURE", False)),
+        "debug": bool(getattr(settings, "DEBUG", False)),
+    }
     return JsonResponse({
         "users_total": User.objects.count(),
         "users_last_7d": sum(per_day[d] for d in days[-7:]),
@@ -319,6 +328,7 @@ def overview(request):
         "licenses_active": plans, "licenses_by_source": sources,
         "expiring_7d": [_lic(l, now) for l in expiring[:20]],
         "referrals_total": ReferredUser.objects.count(),
+        "security": security,
     })
 
 

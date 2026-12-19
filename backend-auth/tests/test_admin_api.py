@@ -46,7 +46,10 @@ with mock.patch.object(A, "timezone", CLOCK), mock.patch.object(A, "License", Fa
     assert d["licenses_active"] == {"pro": 3, "team": 1}
     assert d["licenses_by_source"] == {"paid_or_other": 2, "free_trial": 1, "referral_reward": 1}
     assert [x["email"] for x in d["expiring_7d"]] == ["f@x.co", "b@x.co"] and d["referrals_total"] == 4
-    print("3 overview: users, 14-day signups, active plans, sources, expiring    OK")
+    sec = d["security"]
+    assert sec["admin_totp_enabled"] is False and sec["debug"] is False
+    assert "origin_secret" in sec and "relay_signature_required" in sec and "hsts_seconds" in sec
+    print("3 overview: users, 14-day signups, active plans, sources, expiring + security    OK")
 
     # 4 users
     reset()
@@ -144,6 +147,9 @@ with mock.patch.object(A, "timezone", CLOCK), mock.patch.object(A, "License", Fa
     r = A.panel(req(key=None))
     assert r.status_code == 200 and b"ALTB Admin" in r.content
     assert "no-store" in r.headers["Cache-Control"] and r.headers["X-Robots-Tag"] == "noindex"
+    assert r.headers["X-Frame-Options"] == "DENY"
+    assert r.headers["X-Content-Type-Options"] == "nosniff"
+    assert "frame-ancestors 'none'" in r.headers["Content-Security-Policy"]
     with mock.patch.object(A, "PANEL_PATH", "/nonexistent/index.html"): assert A.panel(req()).status_code == 404
     print("10 panel page served without a key, no-store + noindex; missing file 404   OK")
 
