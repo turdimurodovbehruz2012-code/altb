@@ -2155,9 +2155,15 @@ handle("export-requests", async () => {
 
   if (canceled || !filePath) return { exported: false };
 
+  const csvCell = (v) => {
+    let s = String(v ?? "");
+    // Excel formula injection himoyasi: = + - @ bilan boshlansa ' prefiksi.
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return '"' + s.replace(/"/g, '""') + '"';
+  };
   const header = "timestamp,tunnelId,method,path,status,duration_ms\n";
   const rows = allRequests
-    .map((r) => [new Date(r.timestamp).toISOString(), r.tunnelId, r.method, JSON.stringify(r.path), r.status, r.duration].join(","))
+    .map((r) => [new Date(r.timestamp).toISOString(), r.tunnelId, r.method, r.path, r.status, r.duration].map(csvCell).join(","))
     .join("\n");
 
   fs.writeFileSync(filePath, header + rows, "utf-8");
