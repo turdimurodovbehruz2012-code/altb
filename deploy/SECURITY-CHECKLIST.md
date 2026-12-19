@@ -104,9 +104,10 @@ Domen boshqaruv panelida qo'shing:
 Relay backendga har so'rovda `X-Altb-Timestamp` + `X-Altb-Signature` yuboradi:
 `HMAC-SHA256(RELAY_API_KEY, "ts.METHOD./api/path.body")`. Vaxt derazasi ±300 s.
 - [ ] Kod tayyor: relay imzolaydi, backend imzoni tasdiqlaydi (imzo bo'lsa).
-- [ ] **Rollout tartibi:** avval backend + relay'ni yangilang (relay imzolaydi, backend tekshiradi),
-      keyin ixtiyoriy ravishda backend env'ga `RELAY_REQUIRE_SIGNATURE=true` qo'ying —
-      shunda imzosiz so'rovlar ham rad etiladi. Bu eski relay bilan moslikni saqlaydi.
+- [ ] **Rollout tartibi (muhim):** yangi relay imzoga `X-Altb-Nonce` qo'shadi. **Avval backend'ni,
+      keyin relay'ni joylashtiring** — aks holda eski backend yangi imzoni rad etadi (403).
+      Yangi backend eski relay'ning nonce'siz imzosini ham qabul qiladi (backward-compatible).
+      Keyin ixtiyoriy ravishda `RELAY_REQUIRE_SIGNATURE=true` qo'ying — imzosiz so'rovlar ham rad etiladi.
 - [ ] Kalit `RELAY_API_KEY` ikki servisda bir xil bo'lishi shart (rotatsiya qilingach yangilang).
 
 ## 5c) Audit log va distribyutlangan rate-limit (kod tayyor)
