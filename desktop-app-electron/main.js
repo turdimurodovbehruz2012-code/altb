@@ -1763,7 +1763,7 @@ handle("request-system-access", async () => {
     const binPath = await ensureCloudflared();
     // cloudflared borligini va ishga tushirish mumkinligini tekshiramiz
     return new Promise((resolve) => {
-      const test = spawn(binPath, ["--version"]);
+      const test = spawn(binPath, ["--version"], { windowsHide: true });
       test.on("error", () => resolve(false));
       test.on("exit", (code) => {
         store.set("systemAccessGranted", code === 0);
@@ -1950,7 +1950,8 @@ function startQuickTunnel(binPath, port, proxyPort, tunnelId, proxyServer) {
     // MAHALLIY PROXY'ga ulanadi — shu orqali so'rovlarni ko'ramiz va
     // Host sarlavhasini to'g'rilaymiz.
     const args = ["tunnel", "--url", `http://127.0.0.1:${proxyPort}`];
-    const proc = spawn(binPath, args);
+    // Windows'da cloudflared konsoli o'z-o'zidan ochilmasligi uchun windowsHide.
+    const proc = spawn(binPath, args, { windowsHide: true });
 
     let resolved = false;
     const timeout = setTimeout(() => {
@@ -2026,6 +2027,7 @@ handle("cloudflare-login", async () => {
     // Bu brauzerda Cloudflare login sahifasini ochadi. Foydalanuvchi
     // hisobiga kirib, qaysi domenga ruxsat berishini tanlaydi.
     const proc = spawn(binPath, ["tunnel", "--config", path.join(configDir, "config.yml"), "login"], {
+      windowsHide: true,
       env: { ...process.env, TUNNEL_ORIGIN_CERT: path.join(configDir, "cert.pem") },
     });
 
@@ -2056,7 +2058,7 @@ function startNamedTunnel(binPath, port, proxyPort, hostname, tunnelId, proxySer
 
   function run(args) {
     return new Promise((resolve, reject) => {
-      const proc = spawn(binPath, args, { env });
+      const proc = spawn(binPath, args, { env, windowsHide: true });
       let output = "";
       proc.stdout.on("data", (d) => { output += d.toString(); });
       proc.stderr.on("data", (d) => { output += d.toString(); });
@@ -2077,7 +2079,7 @@ function startNamedTunnel(binPath, port, proxyPort, hostname, tunnelId, proxySer
       // cloudflared endi proxy portiga ulanadi, foydalanuvchi portiga emas
       const proc = spawn(binPath, [
         "tunnel", "--url", `http://127.0.0.1:${proxyPort}`, "run", tunnelName,
-      ], { env });
+      ], { env, windowsHide: true });
 
       let settled = false;
       const timeout = setTimeout(async () => {
