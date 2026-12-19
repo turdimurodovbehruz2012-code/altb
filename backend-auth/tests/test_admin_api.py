@@ -143,7 +143,7 @@ with mock.patch.object(A, "timezone", CLOCK), mock.patch.object(A, "License", Fa
     # 10 panel page: public HTML, never cached, not indexed; missing file -> 404
     r = A.panel(req(key=None))
     assert r.status_code == 200 and b"ALTB Admin" in r.content
-    assert r.headers["Cache-Control"] == "no-store" and r.headers["X-Robots-Tag"] == "noindex"
+    assert "no-store" in r.headers["Cache-Control"] and r.headers["X-Robots-Tag"] == "noindex"
     with mock.patch.object(A, "PANEL_PATH", "/nonexistent/index.html"): assert A.panel(req()).status_code == 404
     print("10 panel page served without a key, no-store + noindex; missing file 404   OK")
 

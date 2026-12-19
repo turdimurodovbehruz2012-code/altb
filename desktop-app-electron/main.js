@@ -2213,21 +2213,45 @@ handle("replay-request", async (event, { requestId }) => {
   const { tunnel, entry } = found;
 
   if (!tunnel.proxyPort) throw new Error("This tunnel type doesn't support replay.");
+  if (tunnel.ownerId !== "local") throw new Error("Replay is only available for local tunnels.");
 
+  const method = String(entry.method || "GET").toUpperCase();
+  const allowedMethods = new Set(["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]);
+  if (!allowedMethods.has(method)) throw new Error("Replay method is not allowed.");
+
+  const path = typeof entry.path === "string" && entry.path.startsWith("/") && !entry.path.startsWith("//")
+    ? entry.path.slice(0, 8192)
+    : "/";
   const bodyBuffer = Buffer.from(entry.requestBody || "", "base64");
+  if (bodyBuffer.length > 2 * 1024 * 1024) throw new Error("Replay body is too large.");
+
+  // Hop-by-hop / host / content-length headerlarini olib tashlaymiz: yangi so'rov toza bo'lsin.
+  const blocked = new Set(["host", "connection", "content-length", "transfer-encoding", "upgrade", "proxy-connection", "keep-alive"]);
+  const safeHeaders = {};
+  for (const [k, v] of Object.entries(entry.requestHeaders || {})) {
+    const key = String(k || "").toLowerCase();
+    if (!key || blocked.has(key) || key.startsWith("sec-") || key.startsWith("proxy-")) continue;
+    if (typeof v === "string") safeHeaders[key] = v.slice(0, 8192);
+    else if (Array.isArray(v)) safeHeaders[key] = v.filter((x) => typeof x === "string").slice(0, 20).map((x) => x.slice(0, 8192));
+  }
 
   return new Promise((resolve, reject) => {
     const replayReq = http.request(
       {
         hostname: "127.0.0.1",
         port: tunnel.proxyPort, // aynan shu tunnel'ning mahalliy proxy portiga qayta yuboriladi
-        path: entry.path,
-        method: entry.method,
-        headers: entry.requestHeaders,
+        path,
+        method,
+        headers: safeHeaders,
+        timeout: 15000,
       },
       (res) => {
         const chunks = [];
-        res.on("data", (c) => chunks.push(c));
+        let total = 0;
+        res.on("data", (c) => {
+          total += c.length;
+          if (total <= 256 * 1024) chunks.push(c);
+        });
         res.on("end", () => {
           resolve({
             status: res.statusCode,
@@ -2237,8 +2261,9 @@ handle("replay-request", async (event, { requestId }) => {
         });
       }
     );
+    replayReq.on("timeout", () => replayReq.destroy(new Error("Replay timed out")));
     replayReq.on("error", (err) => reject(new Error("Replay failed: " + err.message)));
-    replayReq.write(bodyBuffer);
+    if (bodyBuffer.length) replayReq.write(bodyBuffer);
     replayReq.end();
   });
 });

@@ -67,13 +67,27 @@ def _ratelimit_hit(bucket, limit, window):
     except Exception:
         return _local_ratelimit_hit(key, limit, window)
 
+
+def _no_store(resp):
+    try:
+        resp["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        resp["Pragma"] = "no-cache"
+        resp["Vary"] = "Origin"
+    except Exception:
+        pass
+    return resp
+
+
+def _j(data, status=200):
+    return _no_store(JsonResponse(data, status=status))
+
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 logger = logging.getLogger(__name__)
 
 
 def health(request):
     """Render health-check / keep-warm ping. Ataylab bazaga murojaat qilmaydi."""
-    return JsonResponse({"ok": True})
+    return _j({"ok": True})
 
 
 def get_client_ip(request):
@@ -87,7 +101,7 @@ def _origin_denied(request):
         return None
     given = request.headers.get("X-Altb-Origin", "")
     if not hmac.compare_digest(given.encode("utf-8"), expected.encode("utf-8")):
-        return JsonResponse({"error": "Forbidden"}, status=403)
+        return _j({"error": "Forbidden"}, status=403)
     return None
 
 
@@ -97,17 +111,17 @@ def send_code(request):
     try:
         data = json.loads(request.body)
     except json.JSONDecodeError:
-        return JsonResponse({"error": "Invalid request"}, status=400)
+        return _j({"error": "Invalid request"}, status=400)
 
     email = (data.get("email") or "").strip().lower()
     ip = get_client_ip(request)
     if _ratelimit_hit(f"sendcode:{ip or 'none'}", 20, 600):
-        return JsonResponse({"error": "Too many requests. Please try again later."}, status=429)
+        return _j({"error": "Too many requests. Please try again later."}, status=429)
     if _ratelimit_hit(f"sendcode-email:{email or 'none'}", 5, 600):
-        return JsonResponse({"error": "Too many code requests for this email. Please try again later."}, status=429)
+        return _j({"error": "Too many code requests for this email. Please try again later."}, status=429)
 
     if not EMAIL_RE.match(email) or len(email) > 254:
-        return JsonResponse({"error": "Enter a valid email address."}, status=400)
+        return _j({"error": "Enter a valid email address."}, status=400)
 
     # XAVFSIZLIK: SMTP sozlanmagan bo'lsa, email-kod bilan kirish faqat
     # demo allowlist'idagi emaillarga ishlaydi. Boshqalarga aniq xabar
@@ -117,24 +131,21 @@ def send_code(request):
     # Demo fallback faqat aniq allowlist bilan (fail-closed). Kod API javobida qaytarilmaydi.
     demo_allowed = getattr(settings, "ALTB_DEMO_CODE", False) and email in demo_emails
     if not smtp_ready and not demo_allowed:
-        return JsonResponse(
-            {"error": "Email login isn't configured yet. Please sign in with Google."},
-            status=403,
-        )
+        return _j({"error": "Email login isn't configured yet. Please sign in with Google."}, status=403)
 
     # 1) Bir email 1 daqiqada faqat 1 marta kod so'rashi mumkin
     recent = EmailVerificationCode.objects.filter(
         email=email, created_at__gte=timezone.now() - timezone.timedelta(seconds=60)
     ).exists()
     if recent:
-        return JsonResponse({"error": "Please wait a minute before requesting another code."}, status=429)
+        return _j({"error": "Please wait a minute before requesting another code."}, status=429)
 
     # 2) Bir email — kuniga ko'pi bilan 10 marta (uzoq muddatli spam'ning oldini olish)
     daily_email_count = EmailVerificationCode.objects.filter(
         email=email, created_at__gte=timezone.now() - timezone.timedelta(hours=24)
     ).count()
     if daily_email_count >= 10:
-        return JsonResponse({"error": "Too many requests for this email today. Try again tomorrow."}, status=429)
+        return _j({"error": "Too many requests for this email today. Try again tomorrow."}, status=429)
 
     # 3) Bitta IP — soatiga ko'pi bilan 15 marta (turli soxta email'lar bilan spam qilishning oldini olish)
     if ip:
@@ -142,7 +153,7 @@ def send_code(request):
             ip_address=ip, created_at__gte=timezone.now() - timezone.timedelta(hours=1)
         ).count()
         if hourly_ip_count >= 15:
-            return JsonResponse({"error": "Too many requests from this network. Please try again later."}, status=429)
+            return _j({"error": "Too many requests from this network. Please try again later."}, status=429)
 
     verification = EmailVerificationCode.create_for_email(email, ip_address=ip)
 
@@ -161,10 +172,7 @@ def send_code(request):
     except Exception as exc:  # SMTP o'chgan/parol xato — 500 emas, tushunarli JSON qaytaramiz
         logger.warning("send-code SMTP failure for %s: %s", email, exc)
         verification.delete()  # kod yuborilmadi — 60 soniyalik limitni ham band qilmaymiz
-        return JsonResponse(
-            {"error": "Couldn't send the email. Please try again in a minute."},
-            status=502,
-        )
+        return _j({"error": "Couldn't send the email. Please try again in a minute."}, status=502)
 
     payload = {"status": "sent"}
     # XAVFSIZLIK: kod API javobida HECH QACHON qaytarilmaydi.
@@ -177,7 +185,7 @@ def send_code(request):
         and getattr(settings, "DEBUG", False)
     ):
         logger.warning("ALTB DEMO CODE for %s: %s (DEBUG only)", email, verification.code)
-    return JsonResponse(payload)
+    return _j(payload)
 
 
 @csrf_exempt
@@ -217,16 +225,16 @@ def verify_code(request):
     try:
         data = json.loads(request.body)
     except json.JSONDecodeError:
-        return JsonResponse({"error": "Invalid request"}, status=400)
+        return _j({"error": "Invalid request"}, status=400)
 
     email = (data.get("email") or "").strip().lower()
     code = (data.get("code") or "").strip()
     referral_code = (data.get("referral_code") or "").strip().upper()
     ip = get_client_ip(request)
     if _ratelimit_hit(f"verify:{ip or 'none'}", 40, 600):
-        return JsonResponse({"error": "Too many attempts. Please try again later."}, status=429)
+        return _j({"error": "Too many attempts. Please try again later."}, status=429)
     if len(email) > 254 or len(code) > 16 or len(referral_code) > 32:
-        return JsonResponse({"error": "Invalid request."}, status=400)
+        return _j({"error": "Invalid request."}, status=400)
 
     verification = (
         EmailVerificationCode.objects
@@ -236,13 +244,13 @@ def verify_code(request):
     )
 
     if not verification or not verification.is_valid():
-        return JsonResponse({"error": "Code expired or not found. Request a new one."}, status=400)
+        return _j({"error": "Code expired or not found. Request a new one."}, status=400)
 
     # Brute-force himoyasi: bitta kod uchun 5 tadan ko'p noto'g'ri urinish bo'lmasin.
     if verification.attempts >= 5:
         verification.is_used = True
         verification.save(update_fields=["is_used"])
-        return JsonResponse({"error": "Too many incorrect attempts. Request a new code."}, status=429)
+        return _j({"error": "Too many incorrect attempts. Request a new code."}, status=429)
 
     if not hmac.compare_digest(str(verification.code), str(code)):
         verification.attempts += 1
@@ -252,12 +260,12 @@ def verify_code(request):
             verification.save(update_fields=["attempts", "is_used"])
         else:
             verification.save(update_fields=["attempts"])
-        return JsonResponse({"error": "Incorrect code."}, status=400)
+        return _j({"error": "Incorrect code."}, status=400)
 
     verification.is_used = True
     verification.save(update_fields=["is_used"])
 
-    return JsonResponse(establish_session(request, email, referral_code))
+    return _j(establish_session(request, email, referral_code))
 
 
 @csrf_exempt
@@ -272,28 +280,28 @@ def google_auth(request):
     try:
         data = json.loads(request.body)
     except json.JSONDecodeError:
-        return JsonResponse({"error": "Invalid request"}, status=400)
+        return _j({"error": "Invalid request"}, status=400)
 
     access_token = (data.get("access_token") or "").strip()
     referral_code = (data.get("referral_code") or "").strip().upper()
 
     if not access_token:
-        return JsonResponse({"error": "Missing access token."}, status=400)
+        return _j({"error": "Missing access token."}, status=400)
     if len(access_token) > 512:
-        return JsonResponse({"error": "Invalid token."}, status=400)
+        return _j({"error": "Invalid token."}, status=400)
     ip = get_client_ip(request)
     if _ratelimit_hit(f"github:{ip or 'none'}", 30, 300):
-        return JsonResponse({"error": "Too many requests. Please try again later."}, status=429)
+        return _j({"error": "Too many requests. Please try again later."}, status=429)
     if len(access_token) > 512:
-        return JsonResponse({"error": "Invalid token."}, status=400)
+        return _j({"error": "Invalid token."}, status=400)
     ip = get_client_ip(request)
     if _ratelimit_hit(f"google:{ip or 'none'}", 30, 300):
-        return JsonResponse({"error": "Too many requests. Please try again later."}, status=429)
+        return _j({"error": "Too many requests. Please try again later."}, status=429)
 
     expected_client_id = getattr(settings, "GOOGLE_CLIENT_ID", None)
     if not expected_client_id:
         # Fail-closed: kalit sozlanmagan bo'lsa, hech kimni kiritmaymiz
-        return JsonResponse({"error": "Server misconfigured: GOOGLE_CLIENT_ID not set."}, status=500)
+        return _j({"error": "Server misconfigured: GOOGLE_CLIENT_ID not set."}, status=500)
 
     def truthy(v):
         return str(v).lower() == "true"
@@ -308,13 +316,13 @@ def google_auth(request):
         )
         token_data = json.loads(urllib.request.urlopen(tokeninfo_req, timeout=8).read().decode("utf-8"))
     except Exception:
-        return JsonResponse({"error": "Couldn't verify this token with Google."}, status=401)
+        return _j({"error": "Couldn't verify this token with Google."}, status=401)
 
     if token_data.get("aud") != expected_client_id:
-        return JsonResponse({"error": "This token wasn't issued for ALTB."}, status=401)
+        return _j({"error": "This token wasn't issued for ALTB."}, status=401)
 
     if not token_data.get("email") or not truthy(token_data.get("email_verified")):
-        return JsonResponse({"error": "Google account has no verified email."}, status=401)
+        return _j({"error": "Google account has no verified email."}, status=401)
 
     # 2) Ism va rasm uchun profilni olamiz (token header'da — URL'da emas, log'ga tushmasligi uchun)
     google_data = {}
@@ -331,7 +339,7 @@ def google_auth(request):
     result = establish_session(request, email, referral_code)
     result["name"] = google_data.get("name", "")
     result["picture"] = google_data.get("picture", "")
-    return JsonResponse(result)
+    return _j(result)
 
 
 GITHUB_API = "https://api.github.com"
@@ -362,33 +370,33 @@ def github_auth(request):
     try:
         data = json.loads(request.body)
     except json.JSONDecodeError:
-        return JsonResponse({"error": "Invalid request"}, status=400)
+        return _j({"error": "Invalid request"}, status=400)
 
     access_token = (data.get("access_token") or "").strip()
     referral_code = (data.get("referral_code") or "").strip().upper()
 
     if not access_token:
-        return JsonResponse({"error": "Missing access token."}, status=400)
+        return _j({"error": "Missing access token."}, status=400)
     if len(access_token) > 512:
-        return JsonResponse({"error": "Invalid token."}, status=400)
+        return _j({"error": "Invalid token."}, status=400)
     ip = get_client_ip(request)
     if _ratelimit_hit(f"github:{ip or 'none'}", 30, 300):
-        return JsonResponse({"error": "Too many requests. Please try again later."}, status=429)
+        return _j({"error": "Too many requests. Please try again later."}, status=429)
     if len(access_token) > 512:
-        return JsonResponse({"error": "Invalid token."}, status=400)
+        return _j({"error": "Invalid token."}, status=400)
     ip = get_client_ip(request)
     if _ratelimit_hit(f"google:{ip or 'none'}", 30, 300):
-        return JsonResponse({"error": "Too many requests. Please try again later."}, status=429)
+        return _j({"error": "Too many requests. Please try again later."}, status=429)
 
     try:
         profile = _github_get("/user", access_token)
     except Exception:
-        return JsonResponse({"error": "Couldn't verify this token with GitHub."}, status=401)
+        return _j({"error": "Couldn't verify this token with GitHub."}, status=401)
 
     try:
         emails = _github_get("/user/emails", access_token)
     except Exception:
-        return JsonResponse({
+        return _j({
             "error": "Couldn't read your GitHub email. Sign in again and allow email access."
         }, status=401)
 
@@ -403,13 +411,13 @@ def github_auth(request):
             pick = item
 
     if not pick:
-        return JsonResponse({"error": "GitHub account has no verified email."}, status=401)
+        return _j({"error": "GitHub account has no verified email."}, status=401)
 
     email = pick["email"].strip().lower()
     result = establish_session(request, email, referral_code)
     result["name"] = profile.get("name") or profile.get("login") or ""
     result["picture"] = profile.get("avatar_url") or ""
-    return JsonResponse(result)
+    return _j(result)
 
 
 # =====================================================================
@@ -424,39 +432,32 @@ def activate_license(request):
     try:
         data = json.loads(request.body)
     except json.JSONDecodeError:
-        return JsonResponse({"error": "Invalid request"}, status=400)
+        return _j({"error": "Invalid request"}, status=400)
 
     key = (data.get("key") or "").strip().upper()
     device_id = (data.get("device_id") or "").strip()
     ip = get_client_ip(request)
     if _ratelimit_hit(f"lic-act:{ip or 'none'}", 60, 600):
-        return JsonResponse({"error": "Too many requests. Please try again later."}, status=429)
+        return _j({"error": "Too many requests. Please try again later."}, status=429)
     if len(key) > 64 or len(device_id) > 128:
-        return JsonResponse({"error": "Invalid request."}, status=400)
+        return _j({"error": "Invalid request."}, status=400)
 
     try:
         license_obj = License.objects.get(key=key)
     except License.DoesNotExist:
-        return JsonResponse({"error": "License key not found."}, status=404)
+        return _j({"error": "License key not found."}, status=404)
 
     if not license_obj.is_valid():
-        return JsonResponse({"error": "This license has expired or was revoked."}, status=403)
+        return _j({"error": "This license has expired or was revoked."}, status=403)
 
     if not license_obj.activated_device_id:
         license_obj.activated_device_id = device_id
         license_obj.activated_at = timezone.now()
         license_obj.save(update_fields=["activated_device_id", "activated_at"])
     elif license_obj.activated_device_id != device_id:
-        return JsonResponse({
-            "error": "This license is already activated on another device."
-        }, status=403)
+        return _j({"error": "This license is already activated on another device."}, status=403)
 
-    return JsonResponse({
-        "status": "activated",
-        "plan": license_obj.plan,
-        "tunnel_limit": license_obj.tunnel_limit(),
-        "expires_at": license_obj.expires_at.isoformat(),
-    })
+    return _j({"status": "activated", "plan": license_obj.plan, "tunnel_limit": license_obj.tunnel_limit(), "expires_at": license_obj.expires_at.isoformat()})
 
 
 @csrf_exempt
@@ -474,33 +475,28 @@ def license_mine(request):
     try:
         data = json.loads(request.body)
     except json.JSONDecodeError:
-        return JsonResponse({"error": "Invalid request"}, status=400)
+        return _j({"error": "Invalid request"}, status=400)
 
     ip = get_client_ip(request)
     if _ratelimit_hit(f"lic-mine:{ip or 'none'}", 120, 600):
-        return JsonResponse({"error": "Too many requests. Please try again later."}, status=429)
+        return _j({"error": "Too many requests. Please try again later."}, status=429)
 
     raw_token = (data.get("token") or "")
     if len(raw_token) > 2048:
-        return JsonResponse({"error": "Invalid request."}, status=400)
+        return _j({"error": "Invalid request."}, status=400)
     try:
         email = tokens.read_token(raw_token, settings.SECRET_KEY)
     except tokens.TokenError:
-        return JsonResponse({"error": "Your session expired. Please sign in again.", "code": "invalid_token"}, status=401)
+        return _j({"error": "Your session expired. Please sign in again.", "code": "invalid_token"}, status=401)
 
     fresh_token = tokens.make_token(email, settings.SECRET_KEY)   # faol foydalanuvchi qayta kirmaydi
     rank = {"team": 2, "pro": 1}
     valid = [l for l in License.objects.filter(email__iexact=email, is_active=True) if l.is_valid()]
     if not valid:
-        return JsonResponse({"license": None, "token": fresh_token})
+        return _j({"license": None, "token": fresh_token})
 
     best = max(valid, key=lambda l: (rank.get(l.plan, 0), l.expires_at))
-    return JsonResponse({"license": {
-        "key": best.key,
-        "plan": best.plan,
-        "tunnel_limit": best.tunnel_limit(),
-        "expires_at": best.expires_at.isoformat(),
-    }, "token": fresh_token})
+    return _j({"license": {"key": best.key, "plan": best.plan, "tunnel_limit": best.tunnel_limit(), "expires_at": best.expires_at.isoformat()}, "token": fresh_token})
 
 
 @csrf_exempt
@@ -515,26 +511,26 @@ def license_deactivate(request):
     try:
         data = json.loads(request.body)
     except json.JSONDecodeError:
-        return JsonResponse({"error": "Invalid request"}, status=400)
+        return _j({"error": "Invalid request"}, status=400)
 
     key = (data.get("key") or "").strip().upper()
     device_id = (data.get("device_id") or "").strip()
     ip = get_client_ip(request)
     if _ratelimit_hit(f"lic-deact:{ip or 'none'}", 60, 600):
-        return JsonResponse({"error": "Too many requests. Please try again later."}, status=429)
+        return _j({"error": "Too many requests. Please try again later."}, status=429)
     if len(key) > 64 or len(device_id) > 128:
-        return JsonResponse({"error": "Invalid request."}, status=400)
+        return _j({"error": "Invalid request."}, status=400)
     try:
         license_obj = License.objects.get(key=key)
     except License.DoesNotExist:
-        return JsonResponse({"error": "License key not found."}, status=404)
+        return _j({"error": "License key not found."}, status=404)
 
     if license_obj.activated_device_id and license_obj.activated_device_id != device_id:
-        return JsonResponse({"error": "This license is activated on a different device."}, status=403)
+        return _j({"error": "This license is activated on a different device."}, status=403)
 
     license_obj.activated_device_id = None
     license_obj.save(update_fields=["activated_device_id"])
-    return JsonResponse({"ok": True})
+    return _j({"ok": True})
 
 
 @csrf_exempt
@@ -543,24 +539,24 @@ def license_status(request):
     try:
         data = json.loads(request.body)
     except json.JSONDecodeError:
-        return JsonResponse({"error": "Invalid request"}, status=400)
+        return _j({"error": "Invalid request"}, status=400)
 
     key = (data.get("key") or "").strip().upper()
     ip = get_client_ip(request)
     if _ratelimit_hit(f"lic-status:{ip or 'none'}", 120, 600):
-        return JsonResponse({"valid": False, "plan": "free", "tunnel_limit": 1, "error": "rate_limited"}, status=429)
+        return _j({"valid": False, "plan": "free", "tunnel_limit": 1, "error": "rate_limited"}, status=429)
     if len(key) > 64:
-        return JsonResponse({"valid": False, "plan": "free", "tunnel_limit": 1})
+        return _j({"valid": False, "plan": "free", "tunnel_limit": 1})
 
     try:
         license_obj = License.objects.get(key=key)
     except License.DoesNotExist:
-        return JsonResponse({"valid": False, "plan": "free", "tunnel_limit": 1})
+        return _j({"valid": False, "plan": "free", "tunnel_limit": 1})
 
     if not license_obj.is_valid():
-        return JsonResponse({"valid": False, "plan": "free", "tunnel_limit": 1})
+        return _j({"valid": False, "plan": "free", "tunnel_limit": 1})
 
-    return JsonResponse({
+    return _j({
         "valid": True,
         "plan": license_obj.plan,
         "tunnel_limit": license_obj.tunnel_limit(),
@@ -588,18 +584,18 @@ def generate_license(request):
 
     if not expected_key:
         # Agar ADMIN_API_KEY sozlanmagan bo'lsa, xavfsizlik uchun butunlay rad etamiz
-        return JsonResponse({"error": "Server misconfigured: ADMIN_API_KEY not set."}, status=500)
+        return _j({"error": "Server misconfigured: ADMIN_API_KEY not set."}, status=500)
 
     if not hmac.compare_digest(str(admin_key), str(expected_key)):
-        return JsonResponse({"error": "Forbidden - invalid or missing admin key."}, status=403)
+        return _j({"error": "Forbidden - invalid or missing admin key."}, status=403)
     ip = get_client_ip(request)
     if _ratelimit_hit(f"lic-gen:{ip or 'none'}", 30, 600):
-        return JsonResponse({"error": "Too many requests. Please try again later."}, status=429)
+        return _j({"error": "Too many requests. Please try again later."}, status=429)
 
     try:
         data = json.loads(request.body)
     except json.JSONDecodeError:
-        return JsonResponse({"error": "Invalid request"}, status=400)
+        return _j({"error": "Invalid request"}, status=400)
 
     email = (data.get("email") or "").strip().lower()
     plan = data.get("plan", "pro")
@@ -607,19 +603,19 @@ def generate_license(request):
     days_raw = data.get("days", 30)
 
     if not email or plan not in ("pro", "team"):
-        return JsonResponse({"error": "Email and plan (pro or team) are required."}, status=400)
+        return _j({"error": "Email and plan (pro or team) are required."}, status=400)
     if len(email) > 254 or len(str(payment_note)) > 500:
-        return JsonResponse({"error": "Invalid request."}, status=400)
+        return _j({"error": "Invalid request."}, status=400)
     try:
         days = int(days_raw)
     except (TypeError, ValueError):
-        return JsonResponse({"error": "days must be a number."}, status=400)
+        return _j({"error": "days must be a number."}, status=400)
     if days < 1 or days > 3650:
-        return JsonResponse({"error": "days must be between 1 and 3650."}, status=400)
+        return _j({"error": "days must be between 1 and 3650."}, status=400)
 
     license_obj = License.create_license(email=email, plan=plan, days=days, payment_note=str(payment_note)[:500])
 
-    return JsonResponse({
+    return _j({
         "key": license_obj.key,
         "email": license_obj.email,
         "plan": license_obj.plan,
@@ -674,16 +670,16 @@ def referral_status(request):
     try:
         data = json.loads(request.body)
     except json.JSONDecodeError:
-        return JsonResponse({"error": "Invalid request"}, status=400)
+        return _j({"error": "Invalid request"}, status=400)
 
     email = (data.get("email") or "").strip().lower()
     if not email:
-        return JsonResponse({"error": "email talab qilinadi."}, status=400)
+        return _j({"error": "email talab qilinadi."}, status=400)
     ip = get_client_ip(request)
     if _ratelimit_hit(f"ref-status:{ip or 'none'}", 60, 600):
-        return JsonResponse({"error": "Too many requests. Please try again later."}, status=429)
+        return _j({"error": "Too many requests. Please try again later."}, status=429)
     if len(email) > 254:
-        return JsonResponse({"error": "Invalid request."}, status=400)
+        return _j({"error": "Invalid request."}, status=400)
 
     referral = Referral.get_or_create_for_email(email)
     count = referral.redeemed_count()
@@ -693,7 +689,7 @@ def referral_status(request):
         else Referral.REFERRALS_NEEDED_FOR_REWARD - remainder
     )
 
-    return JsonResponse({
+    return _j({
         "code": referral.code,
         "redeemed_count": count,
         "needed_for_next_reward": Referral.REFERRALS_NEEDED_FOR_REWARD,

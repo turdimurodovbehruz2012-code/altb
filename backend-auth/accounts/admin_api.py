@@ -588,7 +588,12 @@ def panel(request):
     except OSError:
         return JsonResponse({"error": "Admin panel file is missing."}, status=404)
     resp = HttpResponse(html, content_type="text/html; charset=utf-8")
-    resp["Cache-Control"] = "no-store"
+    resp["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    resp["Pragma"] = "no-cache"
+    resp["X-Frame-Options"] = "DENY"
+    resp["X-Content-Type-Options"] = "nosniff"
+    resp["Referrer-Policy"] = "no-referrer"
+    resp["Content-Security-Policy"] = "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; form-action 'self'"
     resp["X-Robots-Tag"] = "noindex"
     resp["Referrer-Policy"] = "no-referrer"
     resp["X-Frame-Options"] = "DENY"
