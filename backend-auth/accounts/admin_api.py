@@ -615,7 +615,8 @@ def _panel_csp(html_bytes):
     return (
         "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; "
         f"script-src 'self'{(' ' + script) if script else ''}; "
-        f"style-src 'self'{(' ' + style) if style else ''}; "
+        f"style-src 'self' https://fonts.googleapis.com{(' ' + style) if style else ''}; "
+        "font-src 'self' https://fonts.gstatic.com data:; "
         "img-src 'self' data:; connect-src 'self'; form-action 'self'"
     )
 
@@ -641,18 +642,5 @@ def panel(request):
     resp["X-Permitted-Cross-Domain-Policies"] = "none"
     resp["X-Robots-Tag"] = "noindex, nofollow"
     resp["Content-Security-Policy"] = _panel_csp(html)
-    resp["X-Robots-Tag"] = "noindex"
-    resp["Referrer-Policy"] = "no-referrer"
-    resp["X-Frame-Options"] = "DENY"
-    resp["X-Content-Type-Options"] = "nosniff"
     resp["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
-    resp["Content-Security-Policy"] = (
-        "default-src 'none'; "
-        "script-src 'unsafe-inline'; "
-        "style-src 'unsafe-inline' https://fonts.googleapis.com; "
-        "font-src https://fonts.gstatic.com; "
-        "img-src data:; "
-        "connect-src 'self'; "
-        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
-    )
     return resp
