@@ -2,6 +2,8 @@
 const http = require("http");
 const assert = require("assert");
 const crypto = require("crypto");
+const fs = require("fs");
+const path = require("path");
 const WebSocket = require("ws");
 const { createRelay } = require("../server");
 
@@ -263,6 +265,20 @@ function postForm(port, host, path, fields) {
   });
   ok(second === 429, "per-IP WebSocket connection limit enforced");
   hold.close();
+
+  // Request-smuggling / host-header himoyasi (real server.js funksiyasi).
+  const src = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
+  const from = src.indexOf("// --- request-smuggling defenses ---");
+  const to = src.indexOf("function createRelay(");
+  assert.ok(from >= 0 && to > from, "smuggling helper topilmadi");
+  const framing = new Function(src.slice(from, to) + "\nreturn hasAmbiguousFraming;")();
+  const mk = (pairs) => ({ rawHeaders: pairs });
+  ok(framing(mk(["host", "ali.altb.dev", "content-length", "12"])) === false, "normal framing accepted");
+  ok(framing(mk(["content-length", "12", "content-length", "12"])) === true, "duplicate Content-Length rejected");
+  ok(framing(mk(["content-length", "12", "transfer-encoding", "chunked"])) === true, "CL+TE smuggling rejected");
+  ok(framing(mk(["host", "good.dev\r\nX-Evil: 1"])) === true, "CRLF in header rejected");
+  ok(framing(mk(["host", "evil.com/path?x=1"])) === true, "malformed Host rejected");
+  ok(framing(mk(["host", "a".repeat(254)])) === true, "oversized Host rejected");
 
   relay.close(); misconf.close(); guarded.close(); localGuard.close(); scanGuard.close(); uaGuard.close(); localAttack.close(); connGuard.close(); backend.close();
   console.log(`\n${passed} ta tekshiruv o'tdi`);

@@ -31,6 +31,13 @@
 - [x] **API body limiti:** 256 KB (`ALTB_API_MAX_BODY` bilan o'zgartirish mumkin);
       katta so'rov 413 bilan rad etiladi va auditga yoziladi. `DATA_UPLOAD_MAX_MEMORY_SIZE`
       ham shunga teng.
+- [x] **JSON-only API:** `/api/*` ga POST/PUT/PATCH faqat `Content-Type: application/json`
+      bilan o'tadi (aks holda 415 + audit) — form-based CSRF va scanner payload'larining
+      oldini oladi. Barcha mavjud client'lar (desktop/CLI/veb/admin) JSON yuboradi.
+- [x] **Baseline security headerlar:** admin, health, xato sahifalari va barcha javoblarga
+      `nosniff`, `no-referrer`, `Permissions-Policy`, COOP/CORP, `X-Permitted-Cross-Domain-Policies`.
+- [x] **Relay request-smuggling himoyasi:** takroriy `Content-Length`, `CL`+`TE` birikmasi,
+      headerlardagi CRLF va noto'g'ri/`Host` uzunligi 400 bilan rad etiladi.
 - [x] **Audit log (maxfiysiz)** va ixtiyoriy **Redis orqali distribyutlangan rate-limit**
       qo'shildi (detail: 5c).
 - [x] **Yuklab olingan ilova lokal hujumiga qarshi relay choralari:** IP ga 15 ta WS ulanish

@@ -40,6 +40,22 @@ function normalizeBackendUrl(raw) {
   return v;
 }
 
+// --- request-smuggling defenses ---
+// Node qisman rad etadi, lekin xost/CRLF va ziddiyatli framingni o'zimiz ham tekshiramiz.
+function hasAmbiguousFraming(req) {
+  const raw = Array.isArray(req.rawHeaders) ? req.rawHeaders : [];
+  let cl = 0, te = 0;
+  for (let i = 0; i + 1 < raw.length; i += 2) {
+    const name = String(raw[i] || "").toLowerCase();
+    const value = String(raw[i + 1] || "");
+    if (/[\r\n]/.test(name) || /[\r\n]/.test(value)) return true;
+    if (name === "content-length") cl++;
+    else if (name === "transfer-encoding") te++;
+    else if (name === "host" && (value.length > 253 || !/^[A-Za-z0-9._:\-\[\]]+$/.test(value))) return true;
+  }
+  return cl > 1 || te > 1 || (cl > 0 && te > 0);
+}
+
 function createRelay(opts = {}) {
   const baseDomain = (opts.publicDomain || process.env.PUBLIC_DOMAIN || "altb.bbroot.com").toLowerCase();
   const extraDomains = String(opts.publicDomains || process.env.PUBLIC_DOMAINS || "")
@@ -434,6 +450,7 @@ ${notice}
 
   const server = http.createServer(async (req, res) => {
     if (req.url === "/_health") return plain(res, 200, "ok");
+    if (hasAmbiguousFraming(req)) return plain(res, 400, "Bad request", abuseUrlFor(req));
     if (!originAllowed(req)) {
       return plain(res, 403, "Forbidden");
     }

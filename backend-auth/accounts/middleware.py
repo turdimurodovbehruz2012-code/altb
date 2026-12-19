@@ -15,6 +15,32 @@ except ImportError:  # stub test muhiti
     from netutil import client_ip
 
 
+class BaselineSecurityHeadersMiddleware:
+    """Barcha javoblarga (API, admin, health, xato sahifalari) asosiy himoya headerlari."""
+
+    HEADERS = {
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "no-referrer",
+        "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Cross-Origin-Resource-Policy": "same-origin",
+        "X-Permitted-Cross-Domain-Policies": "none",
+    }
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        resp = self.get_response(request)
+        try:
+            for name, value in self.HEADERS.items():
+                if not resp.has_header(name):
+                    resp[name] = value
+        except Exception:
+            pass
+        return resp
+
+
 class ApiNoStoreMiddleware:
     """Sensitive API responses should not be cached by browsers/proxies."""
 
@@ -92,6 +118,15 @@ class ApiGuardMiddleware:
                                size=body_len, limit=self.MAX_BODY_BYTES)
             resp = JsonResponse({"error": "Payload too large."}, status=413)
             return self._finish(request, resp)
+
+        # Faqat JSON qabul qilamiz: form-based CSRF va scanner payload'lari rad etiladi.
+        if str(getattr(request, "method", "")).upper() in ("POST", "PUT", "PATCH"):
+            ctype = str(meta.get("CONTENT_TYPE") or "").split(";", 1)[0].strip().lower()
+            if ctype != "application/json" and (ctype or body_len > 0):
+                auditlog.log_event("api_content_type_rejected", request=request,
+                                   content_type=(ctype or "missing")[:60])
+                resp = JsonResponse({"error": "Expected application/json."}, status=415)
+                return self._finish(request, resp)
 
         ip = client_ip(request) or "unknown"
         bucket = int(time.time() // self.WINDOW)

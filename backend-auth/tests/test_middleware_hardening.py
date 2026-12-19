@@ -41,10 +41,12 @@ class Resp:
         self.h[k] = v
 
 
-def req(path="/api/auth/send-code/", length=None, ua=None):
+def req(path="/api/auth/send-code/", length=None, ua=None, ctype="application/json"):
     meta = {"REMOTE_ADDR": "10.0.0.1"}
     if length is not None:
         meta["CONTENT_LENGTH"] = str(length)
+    if ctype:
+        meta["CONTENT_TYPE"] = ctype
     if ua:
         meta["HTTP_USER_AGENT"] = ua
     return types.SimpleNamespace(path=path, META=meta, method="POST")
@@ -82,4 +84,18 @@ assert resp.status_code == 404 and resp.h.get("X-Robots-Tag") == "noindex, nofol
 assert json.loads(info.call_args[0][0])["event"] == "api_guard_probe"
 print("4 hujum patterni 404 + audit                                  OK")
 
-print("ALL 4 MIDDLEWARE HARDENING CHECKS PASSED")
+# 5 - noto'g'ri content-type 415 bilan rad etiladi (form-CSRF himoyasi)
+with mock.patch.object(auditlog.logger, "info") as info:
+    resp = mw(req(ctype="application/x-www-form-urlencoded", length=40))
+assert resp.status_code == 415
+assert json.loads(info.call_args[0][0])["event"] == "api_content_type_rejected"
+print("5 JSON bo'lmagan content-type 415 + audit                     OK")
+
+# 6 - barcha javoblar uchun asosiy security headerlar
+baseline = M.BaselineSecurityHeadersMiddleware(lambda r: Resp(200))
+resp = baseline(req(path="/admin/"))
+for name in M.BaselineSecurityHeadersMiddleware.HEADERS:
+    assert resp.h.get(name), name
+print("6 barcha javoblarga baseline security headerlar               OK")
+
+print("ALL 6 MIDDLEWARE HARDENING CHECKS PASSED")
