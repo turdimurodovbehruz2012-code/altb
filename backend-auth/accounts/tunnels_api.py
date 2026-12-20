@@ -27,6 +27,7 @@ import hashlib
 import hmac
 import ipaddress
 import re
+import threading
 import time
 from datetime import timedelta
 from urllib.parse import urlparse
@@ -91,8 +92,29 @@ def _fail(code, status, **extra):
     return JsonResponse({"error": MESSAGES.get(code, code), "code": code, **extra}, status=status)
 
 
+_LOCAL_RL = {}
+_LOCAL_RL_LOCK = threading.Lock()
+
+
+def _local_ratelimit_hit(key, limit, window):
+    """Cache ishlamaganda ham jarayon ichida fixed-window limit."""
+    now = time.monotonic()
+    with _LOCAL_RL_LOCK:
+        if len(_LOCAL_RL) > 5000:
+            for old in [k for k, (_n, exp) in _LOCAL_RL.items() if exp <= now]:
+                _LOCAL_RL.pop(old, None)
+        count, expires = _LOCAL_RL.get(key, (0, 0))
+        if expires <= now:
+            _LOCAL_RL[key] = (1, now + window)
+            return False
+        if count >= int(limit):
+            return True
+        _LOCAL_RL[key] = (count + 1, expires)
+        return False
+
+
 def _ratelimit_hit(key, limit, window_seconds):
-    """Oddiy fixed-window limit (LocMemCache/Render cache). Cache xatosi trafikni to'smasin."""
+    """Oddiy fixed-window limit. Cache xatosida lokal zaxira ishlaydi (fail-open emas)."""
     try:
         from django.core.cache import cache
         now_bucket = int(timezone.now().timestamp() // window_seconds)
@@ -107,6 +129,10 @@ def _ratelimit_hit(key, limit, window_seconds):
             cache.set(cache_key, current, timeout=window_seconds + 5)
             return current > limit
     except Exception:
+        if _local_ratelimit_hit(f"rl:{key}", limit, window_seconds):
+            auditlog.log_event("rate_limit_hit", kind=str(key).split(":", 1)[0],
+                               limit=int(limit), window=int(window_seconds), fallback="local")
+            return True
         return False
 
 

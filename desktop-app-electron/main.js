@@ -347,7 +347,7 @@ handle("google-login", async () => {
       prompt: "select_account",
     }).toString();
 
-  shell.openExternal(authUrl);
+  safeOpenExternal(authUrl);
 
   const code = await new Promise((resolve, reject) => {
     const timeout = setTimeout(() => {
@@ -505,7 +505,7 @@ handle("github-login", async () => {
       expiresIn: codeData.expires_in || 900,
     });
   }
-  shell.openExternal(verificationUri);
+  safeOpenExternal(verificationUri);
 
   const deadline = Date.now() + (codeData.expires_in || 900) * 1000;
   let interval = Math.max(5, Number(codeData.interval) || 5) * 1000;
@@ -1442,13 +1442,7 @@ function createWindow() {
 
   // Renderer ichidan yangi oyna ochilmasin; tashqi https havola faqat allowlist bilan ochilsin.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    try {
-      const u = new URL(String(url || ""));
-      const host = u.hostname.toLowerCase();
-      if (u.protocol === "https:" && host && host !== "localhost" && host !== "127.0.0.1" && !host.endsWith(".local")) {
-        shell.openExternal(u.toString());
-      }
-    } catch (e) { /* ignore */ }
+    try { safeOpenExternal(url); } catch (e) { /* ruxsatsiz havola ochilmaydi */ }
     return { action: "deny" };
   });
   mainWindow.webContents.on("will-navigate", (event, url) => {

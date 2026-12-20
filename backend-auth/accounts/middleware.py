@@ -165,7 +165,10 @@ class ApiGuardMiddleware:
                 or rec["score"] >= self.RISK_BLOCK_SCORE
             )
         except Exception:
-            blocked = False  # fail-open: cache xatoligi xizmatni to'xtatmasin
+            # Fail-closed faqat aniq xavfli so'rovlar uchun; oddiy trafikni bloklamaymiz.
+            blocked = scanner_hit or attack_hit or malicious_ua
+            if blocked:
+                auditlog.log_event("api_guard_cache_error", request=request, reason="fallback_block")
 
         if blocked or malicious_ua:
             auditlog.log_event("api_guard_blocked", request=request,

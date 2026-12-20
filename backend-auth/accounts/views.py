@@ -81,17 +81,19 @@ def _distinct_account_hit(bucket, value, limit, window):
 
     Oddiy rate-limit bitta email/kod uchun ishlaydi; bu esa 'email bomb' va
     credential stuffing'da har xil email bilan bir xil IP'dan yuborishni ushlaydi.
-    Cache ishlamasa boshqa limitlar ishda qoladi (fail-open, xizmat to'xtamaydi).
+    Cache ishlamasa jarayon ichidagi zaxira limit ishlaydi (fail-open emas).
     """
     key = f"rl:{bucket}"
+    value = str(value or "")[:254]
+    if not value:
+        return False
     try:
         from django.core.cache import cache
 
         seen = cache.get(key)
         if not isinstance(seen, list):
             seen = []
-        value = str(value or "")[:254]
-        if not value or value in seen:
+        if value in seen:
             return False
         if len(seen) >= int(limit):
             auditlog.log_event("distinct_account_limit", kind=bucket,
@@ -101,7 +103,22 @@ def _distinct_account_hit(bucket, value, limit, window):
         cache.set(key, seen[:int(limit) + 1], window)
         return False
     except Exception:
-        return False
+        # Cache xatosida lokal zaxira: bir IP ko'p turli account sinashini to'sadi.
+        with _LOCAL_RL_LOCK:
+            now = time.monotonic()
+            seen, expires = _LOCAL_RL.get(key, (set(), 0))
+            if expires <= now or not isinstance(seen, set):
+                seen, expires = set(), now + window
+            if value in seen:
+                return False
+            if len(seen) >= int(limit):
+                auditlog.log_event("distinct_account_limit", kind=bucket,
+                                   limit=int(limit), window=int(window), fallback="local")
+                _LOCAL_RL[key] = (seen, expires)
+                return True
+            seen.add(value)
+            _LOCAL_RL[key] = (seen, expires)
+            return False
 
 
 def _no_store(resp):

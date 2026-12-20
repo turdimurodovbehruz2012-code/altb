@@ -100,7 +100,20 @@ function getConfigDir() {
 function getCloudflaredPath() {
   const binName = process.platform === "win32" ? "cloudflared.exe" : "cloudflared";
   const binPath = path.join(getConfigDir(), "bin", binName);
-  return fs.existsSync(binPath) ? binPath : null;
+  if (!fs.existsSync(binPath)) return null;
+  const expectedSha = process.env.ALTB_CLOUDFLARED_SHA256;
+  if (expectedSha) {
+    try {
+      if (!sha256Matches(binPath, expectedSha)) {
+        console.warn("cloudflared checksum mismatch; re-downloading.");
+        try { fs.unlinkSync(binPath); } catch (e) {}
+        return null;
+      }
+    } catch (e) {
+      return null;
+    }
+  }
+  return binPath;
 }
 
 function downloadCloudflared() {

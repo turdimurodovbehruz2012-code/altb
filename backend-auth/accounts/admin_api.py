@@ -150,7 +150,10 @@ def login(request):
     cache_key = f"altb:admin-login-fail:{ip}"
     max_fails = int(getattr(settings, "ADMIN_LOGIN_MAX_FAILS", 5) or 5)
     window = int(getattr(settings, "ADMIN_LOGIN_WINDOW_SECONDS", 900) or 900)
-    fails = int(cache.get(cache_key, 0) or 0)
+    try:
+        fails = int(cache.get(cache_key, 0) or 0)
+    except Exception:
+        fails = 0
     if fails >= max_fails:
         auditlog.log_event("admin_login_blocked", request=request, fails=int(fails))
         resp = _j({"error": "Juda ko'p noto'g'ri urinish. 15 daqiqadan keyin qayta urinib ko'ring."},
@@ -181,16 +184,23 @@ def login(request):
                 totp_ok = False
                 auditlog.log_event("admin_totp_replayed", request=request)
     if not (password_ok and totp_ok):
-        # atomik bo'lmagan oddiy hisoblagich: bitta instansiyada ishonchli.
+        # Atomik hisoblagich: parallel urinishlar ham sanaladi.
+        new_fails = fails + 1
         try:
-            cache.set(cache_key, fails + 1, timeout=window)
+            added = cache.add(cache_key, 1, timeout=window)
+            if not added:
+                try:
+                    new_fails = int(cache.incr(cache_key))
+                except Exception:
+                    new_fails = int(cache.get(cache_key, 0) or 0) + 1
+                    cache.set(cache_key, new_fails, timeout=window)
         except Exception:
-            pass
+            new_fails = fails + 1
         time.sleep(0.35)  # brute-force'ni sekinlashtirish
         # Parol va kod farqi oshkor qilinmaydi (password oracle bo'lmasin).
         auditlog.log_event("admin_login_failed", request=request,
                            password_ok=bool(password_ok), totp_ok=bool(totp_ok),
-                           totp_required=bool(totp_secret), fails=int(fails) + 1)
+                           totp_required=bool(totp_secret), fails=int(new_fails))
         return _j({"error": "Parol yoki tasdiqlash kodi noto'g'ri.",
                              "totp_required": bool(totp_secret)}, status=403)
 
