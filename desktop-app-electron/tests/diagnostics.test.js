@@ -23,7 +23,7 @@ const fakeDns = {
 
 const diag = new Function(
   "net", "dns", "fetch", "AbortSignal", "WebSocket",
-  fnSrc + "\nreturn { diagTcp, diagDns, diagPublic, diagWs };"
+  fnSrc + "\nreturn { isSafeDiagHost, diagTcp, diagDns, diagPublic, diagWs };"
 )(net, fakeDns, fetch, AbortSignal, WebSocket);
 
 (async () => {
@@ -80,7 +80,16 @@ const diag = new Function(
   assert.strictEqual(wsFail.ok, false);
   console.log("5 diagWs: live relay and dead relay handled              OK");
 
+  // 6. Manzil validatsiyasi: ichki/SSRF manzillar rad etiladi
+  for (const bad of ["127.0.0.1", "10.0.0.5", "192.168.1.2", "169.254.169.254", "localhost", "foo.local", "https://evil.test/", "a b", "evil.test/../../x", "user@host.test"]) {
+    assert.strictEqual(diag.isSafeDiagHost(bad), false, "bad host accepted: " + bad);
+  }
+  for (const good of ["altb-project.vercel.app", "my-app.example.com", "203.0.113.7"]) {
+    assert.strictEqual(diag.isSafeDiagHost(good), true, "good host rejected: " + good);
+  }
+  console.log("6 diag host validation blocks internal/SSRF targets               OK");
+
   assert(realDns && realDns.promises, "real dns module present");
-  console.log("ALL 5 DIAGNOSTICS CHECKS PASSED (real main.js functions)");
+  console.log("ALL 6 DIAGNOSTICS CHECKS PASSED (real main.js functions)");
   process.exit(0);
 })().catch((e) => { console.error("FAIL:", e.message); process.exit(1); });

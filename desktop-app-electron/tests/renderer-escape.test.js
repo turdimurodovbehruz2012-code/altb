@@ -28,4 +28,11 @@ assert(/qrBox\.innerHTML = svg/.test(src));
 assert(/isValidQrSvg|validateQr|svg[\s\S]{0,200}(startsWith|<svg)/.test(src));
 console.log("4 QR SVG is validated before insertion                             OK");
 
-console.log("ALL 4 RENDERER ESCAPE CHECKS PASSED");
+// Profil rasmi faqat tekshirilgan https URL bo'lsa ko'rsatiladi (CSS injection/tracking oldini)
+assert(/function safePictureUrl\(url\)/.test(src), "safePictureUrl helper kerak");
+assert(/parsed\.protocol !== "https:"/.test(src));
+assert(/safePictureUrl\(acc\.picture\)/.test(src), "avatar URL tekshirilishi kerak");
+assert(!/backgroundImage = `url\("\$\{acc\.picture\}"\)`/.test(src), "xom picture URL ishlatilmasligi kerak");
+console.log("5 avatar picture URL is validated before CSS insertion             OK");
+
+console.log("ALL 5 RENDERER ESCAPE CHECKS PASSED");

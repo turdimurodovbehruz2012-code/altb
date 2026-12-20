@@ -488,7 +488,14 @@ handle("github-login", async () => {
   }
 
   const userCode = String(codeData.user_code || "");
-  const verificationUri = codeData.verification_uri || "https://github.com/login/device";
+  const rawVerificationUri = String(codeData.verification_uri || "https://github.com/login/device");
+  let verificationUri = "https://github.com/login/device";
+  try {
+    const parsed = new URL(rawVerificationUri);
+    if (parsed.protocol === "https:" && parsed.hostname.toLowerCase() === "github.com" && parsed.pathname === "/login/device") {
+      verificationUri = parsed.toString();
+    }
+  } catch (e) { /* fallback default ishlatiladi */ }
   try { clipboard.writeText(userCode); } catch (e) { /* clipboard yo'q — kod ekranda ko'rinadi */ }
 
   if (mainWindow && !mainWindow.isDestroyed()) {
@@ -740,6 +747,36 @@ function diagWs(url, timeoutMs = 12000) {
   });
 }
 
+function isSafeDiagHost(value) {
+  const host = String(value || "").trim().toLowerCase().replace(/\.+$/, "");
+  if (!host || host.length > 253) return false;
+  if (host.includes("/") || host.includes("\\") || host.includes("@") || host.includes("?") || host.includes("#")) return false;
+  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) return false;
+  // IPv6 literal
+  if (host.startsWith("[") && host.endsWith("]")) {
+    const inner = host.slice(1, -1).toLowerCase();
+    if (inner === "::1" || inner.startsWith("fe80:") || inner.startsWith("fc") || inner.startsWith("fd")) return false;
+    return /^[0-9a-f:]+$/.test(inner);
+  }
+  // IPv4 literal: faqat public ko'rinishga ruxsat (ichki/metadatani bloklaymiz)
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) {
+    const parts = host.split(".").map((n) => Number(n));
+    if (parts.some((n) => n < 0 || n > 255)) return false;
+    const [a, b] = parts;
+    if (a === 10 || a === 127 || a === 0) return false;
+    if (a === 169 && b === 254) return false;
+    if (a === 172 && b >= 16 && b <= 31) return false;
+    if (a === 192 && b === 168) return false;
+    if (a === 100 && b >= 64 && b <= 127) return false;
+    return true;
+  }
+  // DNS nomi: faqat harf/raqam/defis va nuqta
+  if (!/^[a-z0-9.-]+$/.test(host)) return false;
+  const labels = host.split(".");
+  if (labels.length < 2) return false;
+  return labels.every((l) => l && l.length <= 63 && !l.startsWith("-") && !l.endsWith("-"));
+}
+
 function diagDns(host) {
   return new Promise((resolve) => {
     const started = Date.now();
@@ -761,15 +798,16 @@ function diagDns(host) {
 
 handle("run-diagnostics", async (event, payload = {}) => {
   const port = Number(payload.port) || 0;
-  const address = String(payload.address || "").trim().toLowerCase();
+  const rawAddress = String(payload.address || "").trim().toLowerCase();
+  const address = rawAddress && isSafeDiagHost(rawAddress) ? rawAddress : "";
   const started = Date.now();
 
   const [backend, relay, relayWs, dnsCheck, publicCheck, localPort] = await Promise.all([
     pingUrl(`${apiBase()}/health/`, 60000),
     relayHealthUrl() ? pingUrl(relayHealthUrl(), 60000) : Promise.resolve({ ok: false, error: "Invalid relay URL" }),
     diagWs(relayUrl(), 12000),
-    address ? diagDns(address) : Promise.resolve(null),
-    address ? diagPublic(`https://${address}/`, 20000) : Promise.resolve(null),
+    address ? diagDns(address) : Promise.resolve(rawAddress ? { ok: false, error: "Invalid address" } : null),
+    address ? diagPublic(`https://${address}/`, 20000) : Promise.resolve(rawAddress ? { ok: false, error: "Invalid address" } : null),
     port >= 1 && port <= 65535 ? diagTcp("127.0.0.1", port) : Promise.resolve(null),
   ]);
 
@@ -1618,8 +1656,15 @@ handle("install-update-now", () => {
 // -----------------------------------------------------------------
 // XATO JURNALINI KO'RSATISH / RENDERER'DAN XATOLARNI QABUL QILISH
 // -----------------------------------------------------------------
+const _rendererErr = { count: 0, windowStart: 0 };
 handle("log-renderer-error", (event, { message, stack }) => {
-  logError("renderer-js-error", stack || message);
+  const now = Date.now();
+  if (now - _rendererErr.windowStart > 60_000) { _rendererErr.windowStart = now; _rendererErr.count = 0; }
+  if (_rendererErr.count >= 30) return; // disk/log to'ldirishni oldini oladi
+  _rendererErr.count += 1;
+  const text = String(stack || message || "").slice(0, 4000);
+  if (!text) return;
+  logError("renderer-js-error", text);
 });
 
 handle("open-log-folder", () => {
@@ -1650,7 +1695,22 @@ function getCloudflaredPath() {
 
   // Keyin foydalanuvchi papkasidan (avtomatik yuklab olingan bo'lsa)
   const userPath = path.join(app.getPath("userData"), "bin", binName);
-  if (fs.existsSync(userPath)) return userPath;
+  if (fs.existsSync(userPath)) {
+    const expectedSha = process.env.ALTB_CLOUDFLARED_SHA256;
+    if (expectedSha) {
+      try {
+        if (!sha256Matches(userPath, expectedSha)) {
+          logError("cloudflared-sha", "existing binary checksum mismatch; re-download required");
+          try { fs.unlinkSync(userPath); } catch (e) {}
+          return null;
+        }
+      } catch (e) {
+        logError("cloudflared-sha", e.message);
+        return null;
+      }
+    }
+    return userPath;
+  }
 
   return null; // topilmadi — yuklab olish kerak
 }
