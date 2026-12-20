@@ -1165,7 +1165,7 @@ function startRelayTunnel(proxyPort, tunnelId, requestedSubdomain, customDomain,
           if (!ready) {
             ready = true;
             attempt = 0;
-            runningTunnels.set(tunnelId, { proc: { kill: stop }, port: null, url: publicUrl, proxyServer: null, relayWs: socket });
+            runningTunnels.set(tunnelId, { proc: { kill: stop }, port: null, url: publicUrl, proxyServer: null, relayWs: socket, ownerId: "local" });
             resolve({ tunnelId, url: publicUrl, plan: msg.plan || "free", trialEndsAt: msg.trialEndsAt || null });
           } else {
             attempt = 0;
@@ -1487,7 +1487,7 @@ function createWindow() {
 function buildTrayMenu() {
   const tunnelItems = Array.from(runningTunnels.entries()).map(([id, t]) => ({
     label: `${t.name || "Tunnel"} — ${t.url}`,
-    click: () => shell.openExternal(t.url),
+    click: () => { try { safeOpenExternal(t.url); } catch (e) {} },
   }));
 
   const template = [
@@ -1532,13 +1532,7 @@ function createTray() {
 
 app.on("web-contents-created", (_event, contents) => {
   contents.setWindowOpenHandler(({ url }) => {
-    try {
-      const u = new URL(String(url || ""));
-      const host = u.hostname.toLowerCase();
-      if (u.protocol === "https:" && host && host !== "localhost" && host !== "127.0.0.1" && !host.endsWith(".local")) {
-        shell.openExternal(u.toString());
-      }
-    } catch (e) { /* ignore */ }
+    try { safeOpenExternal(url); } catch (e) { /* ruxsatsiz havola ochilmaydi */ }
     return { action: "deny" };
   });
   contents.on("will-attach-webview", (event) => event.preventDefault());
@@ -2030,7 +2024,7 @@ function startQuickTunnel(binPath, port, proxyPort, tunnelId, proxyServer) {
         clearTimeout(timeout);
 
         const finalize = () => {
-          runningTunnels.set(tunnelId, { proc, port, url: match[0], proxyServer, proxyPort });
+          runningTunnels.set(tunnelId, { proc, port, url: match[0], proxyServer, proxyPort, requestLog, ownerId: "local" });
           proc.on("exit", () => {
             proxyServer.close();
             runningTunnels.delete(tunnelId);
@@ -2151,7 +2145,7 @@ function startNamedTunnel(binPath, port, proxyPort, hostname, tunnelId, proxySer
           if (mainWindow) mainWindow.webContents.send("tunnel-verifying", { tunnelId });
           await waitUntilTunnelReady(url, 10, 2000); // named tunnel'da DNS biroz sekinroq tarqalishi mumkin
 
-          runningTunnels.set(tunnelId, { proc, port, url, proxyServer, proxyPort });
+          runningTunnels.set(tunnelId, { proc, port, url, proxyServer, proxyPort, ownerId: "local" });
           proc.on("exit", () => {
             proxyServer.close();
             runningTunnels.delete(tunnelId);
@@ -2244,13 +2238,30 @@ function findRequestEntry(requestId) {
   return null;
 }
 
+const SENSITIVE_HEADER_RE = /^(authorization|proxy-authorization|cookie|set-cookie|x-api-key|x-auth-token)$/i;
+
+function redactHeaders(headers) {
+  const out = {};
+  for (const [k, v] of Object.entries(headers || {})) {
+    if (!k) continue;
+    out[k] = SENSITIVE_HEADER_RE.test(String(k)) ? "[REDACTED]" : v;
+  }
+  return out;
+}
+
 handle("get-request-detail", (event, { requestId }) => {
+  const license = getLicenseState();
+  if (license.plan === "free") {
+    throw new Error("Request inspector is a Pro feature. Upgrade in Settings.");
+  }
   const found = findRequestEntry(requestId);
   if (!found) return null;
   const { entry } = found;
 
   return {
     ...entry,
+    requestHeaders: redactHeaders(entry.requestHeaders),
+    responseHeaders: redactHeaders(entry.responseHeaders),
     requestBody: safeDecodeBody(entry.requestBody, entry.requestHeaders),
     responseBody: safeDecodeBody(entry.responseBody, entry.responseHeaders),
   };
@@ -2336,15 +2347,44 @@ handle("replay-request", async (event, { requestId }) => {
   });
 });
 
-handle("open-external", (event, url) => {
-  // Faqat https havolalar ? ixtiyoriy sxema/file:// orqali OS buyrug'i ishga tushmasin.
+function isAllowedExternalUrl(raw) {
   let u;
-  try { u = new URL(String(url || "")); } catch (e) { throw new Error("Invalid link"); }
-  if (u.protocol !== "https:") throw new Error("Only https links can be opened");
+  try { u = new URL(String(raw || "")); } catch (e) { return null; }
+  if (u.protocol !== "https:") return null;
   const host = u.hostname.toLowerCase();
-  if (!host || host === "localhost" || host === "127.0.0.1" || host.endsWith(".local")) throw new Error("Link host is not allowed");
-  return shell.openExternal(u.toString());
-});
+  if (!host || host === "localhost" || host === "127.0.0.1" || host === "::1" || host.endsWith(".local") || host.endsWith(".localhost")) return null;
+  if (u.username || u.password) return null;
+
+  const allowedHosts = new Set([
+    "altb-project.vercel.app",
+    "github.com",
+    "api.github.com",
+    "raw.githubusercontent.com",
+    "objects.githubusercontent.com",
+    "release-assets.githubusercontent.com",
+    "accounts.google.com",
+    "oauth2.googleapis.com",
+    "www.googleapis.com",
+  ]);
+  if (allowedHosts.has(host)) return u.toString();
+
+  // Faqat foydalanuvchining o'z faol tunnel manzillariga ruxsat.
+  for (const t of runningTunnels.values()) {
+    try {
+      const tu = new URL(String(t.url || ""));
+      if (tu.protocol === "https:" && tu.hostname.toLowerCase() === host) return u.toString();
+    } catch (e) {}
+  }
+  return null;
+}
+
+function safeOpenExternal(raw) {
+  const safe = isAllowedExternalUrl(raw);
+  if (!safe) throw new Error("Link host is not allowed");
+  return shell.openExternal(safe);
+}
+
+handle("open-external", (event, url) => safeOpenExternal(url));
 
 
 handle("get-onboarding-seen", () => store.get("onboardingSeen", false));
