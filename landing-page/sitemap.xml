@@ -24,12 +24,7 @@
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
-  <url>
-    <loc>https://altb-project.vercel.app/join.html</loc>
-    <lastmod>2026-12-14</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
-  </url>
+
   <url>
     <loc>https://altb-project.vercel.app/abuse.html</loc>
     <lastmod>2026-12-14</lastmod>

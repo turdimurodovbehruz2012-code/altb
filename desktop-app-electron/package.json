@@ -7,7 +7,7 @@
   "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "test:security": "node tests/download.test.js && node tests/renderer-escape.test.js && node tests/ipc.test.js && node tests/diagnostics.test.js && node tests/prefs.test.js && node tests/spawn.test.js",
+    "test:security": "node tests/download.test.js && node tests/renderer-escape.test.js && node tests/ipc.test.js && node tests/diagnostics.test.js && node tests/prefs.test.js && node tests/spawn.test.js && node tests/external-url.test.js",
     "dist": "electron-builder",
     "dist:win": "electron-builder --win",
     "dist:mac": "electron-builder --mac",

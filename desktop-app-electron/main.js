@@ -2349,26 +2349,35 @@ function isAllowedExternalUrl(raw) {
   if (!host || host === "localhost" || host === "127.0.0.1" || host === "::1" || host.endsWith(".local") || host.endsWith(".localhost")) return null;
   if (u.username || u.password) return null;
 
-  const allowedHosts = new Set([
-    "altb-project.vercel.app",
-    "github.com",
-    "api.github.com",
-    "raw.githubusercontent.com",
-    "objects.githubusercontent.com",
-    "release-assets.githubusercontent.com",
-    "accounts.google.com",
-    "oauth2.googleapis.com",
-    "www.googleapis.com",
-  ]);
-  if (allowedHosts.has(host)) return u.toString();
-
-  // Faqat foydalanuvchining o'z faol tunnel manzillariga ruxsat.
+  // Faqat foydalanuvchining o'z faol tunnel hostiga ruxsat (URL path/query'dan qat'i nazar).
   for (const t of runningTunnels.values()) {
     try {
       const tu = new URL(String(t.url || ""));
       if (tu.protocol === "https:" && tu.hostname.toLowerCase() === host) return u.toString();
     } catch (e) {}
   }
+
+  const path = u.pathname || "/";
+  const allowedExact = new Set([
+    "altb-project.vercel.app",
+    "accounts.google.com",
+    "oauth2.googleapis.com",
+    "www.googleapis.com",
+  ]);
+  if (allowedExact.has(host)) return u.toString();
+
+  // GitHub: faqat release/download/device-login yo'llari.
+  if (host === "github.com") {
+    if (/^\/login\/device(\/|$)/.test(path)) return u.toString();
+    if (/^\/turdimurodovbehruz2012-code\/altb\/releases(\/|$)/.test(path)) return u.toString();
+    return null;
+  }
+  if (host === "raw.githubusercontent.com" || host === "objects.githubusercontent.com" || host === "release-assets.githubusercontent.com") {
+    // Release asset hostlari faqat shu repo release oqimi uchun.
+    if (/\/turdimurodovbehruz2012-code\/altb(\/|$)/.test(path) || host === "release-assets.githubusercontent.com") return u.toString();
+    return null;
+  }
+  if (host === "api.github.com") return null;
   return null;
 }
 
