@@ -19,9 +19,12 @@ const path = require("path");
 const fs = require("fs");
 const os = require("os");
 const https = require("https");
+const http = require("http");
 const crypto = require("crypto");
 
-const VERSION = "1.0.0";
+const VERSION = "1.1.0";
+const DEFAULT_RELAY_URL = process.env.ALTB_RELAY_URL || "wss://altb-relay.onrender.com/connect";
+const DEFAULT_RELAY_DOMAIN = process.env.ALTB_RELAY_DOMAIN || "altb.bbroot.com";
 
 // Trust boundary: only these hosts may serve the cloudflared binary, on every redirect hop.
 const TRUSTED_DOWNLOAD_HOSTS = new Set([
@@ -72,21 +75,26 @@ function sha256Matches(filePath, expected) {
 
 function printHelp() {
   console.log(`
-ALTB CLI v${VERSION} — expose a local port to the internet
+ALTB CLI v${VERSION} - expose a local port to the internet
 
 Usage:
-  altb http <port>                    Start a tunnel to localhost:<port>
-  altb http <port> --domain=<host>     Use your own domain (requires "altb login" first)
-  altb login                           Connect your Cloudflare account for custom domains
-  altb --version                       Show version
-  altb --help                          Show this message
+  altb https <port>                    ALTB manzil bilan tunnel (login kerak)
+  altb https <port> --name=myapp       Nomni oldindan berish (ixtiyoriy)
+  altb login-token                     ALTB hisob tokenini saqlash
+  altb logout                          Saqlangan tokenni o'chirish
+  altb http <port>                     Tasodifiy trycloudflare URL (login shart emas)
+  altb http <port> --domain=<host>     O'z domeningiz (Cloudflare login kerak)
+  altb login                           Cloudflare hisobini ulash (custom domain uchun)
+  altb --version                       Versiya
+  altb --help                          Yordam
 
 Examples:
+  altb login-token
+  altb https 8000
+  altb https 3000 --name=myapp
   altb http 3000
-  altb http 8000 --domain=api.mysite.dev
 `);
 }
-
 // -----------------------------------------------------------------
 // cloudflared BINARY'sini topish / avtomatik yuklab olish
 // (Electron ilovadagi bilan bir xil mantiq, GUI'siz versiyasi)
@@ -95,6 +103,80 @@ function getConfigDir() {
   const dir = path.join(os.homedir(), ".altb-cli");
   fs.mkdirSync(dir, { recursive: true });
   return dir;
+}
+
+function configPath() {
+  return path.join(getConfigDir(), "config.json");
+}
+
+function loadConfig() {
+  try {
+    const raw = fs.readFileSync(configPath(), "utf8");
+    const j = JSON.parse(raw);
+    return j && typeof j === "object" && !Array.isArray(j) ? j : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function saveConfig(patch) {
+  const cur = loadConfig();
+  const next = { ...cur, ...(patch || {}) };
+  fs.mkdirSync(getConfigDir(), { recursive: true });
+  fs.writeFileSync(configPath(), JSON.stringify(next, null, 2) + "\n", { mode: 0o600 });
+  try { fs.chmodSync(configPath(), 0o600); } catch (e) {}
+  return next;
+}
+
+function getToken() {
+  const env = String(process.env.ALTB_TOKEN || "").trim();
+  if (env) return env;
+  const cfg = loadConfig();
+  return typeof cfg.token === "string" ? cfg.token.trim() : "";
+}
+
+function maskToken(token) {
+  const t = String(token || "").trim();
+  if (t.length <= 12) return t ? "***" : "";
+  return t.slice(0, 6) + "..." + t.slice(-4);
+}
+
+function normalizeSubdomain(input, relayDomain) {
+  let name = String(input || "").trim().toLowerCase();
+  name = name.replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/\s+/g, "");
+  const suffix = "." + String(relayDomain || DEFAULT_RELAY_DOMAIN).toLowerCase();
+  const domain = String(relayDomain || DEFAULT_RELAY_DOMAIN).toLowerCase();
+  if (name === domain) return "";
+  if (name.endsWith(suffix)) name = name.slice(0, -suffix.length);
+  return name.trim();
+}
+
+function isValidSubdomain(name) {
+  const s = String(name || "").trim().toLowerCase();
+  if (s.length < 3 || s.length > 30) return false;
+  if (!/^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$/.test(s)) return false;
+  return true;
+}
+
+function promptLine(question) {
+  const rl = require("readline").createInterface({ input: process.stdin, output: process.stdout });
+  return new Promise((resolve) => {
+    rl.question(question, (answer) => {
+      rl.close();
+      resolve(String(answer || ""));
+    });
+  });
+}
+
+function isAllowedRelayUrl(raw) {
+  try {
+    const u = new URL(String(raw));
+    if (u.protocol !== "wss:" && u.protocol !== "ws:" && u.protocol !== "https:" && u.protocol !== "http:") return false;
+    const host = u.hostname.toLowerCase();
+    const local = host === "localhost" || host === "127.0.0.1" || host === "::1";
+    if (!local && (u.protocol === "ws:" || u.protocol === "http:")) return false;
+    return true;
+  } catch (e) { return false; }
 }
 
 function getCloudflaredPath() {
@@ -284,6 +366,303 @@ function handleOutput(data, isNamedTunnel) {
 }
 
 // -----------------------------------------------------------------
+// altb login-token / logout (ALTB hisob tokeni - A varianti)
+// -----------------------------------------------------------------
+async function runLoginToken(argToken) {
+  let token = String(argToken || "").trim();
+  if (!token) {
+    console.log("ALTB hisob tokenini kiriting.");
+    console.log("Tokenni ALTB desktop ilovasi (Sozlamalar/Account) dan olishingiz mumkin.");
+    console.log("Token faqat shu kompyuterda saqlanadi: " + configPath() + "\n");
+    token = String(await promptLine("Token: ")).trim();
+  }
+  if (!token) {
+    console.error("Token bo'sh. Bekor qilindi.");
+    process.exit(1);
+  }
+  if (token.length < 16 || token.length > 4096 || /\s/.test(token)) {
+    console.error("Token noto'g'ri ko'rinadi. Qayta tekshirib kiriting.");
+    process.exit(1);
+  }
+  saveConfig({ token });
+  console.log("Token saqlandi. Endi: altb https 8000");
+}
+
+async function runLogout() {
+  const cfg = loadConfig();
+  if (!cfg.token) {
+    console.log("Token saqlanmagan.");
+    return;
+  }
+  delete cfg.token;
+  saveConfig({ token: undefined });
+  // saveConfig merges; ensure removed
+  const cur = loadConfig();
+  delete cur.token;
+  fs.mkdirSync(getConfigDir(), { recursive: true });
+  fs.writeFileSync(configPath(), JSON.stringify(cur, null, 2) + "\n", { mode: 0o600 });
+  try { fs.chmodSync(configPath(), 0o600); } catch (e) {}
+  console.log("Token o'chirildi.");
+}
+
+// -----------------------------------------------------------------
+// altb https <port>  (ALTB relay + *.altb.bbroot.com)
+// -----------------------------------------------------------------
+function getWsClient() {
+  try {
+    return require("ws");
+  } catch (e) {
+    console.error("`ws` paketi topilmadi.");
+    console.error("altb-cli papkasida buni ishga tushiring: npm install");
+    console.error("Yoki global o'rnatishda: npm install -g ws");
+    process.exit(1);
+  }
+}
+
+async function askSubdomain(relayDomain, preset) {
+  let name = normalizeSubdomain(preset, relayDomain);
+  while (true) {
+    if (!name) {
+      const answer = await promptLine(`Nom yozing (masalan: myapp): `);
+      name = normalizeSubdomain(answer, relayDomain);
+    }
+    if (!name) {
+      console.log("Nom bo'sh bo'lishi mumkin emas.");
+      continue;
+    }
+    if (!isValidSubdomain(name)) {
+      console.log("Nom noto'g'ri. 3-30 ta belgi: kichik harf, raqam yoki '-' (boshida/oxirida '-' bo'lmasin).");
+      name = "";
+      continue;
+    }
+    return name;
+  }
+}
+
+async function runHttps(port, nameArg, relayDomainArg) {
+  if (!isValidPort(port)) {
+    console.error("Usage: altb https <port> (port must be 1-65535)");
+    process.exit(1);
+  }
+  const token = getToken();
+  if (!token) {
+    console.error("Avval login qiling: altb login-token");
+    console.error("Keyin qayta urinib ko'ring: altb https " + port);
+    process.exit(1);
+  }
+
+  const relayDomain = String(relayDomainArg || DEFAULT_RELAY_DOMAIN).trim().toLowerCase() || DEFAULT_RELAY_DOMAIN;
+  const relayWsUrl = isAllowedRelayUrl(DEFAULT_RELAY_URL) ? DEFAULT_RELAY_URL : "wss://altb-relay.onrender.com/connect";
+
+  let requested = normalizeSubdomain(nameArg || "", relayDomain);
+  if (requested && !isValidSubdomain(requested)) {
+    console.error("Noto'g'ri nom: " + requested);
+    console.error("3-30 ta belgi: kichik harf, raqam yoki '-' (boshida/oxirida '-' bo'lmasin).");
+    process.exit(1);
+  }
+  if (!requested) {
+    requested = await askSubdomain(relayDomain, "");
+  }
+
+  const WebSocket = getWsClient();
+  console.log(`\nLocal server: http://localhost:${port}`);
+  console.log(`URL: https://${requested}.${relayDomain}`);
+  console.log("Tekshirilmoqda...\n");
+
+  await startRelayTunnel({
+    WebSocket,
+    relayWsUrl,
+    relayDomain,
+    token,
+    port: Number(port),
+    subdomain: requested,
+  });
+}
+
+function startRelayTunnel({ WebSocket, relayWsUrl, relayDomain, token, port, subdomain }) {
+  return new Promise((resolve) => {
+    let ws = null;
+    let stopped = false;
+    let registered = false;
+    let retryingName = false;
+    let pingTimer = null;
+    let lastPongAt = Date.now();
+    let name = subdomain;
+
+    const cleanup = () => {
+      if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
+      try { if (ws && ws.readyState === WebSocket.OPEN) ws.close(); } catch (e) {}
+    };
+
+    const stop = (code = 0) => {
+      if (stopped) return;
+      stopped = true;
+      cleanup();
+      process.exit(code);
+    };
+
+    process.on("SIGINT", () => {
+      console.log("\nTunnel to'xtatilmoqda...");
+      stop(0);
+    });
+
+    function connect() {
+      ws = new WebSocket(relayWsUrl);
+
+      ws.on("open", () => {
+        lastPongAt = Date.now();
+        ws.send(JSON.stringify({
+          type: "register",
+          token,
+          subdomain: name,
+          customDomain: "",
+          domain: relayDomain,
+        }));
+      });
+
+      ws.on("message", async (raw) => {
+        let msg;
+        try { msg = JSON.parse(raw.toString()); } catch (e) { return; }
+
+        if (msg.type === "pong") { lastPongAt = Date.now(); return; }
+
+        if (msg.type === "registering") {
+          console.log("Server tayyorlanmoqda...");
+          return;
+        }
+
+        if (msg.type === "register-error") {
+          const code = String(msg.code || "");
+          const err = String(msg.error || "Xatolik yuz berdi.");
+          console.error("Xato: " + err);
+          const canRetryName = ["taken", "invalid_name", "reserved", "blocked", "name_limit", "invalid_domain", "invalid_suffix", "suspended"].includes(code);
+          if (!registered && canRetryName) {
+            const suggestions = Array.isArray(msg.suggestions) ? msg.suggestions.filter((s) => typeof s === "string") : [];
+            if (suggestions.length) console.log("Bo'sh takliflar: " + suggestions.slice(0, 5).join(", "));
+            retryingName = true;
+            try { ws.close(); } catch (e) {}
+            name = await askSubdomain(relayDomain, "");
+            console.log(`URL: https://${name}.${relayDomain}`);
+            console.log("Tekshirilmoqda...\n");
+            retryingName = false;
+            if (!stopped) connect();
+            return;
+          }
+          if (code === "invalid_token" || code === "banned" || code === "trial_ended") {
+            console.error("Qayta login qiling: altb login-token");
+          }
+          stop(1);
+          return;
+        }
+
+        if (msg.type === "registered") {
+          registered = true;
+          lastPongAt = Date.now();
+          const publicUrl = msg.url || (msg.isCustomDomain ? `https://${msg.subdomain}` : `https://${msg.subdomain}.${msg.domain || relayDomain}`);
+          console.log("Tayyor!");
+          console.log("Public URL: " + publicUrl);
+          console.log("Local:      http://localhost:" + port);
+          console.log("\nCtrl+C bilan to'xtatasiz.\n");
+
+          if (pingTimer) clearInterval(pingTimer);
+          pingTimer = setInterval(() => {
+            if (!ws || ws.readyState !== WebSocket.OPEN) return;
+            if (Date.now() - lastPongAt > 65000) {
+              try { ws.terminate(); } catch (e) {}
+              return;
+            }
+            try { ws.send(JSON.stringify({ type: "ping" })); } catch (e) {}
+          }, 25000);
+          return;
+        }
+
+        if (msg.type === "http-request") {
+          handleRelayHttpRequest(ws, msg, port);
+          return;
+        }
+
+        if (msg.type === "suspended") {
+          console.error("Tunnel to'xtatildi: " + (msg.error || "suspended"));
+          stop(1);
+        }
+      });
+
+      ws.on("close", () => {
+        if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
+        if (stopped || retryingName) return;
+        if (!registered) {
+          console.error("Relay bilan aloqa uzildi. Qayta urinib ko'ring.");
+          stop(1);
+          return;
+        }
+        console.log("Aloqa uzildi. Qayta ulanmoqda...");
+        setTimeout(() => { if (!stopped) connect(); }, 2000);
+      });
+
+      ws.on("error", (err) => {
+        if (!registered && !retryingName) {
+          console.error("Relay xatosi: " + (err && err.message ? err.message : String(err)));
+        }
+      });
+    }
+
+    connect();
+  });
+}
+
+function handleRelayHttpRequest(ws, msg, localPort) {
+  const WebSocket = getWsClient();
+  let body = Buffer.alloc(0);
+  try { body = Buffer.from(msg.body || "", "base64"); } catch (e) { body = Buffer.alloc(0); }
+  const headers = { ...(msg.headers || {}) };
+  // Host/length ni local serverga moslab yuboramiz
+  headers.host = `127.0.0.1:${localPort}`;
+  delete headers["content-length"];
+  if (body.length) headers["content-length"] = String(body.length);
+
+  const req = http.request({
+    hostname: "127.0.0.1",
+    port: localPort,
+    path: msg.path || "/",
+    method: msg.method || "GET",
+    headers,
+  }, (res) => {
+    const chunks = [];
+    let size = 0;
+    const MAX = 20 * 1024 * 1024;
+    res.on("data", (c) => {
+      size += c.length;
+      if (size <= MAX) chunks.push(c);
+    });
+    res.on("end", () => {
+      if (ws.readyState !== WebSocket.OPEN) return;
+      const out = Buffer.concat(chunks);
+      const capped = size > MAX;
+      ws.send(JSON.stringify({
+        type: "http-response",
+        id: msg.id,
+        status: capped ? 502 : (res.statusCode || 502),
+        headers: capped ? { "content-type": "text/plain; charset=utf-8" } : (res.headers || {}),
+        body: (capped ? Buffer.from("Response too large for ALTB CLI tunnel") : out).toString("base64"),
+      }));
+    });
+  });
+
+  req.on("error", () => {
+    if (ws.readyState !== WebSocket.OPEN) return;
+    ws.send(JSON.stringify({
+      type: "http-response",
+      id: msg.id,
+      status: 502,
+      headers: { "content-type": "text/plain; charset=utf-8" },
+      body: Buffer.from("ALTB CLI: local serverga ulanib bo'lmadi (http://localhost:" + localPort + ")").toString("base64"),
+    }));
+  });
+
+  req.end(body);
+}
+
+// -----------------------------------------------------------------
 // altb login
 // -----------------------------------------------------------------
 async function runLogin() {
@@ -319,11 +698,22 @@ if (!command || command === "--help" || command === "-h") {
   console.log(`altb v${VERSION}`);
 } else if (command === "login") {
   runLogin();
+} else if (command === "login-token") {
+  runLoginToken(args[1] || "");
+} else if (command === "logout") {
+  runLogout();
 } else if (command === "http") {
   const port = args[1];
   const domainArg = args.find((a) => a.startsWith("--domain="));
   const domain = domainArg ? domainArg.slice("--domain=".length) : null;
   runHttp(port, domain);
+} else if (command === "https" || command === "share") {
+  const port = args[1];
+  const nameArg = args.find((a) => a.startsWith("--name="));
+  const domainArg = args.find((a) => a.startsWith("--relay-domain="));
+  const name = nameArg ? nameArg.slice("--name=".length) : (args[2] && !args[2].startsWith("--") ? args[2] : "");
+  const relayDomain = domainArg ? domainArg.slice("--relay-domain=".length) : DEFAULT_RELAY_DOMAIN;
+  runHttps(port, name, relayDomain);
 } else {
   console.error(`Unknown command: ${command}\n`);
   printHelp();

@@ -1,95 +1,103 @@
 # ALTB CLI
 
-GUI'siz, faqat terminal orqali ishlaydigan ALTB versiyasi. Serverlarda,
-CI/CD tizimlarida, yoki shunchaki terminalni yaxshi ko'radigan
-dasturchilar uchun.
+Terminal orqali ALTB tunnel ochish.
 
-## O'rnatish
-
-Loyiha ichida sinab ko'rish uchun:
+## O'rnatish (lokal)
 
 ```bash
 cd altb-cli
+npm install
 node bin/altb.js --help
 ```
 
-Kompyuteringizga **butunlay o'rnatib**, istalgan joydan `altb` deb
-yozib ishlatish uchun:
+Global o'rnatish:
 
 ```bash
 cd altb-cli
+npm install
 npm install -g .
 ```
 
-Shundan keyin terminalning istalgan joyidan:
+Shundan keyin istalgan joydan:
 
 ```bash
 altb --help
 ```
 
-## Ishlatilishi
+## Tez start: ALTB manzil (`*.altb.bbroot.com`)
 
-### Oddiy tunnel (bepul, tasodifiy manzil)
+Bu rejim desktop ilovadagi ALTB relay?dan foydalanadi: siz tanlagan nom `https://myapp.altb.bbroot.com` ko?rinishida bo?ladi.
+
+### 1) Login tokenni saqlash (bir marta)
+
+Desktop ALTB ilovasida: **Settings -> CLI login token -> Copy CLI token**.
+
+Keyin terminalda:
+
+```bash
+altb login-token
+```
+
+Tokenni yopishtiring (token chatga/ekranga tarqatilmasin).
+
+### 2) Tunnel ochish
+
+1-cmd (loyiha):
+
+```bash
+python manage.py runserver 8000
+```
+
+2-cmd (tunnel):
+
+```bash
+altb https 8000
+```
+
+CLI so?raydi:
+
+```text
+Nom yozing (masalan: myapp). URL: https://<nom>.altb.bbroot.com
+Nom: myapp
+Tekshirilmoqda...
+Tayyor!
+Public URL: https://myapp.altb.bbroot.com
+```
+
+Nom band bo?lsa, CLI xabar beradi va yangi nom so?raydi.
+
+Nomni oldindan berish:
+
+```bash
+altb https 8000 --name=myapp
+```
+
+To?xtatish: `Ctrl+C`.
+
+## Boshqa rejimlar
+
+### Tasodifiy trycloudflare URL (login shart emas)
 
 ```bash
 altb http 3000
 ```
 
-Natija:
-```
-Public URL: https://sunny-fox-42.trycloudflare.com
+### O'z domeningiz bilan (Cloudflare tunnel)
 
-Press Ctrl+C to stop.
-```
-
-### O'z domeningiz bilan (Pro/avvaldan sozlangan bo'lsa)
-
-Avval bir marta:
 ```bash
 altb login
-```
-
-Bu brauzeringizni ochib, Cloudflare hisobingizga ulanishni so'raydi
-(xuddi desktop ilovadagi "Connect Cloudflare" kabi).
-
-Keyin istalgan safar:
-```bash
 altb http 8000 --domain=api.mysite.dev
 ```
 
-### To'xtatish
+## Muhim eslatmalar
 
-Terminalda `Ctrl+C` — tunnel darhol yopiladi.
+- `altb https` ALTB hisob tokenini talab qiladi (`altb login-token` yoki `ALTB_TOKEN` env).
+- Token lokal saqlanadi: `~/.altb-cli/config.json`.
+- Birinchi ishga tushirishda `cloudflared` avtomatik yuklab olinadi (bir martalik).
+- `Requests` inspector va parol himoyasi hozircha desktop ilovada to?liqroq.
 
-## Bu qanday ishlaydi
-
-CLI — desktop ilova bilan **bir xil texnologiyadan** (cloudflared)
-foydalanadi, faqat grafik interfeyssiz. Birinchi ishga tushirishda
-`cloudflared` avtomatik yuklab olinadi (~40MB, bir martalik), keyingi
-safarlarda darhol ishlaydi.
-
-## Cheklovlar (hozircha)
-
-- **Requests bo'limi yo'q** — CLI orqali kelgan so'rovlarni ko'rish
-  imkoni hozircha faqat desktop ilovada bor
-- **Parol-himoya yo'q** — bu funksiya ham hozircha faqat desktop
-  ilovada
-- **ALTB relay (*.altb.dev) hali ulanmagan** — hozircha faqat
-  `trycloudflare.com` (bepul) yoki o'z domeningiz ishlaydi
-
-Bular kelajakda CLI'ga ham qo'shilishi mumkin — hozircha bu birinchi,
-ishlaydigan versiya.
-
-## npm'ga chiqarish (kelajakda, ixtiyoriy)
-
-Agar buni haqiqiy `npm install -g altb-cli` orqali hammaga ochiq
-qilmoqchi bo'lsangiz:
+## Test
 
 ```bash
-npm login
-cd altb-cli
-npm publish
+npm test
 ```
-
-(Bu — npmjs.com'da hisob talab qiladi, va "altb-cli" nomi band
-emasligini oldindan tekshiring.)

@@ -62,4 +62,38 @@ assert(/!isValidDomain\(domain\)/.test(src));
 assert(/domainArg\.slice\("--domain="\.length\)/.test(src));
 console.log("6 CLI entry point enforces validation before spawning tunnel      OK");
 
-console.log("ALL 6 CLI CHECKS PASSED (real bin/altb.js code)");
+
+// 7 ? ALTB relay rejimi (https/share) va token login
+assert(/command === "https" \|\| command === "share"/.test(src));
+assert(/runHttps\(port, name, relayDomain\)/.test(src));
+assert(/normalizeSubdomain\(/.test(src));
+assert(/isValidSubdomain\(/.test(src));
+assert(/type: "register"/.test(src));
+assert(/subdomain: name/.test(src));
+assert(/config\.json/.test(src));
+assert(/altb login-token/.test(src));
+assert(/process\.env\.ALTB_TOKEN/.test(src));
+assert(/DEFAULT_RELAY_DOMAIN/.test(src));
+console.log("7 ALTB relay https command + token login wiring present            OK");
+
+// 8 ? subdomen normalizatsiya/validatsiya (real koddan)
+const from2 = src.indexOf("function normalizeSubdomain(");
+const to2 = src.indexOf("function promptLine(");
+assert(from2 >= 0 && to2 > from2, "subdomain helper block not found");
+const h2 = new Function("DEFAULT_RELAY_DOMAIN", src.slice(from2, to2) + "\nreturn { normalizeSubdomain, isValidSubdomain };")("altb.bbroot.com");
+assert.strictEqual(h2.normalizeSubdomain("MyApp", "altb.bbroot.com"), "myapp");
+assert.strictEqual(h2.normalizeSubdomain("myapp.altb.bbroot.com", "altb.bbroot.com"), "myapp");
+assert.strictEqual(h2.normalizeSubdomain("https://myapp.altb.bbroot.com/", "altb.bbroot.com"), "myapp");
+assert.strictEqual(h2.normalizeSubdomain("  my-app  ", "altb.bbroot.com"), "my-app");
+assert.strictEqual(h2.normalizeSubdomain("", "altb.bbroot.com"), "");
+assert.strictEqual(h2.isValidSubdomain("myapp"), true);
+assert.strictEqual(h2.isValidSubdomain("my-app-123"), true);
+assert.strictEqual(h2.isValidSubdomain("ab"), false);
+assert.strictEqual(h2.isValidSubdomain("-bad"), false);
+assert.strictEqual(h2.isValidSubdomain("bad-"), false);
+assert.strictEqual(h2.isValidSubdomain("bad_name"), false);
+assert.strictEqual(h2.isValidSubdomain("a".repeat(31)), false);
+assert.strictEqual(h2.isValidSubdomain("abc"), true);
+console.log("8 subdomain normalize/validate helpers                             OK");
+
+console.log("ALL 8 CLI CHECKS PASSED (real bin/altb.js code)");
