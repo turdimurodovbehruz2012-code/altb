@@ -29,14 +29,17 @@
   "Too many requests for this email today. Try again tomorrow.": "Bu email uchun bugun juda ko'p so'rov yuborildi. Ertaga qayta urinib ko'ring.",
   "Too many requests from this network. Please try again later.": "Bu tarmoqdan juda ko'p so'rov keldi. Keyinroq qayta urinib ko'ring.",
   "Code expired or not found. Request a new one.": "Kod eskirgan yoki topilmadi. Yangisini so'rang.",
-  "Incorrect code.": "Kod noto'g'ri."
+  "Incorrect code.": "Kod noto'g'ri.",
+  "Prefer Google? Install ALTB and sign in with Google - your account is created automatically.": "Google’ni afzal ko‘rasizmi? ALTB’ni o‘rnating va Google bilan kiring — hisobingiz avtomatik yaratiladi."
  },
  "keep": [
   "ALTB",
   "Email",
   "you@example.com",
   "🌐 UZ",
-  "🌐 EN"
+  "🌐 EN",
+  "рџЊђ UZ",
+  "рџЊђ EN"
  ],
  "patterns": []
 }
