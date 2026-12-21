@@ -13,6 +13,7 @@ import io
 import json
 import os
 import re
+import threading
 import time
 from datetime import timedelta, timezone as dt_timezone
 
@@ -36,6 +37,8 @@ from .totp import verify as totp_verify, used_step as totp_used_step
 # TOTP kodining bir marta ishlatilishi: Redis/LocMem unavailable bo'lsa ham ishda qoladi.
 _LOCAL_TOTP_USED = {}
 _TOTP_USE_TTL = 90
+_ADMIN_RL = {}
+_ADMIN_RL_LOCK = threading.Lock()
 
 
 def _totp_use_once(key):
@@ -84,6 +87,11 @@ def _denied(request):
     denied = _origin_denied(request)
     if denied:
         return denied
+    if _admin_ratelimit_hit(request, "api", 120, 60):
+        auditlog.log_event("admin_rate_limited", request=request)
+        resp = _j({"error": "Too many requests. Please try again later."}, status=429)
+        resp["Retry-After"] = "60"
+        return resp
     expected_key = getattr(settings, "ADMIN_API_KEY", None)
     given_key = request.headers.get("X-Admin-Key", "")
     if expected_key and hmac.compare_digest(given_key.encode("utf-8"), expected_key.encode("utf-8")):
@@ -108,6 +116,37 @@ def _denied(request):
 
 def _client_ip(request):
     return client_ip(request)
+
+
+def _admin_ratelimit_hit(request, bucket, limit, window):
+    ip = _client_ip(request) or "none"
+    key = f"admin:{bucket}:{ip}"
+    try:
+        now_bucket = int(timezone.now().timestamp() // window)
+        cache_key = f"rl:{key}:{now_bucket}"
+        added = cache.add(cache_key, 1, timeout=window + 5)
+        if added:
+            return False
+        try:
+            return cache.incr(cache_key) > limit
+        except Exception:
+            current = cache.get(cache_key, 0) + 1
+            cache.set(cache_key, current, timeout=window + 5)
+            return current > limit
+    except Exception:
+        now = time.monotonic()
+        with _ADMIN_RL_LOCK:
+            if len(_ADMIN_RL) > 2000:
+                for old in [k for k, (_n, exp) in _ADMIN_RL.items() if exp <= now]:
+                    _ADMIN_RL.pop(old, None)
+            count, expires = _ADMIN_RL.get(key, (0, 0))
+            if expires <= now:
+                _ADMIN_RL[key] = (1, now + window)
+                return False
+            if count >= int(limit):
+                return True
+            _ADMIN_RL[key] = (count + 1, expires)
+            return False
 
 
 _HASH_PREFIXES = ("pbkdf2_", "argon2", "bcrypt", "scrypt")
@@ -170,7 +209,7 @@ def login(request):
     given = str(data.get("password") or "")
     password_ok = password_matches(given, expected)
     totp_secret = str(getattr(settings, "ADMIN_TOTP_SECRET", "") or "")
-    # Sekret bo'lmaganda 2FA o'chik — mavjud deployment'lar buzilmaydi.
+    # Sekret bo'lmaganda 2FA o'chik тАФ mavjud deployment'lar buzilmaydi.
     totp_ok = True
     if password_ok and totp_secret:
         step = totp_used_step(str(data.get("totp") or ""), totp_secret)
@@ -292,7 +331,7 @@ def _j(data, status=200):
 
 
 def csv_response(header, rows, filename):
-    """UTF-8 BOM bilan CSV — Excel/LibreOffice'da kirill va o'zbek harflari to'g'ri ochiladi."""
+    """UTF-8 BOM bilan CSV тАФ Excel/LibreOffice'da kirill va o'zbek harflari to'g'ri ochiladi."""
     buf = io.StringIO()
     buf.write("\ufeff")
     writer = csv.writer(buf)
@@ -404,7 +443,7 @@ def users_list(request):
 
 @admin_endpoint("GET")
 def users_csv(request):
-    """Filtrga mos BARCHA foydalanuvchilar (100 ta cheklovisiz) — CSV."""
+    """Filtrga mos BARCHA foydalanuvchilar (100 ta cheklovisiz) тАФ CSV."""
     q = (request.GET.get("q") or "").strip().lower()
     plan = (request.GET.get("plan") or "all").strip().lower()
     rows = _user_rows(q, plan)[:10000]
@@ -503,7 +542,7 @@ def licenses_list(request):
 
 @admin_endpoint("GET")
 def licenses_csv(request):
-    """Filtrga mos BARCHA litsenziyalar (200 ta cheklovisiz) — CSV."""
+    """Filtrga mos BARCHA litsenziyalar (200 ta cheklovisiz) тАФ CSV."""
     q = (request.GET.get("q") or "").strip().lower()
     status = (request.GET.get("status") or "all").lower()
     rows, _ = _licenses_filtered(q, status)
@@ -535,7 +574,7 @@ def _grant_email(lic, now):
             f"To use it: install ALTB and sign in with this email ({lic.email}). {plan} turns on automatically.\n"
             f"If you prefer a key, it is: {lic.key}\n\n"
             f"ALTB {plan} tarifingiz {until} gacha faol. ALTB'ga shu email ({lic.email}) bilan kiring, tarif o'zi yoqiladi.\n"
-            f"Kalit bilan kirmoqchi bo'lsangiz: {lic.key}\n\n— ALTB")
+            f"Kalit bilan kirmoqchi bo'lsangiz: {lic.key}\n\nтАФ ALTB")
 
 
 @admin_endpoint("POST")
@@ -638,7 +677,7 @@ def reminders(request):
         for email, l in best.items():
             plan, until = l.plan.capitalize(), target.isoformat()
             body = (f"Your ALTB {plan} plan expires on {until}.\nTo keep it, reply to this email and we will renew it.\n\n"
-                    f"ALTB {plan} tarifingiz {until} kuni tugaydi. Davom ettirish uchun shu xatga javob yozing.\n\n— ALTB")
+                    f"ALTB {plan} tarifingiz {until} kuni tugaydi. Davom ettirish uchun shu xatga javob yozing.\n\nтАФ ALTB")
             try:
                 send_mail(f"Your ALTB {plan} plan expires in {days} days", body, settings.DEFAULT_FROM_EMAIL, [email], fail_silently=False)
                 sent.append(email)

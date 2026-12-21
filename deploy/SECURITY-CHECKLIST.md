@@ -26,7 +26,20 @@
       `ORIGIN_SECRET` (ixtiyoriy, orqaga mos; `/connect` buzilmaydi), abuse limitlari,
       input uzunligi cheklovlari, constant-time tekshiruvlar, CI testlari.
 - [x] **Admin paroli** endi Django hash (pbkdf2/argon2/...) shaklida ham saqlanishi mumkin
-      (oddiy matn ham ishlayveradi); kutubxona yo‘q bo‘lsa fail-closed.
+      (oddiy matn ham ishlayveradi); kutubxona yo'q bo'lsa fail-closed.
+- [x] **Admin API rate-limit:** `X-Admin-Key` / admin session bilan chaqiriladigan
+      endpointlar ham IP bo'yicha 120 so'rov/daqiqaga cheklangan; cache ishlamasa
+      jarayon-ichi zaxira hisoblagich ishlaydi.
+- [x] **Desktop request privacy:** so'rov/javob tanasi va sezgir headerlar xotirada
+      default saqlanmaydi; faqat `ALTB_CAPTURE_BODIES=1` va/yoki
+      `ALTB_CAPTURE_SENSITIVE_HEADERS=1` bilan yoqiladi. Replay tanasiz so'rovni
+      xato bilan rad etadi.
+- [x] **Google OAuth public client:** desktop paketidan `client_secret` olib tashlandi;
+      PKCE + public `client_id` ishlatiladi. CI'da `google-config.json` secret'
+      ichermasligi tekshiriladi.
+- [x] **CI supply-chain pin:** barcha GitHub Action'lar commit SHA'ga, `pip-audit`,
+      `cyclonedx` tool'lari aniq versiyaga pin qilingan. Release tag'larida
+      `SHA256SUMS.txt` avtomatik yaratilib Release'ga yuklanadi.
 - [x] **IDN/homograph** (`xn--`) domenlar bloklangan (phishing domenlariga qarshi).
 - [x] **API body limiti:** 256 KB (`ALTB_API_MAX_BODY` bilan o'zgartirish mumkin);
       katta so'rov 413 bilan rad etiladi va auditga yoziladi. `DATA_UPLOAD_MAX_MEMORY_SIZE`

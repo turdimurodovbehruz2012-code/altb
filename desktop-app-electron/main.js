@@ -305,14 +305,12 @@ handle("activate-license", async (event, { key }) => {
 // Build vaqtida `google-config.json` ilova ichiga (asar'ga) qo'shiladi;
 // muhit o'zgaruvchilari bilan ham almashtirish mumkin.
 let GOOGLE_CLIENT_ID = "YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com";
-let GOOGLE_CLIENT_SECRET = "";
 try {
+  // Paketga faqat public client_id kiritiladi. Secret hech qachon config'dan o'qilmaydi.
   const googleCfg = JSON.parse(fs.readFileSync(path.join(__dirname, "google-config.json"), "utf8"));
   if (googleCfg.client_id) GOOGLE_CLIENT_ID = googleCfg.client_id;
-  if (googleCfg.client_secret) GOOGLE_CLIENT_SECRET = googleCfg.client_secret;
 } catch (_) { /* google-config.json yo'q — Google kirish o'chirilgan */ }
 if (process.env.ALTB_GOOGLE_CLIENT_ID) GOOGLE_CLIENT_ID = process.env.ALTB_GOOGLE_CLIENT_ID;
-if (process.env.ALTB_GOOGLE_CLIENT_SECRET) GOOGLE_CLIENT_SECRET = process.env.ALTB_GOOGLE_CLIENT_SECRET;
 
 function base64url(buf) {
   return buf.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -401,7 +399,7 @@ handle("google-login", async () => {
     grant_type: "authorization_code",
     redirect_uri: redirectUri,
   };
-  if (GOOGLE_CLIENT_SECRET) tokenParams.client_secret = GOOGLE_CLIENT_SECRET;
+  // Public desktop OAuth client: PKCE bilan ishlaydi, secret paketga kiritilmaydi.
   const tokenBody = new URLSearchParams(tokenParams).toString();
 
   const tokenRes = await new Promise((resolve, reject) => {
@@ -1296,6 +1294,10 @@ function createLocalProxy(targetPort, tunnelId, protection) {
     let requestCounter = 0;
 
     const MAX_CAPTURED_BODY = 2 * 1024 * 1024; // 2MB — bundan katta tana saqlanmaydi (faqat proxylanadi)
+    // Default xavfsiz rejim: so'rov/javob tanasi va sezgir headerlar xotirada saqlanmaydi.
+    // Faqat aniq kerak bo'lganda env bilan yoqiladi (masalan lokal debug).
+    const CAPTURE_BODIES = process.env.ALTB_CAPTURE_BODIES === "1";
+    const CAPTURE_SENSITIVE_HEADERS = process.env.ALTB_CAPTURE_SENSITIVE_HEADERS === "1";
 
     const server = http.createServer((req, res) => {
       // PRO XUSUSIYAT: parol bilan himoyalangan tunnel (HTTP Basic Auth)
@@ -1320,7 +1322,10 @@ function createLocalProxy(targetPort, tunnelId, protection) {
       const start = Date.now();
       const method = req.method;
       const urlPath = req.url;
-      const requestHeaders = { ...req.headers };
+      const originalHeaders = { ...req.headers };
+      const storedRequestHeaders = CAPTURE_SENSITIVE_HEADERS
+        ? { ...originalHeaders }
+        : redactHeaders(originalHeaders);
 
       // So'rov tanasini buferga o'qiymiz (replay uchun kerak), keyin qo'lda forward qilamiz
       const chunks = [];
@@ -1329,6 +1334,7 @@ function createLocalProxy(targetPort, tunnelId, protection) {
 
       req.on("data", (chunk) => {
         bodySize += chunk.length;
+        if (!CAPTURE_BODIES) return;
         if (bodySize <= MAX_CAPTURED_BODY) chunks.push(chunk);
         else bodyTruncated = true;
       });
@@ -1337,7 +1343,7 @@ function createLocalProxy(targetPort, tunnelId, protection) {
         const bodyBuffer = Buffer.concat(chunks);
 
         const forwardReq = http.request(
-          { hostname: "127.0.0.1", port: targetPort, path: urlPath, method, headers: requestHeaders },
+          { hostname: "127.0.0.1", port: targetPort, path: urlPath, method, headers: originalHeaders },
           (targetRes) => {
             res.writeHead(targetRes.statusCode, targetRes.headers);
 
@@ -1345,6 +1351,7 @@ function createLocalProxy(targetPort, tunnelId, protection) {
             let resSize = 0;
             targetRes.on("data", (c) => {
               resSize += c.length;
+              if (!CAPTURE_BODIES) return;
               if (resSize <= MAX_CAPTURED_BODY) resChunks.push(c);
             });
             targetRes.pipe(res);
@@ -1355,9 +1362,12 @@ function createLocalProxy(targetPort, tunnelId, protection) {
               const entry = {
                 requestId, tunnelId, method, path: urlPath,
                 status: targetRes.statusCode, duration, timestamp: Date.now(),
-                requestHeaders, requestBody: bodyBuffer.toString("base64"), bodyTruncated,
-                responseHeaders: targetRes.headers,
-                responseBody: Buffer.concat(resChunks).toString("base64"),
+                requestHeaders: storedRequestHeaders,
+                requestBody: CAPTURE_BODIES ? bodyBuffer.toString("base64") : "",
+                bodyCaptured: CAPTURE_BODIES,
+                bodyTruncated,
+                responseHeaders: CAPTURE_SENSITIVE_HEADERS ? { ...targetRes.headers } : redactHeaders(targetRes.headers),
+                responseBody: CAPTURE_BODIES ? Buffer.concat(resChunks).toString("base64") : "",
               };
               requestLog.push(entry);
               if (requestLog.length > 200) requestLog.shift();
@@ -2287,6 +2297,7 @@ handle("replay-request", async (event, { requestId }) => {
 
   if (!tunnel.proxyPort) throw new Error("This tunnel type doesn't support replay.");
   if (tunnel.ownerId !== "local") throw new Error("Replay is only available for local tunnels.");
+  if (!entry.bodyCaptured) throw new Error("Body capture is disabled. Set ALTB_CAPTURE_BODIES=1 and restart ALTB to use replay.");
 
   const method = String(entry.method || "GET").toUpperCase();
   const allowedMethods = new Set(["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]);
