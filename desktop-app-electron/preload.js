@@ -74,6 +74,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
   syncLicense: () => ipcRenderer.invoke("sync-license"),
   getPrefs: () => ipcRenderer.invoke("get-prefs"),
   setPref: (key, value) => ipcRenderer.invoke("set-pref", { key, value }),
+  copyCliToken: () => ipcRenderer.invoke("copy-cli-token"),
   signOut: () => ipcRenderer.invoke("sign-out"),
 
   getReferralEmail: () => ipcRenderer.invoke("get-referral-email"),

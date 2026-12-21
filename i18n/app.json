@@ -1,14 +1,12 @@
 {
  "dict": {
   "Welcome to ALTB": "ALTB'ga xush kelibsiz",
+  "Your account is ready. Start your first tunnel in one click.": "Hisobingiz tayyor. Birinchi tunnellingizni bir bosishda oching.",
+  "Open ALTB": "ALTB'ni ochish",
+  "You can change all of this later in Settings.": "Bularning hammasini keyin Sozlamalarda o'zgartirishingiz mumkin.",
   "Sign in to apply your plan automatically and get your invite link.": "Tarifingiz avtomatik yoqilishi va taklif havolangizni olish uchun kiring.",
   "The server is waking up. The first request can take up to a minute.": "Server uyg'onmoqda. Birinchi so'rov bir daqiqagacha cho'zilishi mumkin.",
   "Continue with Google": "Google bilan davom etish",
-  "or": "yoki",
-  "Continue with email": "Email bilan davom etish",
-  "Code sent to": "Kod yuborildi:",
-  "Verify and continue": "Tasdiqlash va davom etish",
-  "Use a different email": "Boshqa email ishlatish",
   "We use your email to sign you in, apply your plan and count invites.": "Email'ingizni kirish, tarifingizni yoqish va takliflarni hisoblash uchun ishlatamiz.",
   "Tunnels": "Tunnellar",
   "Requests": "So'rovlar",
@@ -58,14 +56,12 @@
   "Language": "Til",
   "Interface language": "Interfeys tili",
   "Custom domain": "O'z domeningiz",
-  "Not connected — required to use your own domain for tunnels": "Ulanmagan — tunnellarda o'z domeningizdan foydalanish uchun kerak",
   "Connect Cloudflare": "Cloudflare'ni ulash",
   "Reconnect": "Qayta ulash",
   "Connected — you can now enter a custom domain when creating a tunnel": "Ulangan — endi tunnel yaratishda o'z domeningizni kiritishingiz mumkin",
   "Enter any domain you've connected to your Cloudflare account.": "Cloudflare hisobingizga ulangan istalgan domenni kiriting.",
   "Opening browser…": "Brauzer ochilmoqda…",
   "ALTB relay server (advanced)": "ALTB relay serveri (ilg'or)",
-  "Powers *.altb.dev addresses. Only change this if you're the developer testing a different relay.": "*.altb.dev manzillarini ta'minlaydi. Buni faqat boshqa relay'ni sinayotgan dasturchi o'zgartirsin.",
   "Save": "Saqlash",
   "Report a problem": "Muammo haqida xabar berish",
   "Errors are logged locally on your device — nothing is sent automatically.": "Xatolar faqat qurilmangizda yoziladi — hech narsa avtomatik yuborilmaydi.",
@@ -80,10 +76,6 @@
   "Use an ALTB address": "ALTB manzilidan foydalanish",
   "Get": "Manzil:",
   "yourname (optional)": "ismingiz (ixtiyoriy)",
-  "I own a domain and want to use it instead (no Cloudflare account needed)": "Mening domenim bor, uni ishlatmoqchiman (Cloudflare hisobi kerak emas)",
-  "Point a CNAME record at": "DNS provayderingizda CNAME yozuvini",
-  "with your DNS provider, then enter the domain here. HTTPS is issued automatically.": "ga yo'naltiring, so'ng domenni shu yerga kiriting. HTTPS avtomatik beriladi.",
-  "Custom domain (optional)": "O'z domeningiz (ixtiyoriy)",
   "Leave blank for a free random URL.": "Bepul tasodifiy havola uchun bo'sh qoldiring.",
   "Enter a valid domain you own and control.": "O'zingiz boshqaradigan to'g'ri domen kiriting.",
   "Password protect this tunnel": "Bu tunnelni parol bilan himoyalash",
@@ -98,9 +90,7 @@
   "Cancel": "Bekor qilish",
   "Start tunnel": "Tunnelni ishga tushirish",
   "Allow ALTB to access your system": "ALTB'ga tizimingizga kirish ruxsatini bering",
-  "To detect the local server on a port and open a tunnel, ALTB needs permission to run a background process on your machine.": "Portdagi mahalliy serverni aniqlash va tunnel ochish uchun ALTB kompyuteringizda fon jarayonini ishga tushirishga ruxsat so'raydi.",
   "Detect which local port is active": "Qaysi mahalliy port faolligini aniqlash",
-  "Run the cloudflared tunnel process": "cloudflared tunnel jarayonini ishga tushirish",
   "Read request traffic passing through the tunnel": "Tunnel orqali o'tayotgan so'rovlar trafigini o'qish",
   "Not now": "Hozir emas",
   "Allow access": "Ruxsat berish",
@@ -122,14 +112,7 @@
   "Pro is active on your account": "Hisobingizda Pro faol",
   "Team is active on your account": "Hisobingizda Team faol",
   "Enter a valid email address.": "To'g'ri email manzilini kiriting.",
-  "Enter the 6-digit code from your email.": "Email'ingizga kelgan 6 xonali kodni kiriting.",
-  "Incorrect code.": "Kod noto'g'ri.",
-  "Couldn't send code.": "Kod yuborib bo'lmadi.",
   "Sign-in failed.": "Kirish amalga oshmadi.",
-  "Code expired or not found. Request a new one.": "Kod eskirgan yoki topilmadi. Yangisini so'rang.",
-  "Please wait a minute before requesting another code.": "Yangi kod so'rashdan oldin bir daqiqa kuting.",
-  "Too many requests for this email today. Try again tomorrow.": "Bu email uchun bugun juda ko'p so'rov yuborildi. Ertaga qayta urinib ko'ring.",
-  "Too many requests from this network. Please try again later.": "Bu tarmoqdan juda ko'p so'rov keldi. Keyinroq qayta urinib ko'ring.",
   "Google sign-in isn't configured yet. Add GOOGLE_CLIENT_ID in main.js (see README).": "Google orqali kirish hali sozlanmagan. main.js'ga GOOGLE_CLIENT_ID qo'shing (README'ga qarang).",
   "Timed out waiting for Google sign-in.": "Google orqali kirish vaqti tugadi.",
   "Google didn't return an access token.": "Google kirish tokenini bermadi.",
@@ -150,6 +133,7 @@
   "No requests to export yet.": "Eksport qilish uchun hali so'rovlar yo'q.",
   "Replaying requests is a Pro feature. Upgrade in Settings.": "So'rovlarni qayta yuborish Pro imkoniyati. Sozlamalarda yangilang.",
   "Original request not found (it may have been trimmed from history).": "Asl so'rov topilmadi (u tarixdan o'chirilgan bo'lishi mumkin).",
+  "Body capture is disabled. Set ALTB_CAPTURE_BODIES=1 and restart ALTB to use replay.": "So'rov tanasini saqlash o'chirilgan. Replay uchun ALTB_CAPTURE_BODIES=1 qo'yib, ALTB'ni qayta ishga tushiring.",
   "Request not found (it may have been trimmed from history).": "So'rov topilmadi (u tarixdan o'chirilgan bo'lishi mumkin).",
   "This tunnel type doesn't support replay.": "Bu turdagi tunnel qayta yuborishni qo'llab-quvvatlamaydi.",
   "This tunnel's local proxy is no longer available.": "Bu tunnelning mahalliy proksisi endi mavjud emas.",
@@ -168,11 +152,118 @@
   "None": "Yo'q",
   "is a Pro feature — resend this exact request with one click.": "Pro imkoniyati — aynan shu so'rovni bir bosishda qayta yuboring.",
   "now": "hozir",
-  "instead of a random trycloudflare.com link. Free for 7 days after you sign in, Pro keeps it.": "— tasodifiy trycloudflare.com havolasi o'rniga. Kirgandan keyin 7 kun bepul, Pro bilan doimiy.",
   "ALTB address name": "ALTB manzil nomi",
   "Connecting to ALTB relay… (the first connection can take up to a minute)": "ALTB relay'ga ulanmoqda… (birinchi ulanish bir daqiqagacha cho'zilishi mumkin)",
   "That name is already taken. Try one of these:": "Bu nom band. Quyidagilardan birini sinab ko'ring:",
-  "That name isn't allowed (it looks like a bank, brand or login page). Try one of these:": "Bu nomga ruxsat yo'q (bank, brend yoki kirish sahifasiga o'xshaydi). Quyidagilardan birini sinab ko'ring:"
+  "That name isn't allowed (it looks like a bank, brand or login page). Try one of these:": "Bu nomga ruxsat yo'q (bank, brend yoki kirish sahifasiga o'xshaydi). Quyidagilardan birini sinab ko'ring:",
+  "Check": "Tekshirish",
+  "Connection status": "Ulanish holati",
+  "Check that the ALTB server and relay are reachable.": "ALTB serveri va relay yetib borishini tekshiring.",
+  "Test": "Sinash",
+  "Installed version": "O'rnatilgan versiya",
+  "Powers yourname.altb.bbroot.com addresses. Only change this if you're the developer testing a different relay.": "yourname.altb.bbroot.com manzillarini ta'minlaydi. Buni faqat boshqa relay'ni sinayotgan dasturchi o'zgartirsin.",
+  "Your 7 free addresses live on": "7 ta bepul manzilingiz shu yerda:",
+  ". Pick a name once and keep using it.": ". Nomni bir marta tanlang va doimiy ishlating.",
+  "Need your own domain? Turn this off, connect Cloudflare once in Settings, then enter the domain (Pro).": "O'z domeningiz kerakmi? Buni o'chiring, Sozlamalarda Cloudflare'ni bir marta ulang, so'ng domenni kiriting (Pro).",
+  "Custom domain (Pro)": "O'z domeningiz (Pro)",
+  "Leave blank for a random URL. Custom domains need the one-time Cloudflare login in Settings.": "Tasodifiy havola uchun bo'sh qoldiring. O'z domeni uchun Sozlamalarda Cloudflare'ni bir marta ulash kerak.",
+  "Not connected — one-time Cloudflare login required for your own domain (Pro).": "Ulanmagan — o'z domeningiz uchun Cloudflare'ni bir marta ulash kerak (Pro).",
+  "To open a tunnel, ALTB runs a small local helper on your machine. Nothing from your computer is uploaded except the traffic you choose to share.": "Tunnel ochish uchun ALTB kompyuteringizda kichik mahalliy yordamchi ishga tushiradi. Faqat siz ulashishni tanlagan trafik yuboriladi, boshqa hech narsa yuklanmaydi.",
+  "Run the local ALTB helper": "Mahalliy ALTB yordamchisini ishga tushirish",
+  "ALTB address suffix": "ALTB manzil qo'shimchasi",
+  "relay reconnecting…": "relay qayta ulanmoqda…",
+  "relay reconnected": "relay qayta ulandi",
+  "Relay connection lost — reconnecting…": "Relay aloqasi uzildi — qayta ulanmoqda…",
+  "Relay is asleep — reconnecting…": "Relay uxlab qolgan — qayta ulanmoqda…",
+  "Relay reconnected — your link is live again.": "Relay qayta ulandi — havolangiz yana ishlaydi.",
+  "Diagnostics": "Diagnostika",
+  "Checks the ALTB server, relay, DNS, public HTTPS and a local port in one go.": "ALTB serveri, relay, DNS, ochiq HTTPS va mahalliy portni bir yo'la tekshiradi.",
+  "Run": "Tekshirish",
+  "your-name.altb.bbroot.com (optional)": "ismingiz.altb.bbroot.com (ixtiyoriy)",
+  "Local port, e.g. 8000": "Mahalliy port, masalan 8000",
+  "ALTB server (API)": "ALTB serveri (API)",
+  "Relay health": "Relay holati",
+  "DNS lookup": "DNS tekshiruvi",
+  "Public HTTPS": "Ochiq HTTPS",
+  "Running checks…": "Tekshirilmoqda…",
+  "Checking the server, relay, DNS and network… (the free server may need up to a minute to wake up)": "Server, relay, DNS va tarmoq tekshirilmoqda… (bepul server uyg'onishi uchun bir daqiqagacha vaqt ketishi mumkin)",
+  "All checks passed": "Barcha tekshiruvlar muvaffaqiyatli",
+  "Some checks failed": "Ba'zi tekshiruvlar muvaffaqiyatsiz",
+  "Everything looks good — server, relay and network are reachable.": "Hammasi joyida — server, relay va tarmoq ishlayapti.",
+  "Something failed. Fix the red lines below, then run the check again.": "Biror narsa ishlamadi. Quyidagi qizil qatorlarni tuzatib, yana tekshiring.",
+  "Diagnostics failed": "Diagnostika bajarilmadi",
+  "Diagnostics failed:": "Diagnostika bajarilmadi:",
+  "Copy report": "Hisobotni nusxalash",
+  "Passed with warnings": "Ogohlantirishlar bilan o'tdi",
+  "the tunnel is up but the local server didn't answer": "tunnel ishlayapti, lekin mahalliy server javob bermadi",
+  "CLI login token": "CLI kirish tokeni",
+  ". Keep it secret.": ". Uni sir saqlang.",
+  "Copy CLI token": "CLI tokenni nusxalash",
+  "CLI token copied. Run: altb login-token": "CLI token nusxalandi. Ishlating: altb login-token",
+  "Sign in first.": "Avval tizimga kiring.",
+  "or": "yoki",
+  "Continue with email": "Email bilan davom etish",
+  "Code sent to": "Kod yuborildi:",
+  "Verify and continue": "Tasdiqlash va davom etish",
+  "Use a different email": "Boshqa email ishlatish",
+  "Not connected — required to use your own domain for tunnels": "Ulanmagan — tunnellarda o'z domeningizdan foydalanish uchun kerak",
+  "Powers *.altb.dev addresses. Only change this if you're the developer testing a different relay.": "*.altb.dev manzillarini ta'minlaydi. Buni faqat boshqa relay'ni sinayotgan dasturchi o'zgartirsin.",
+  "I own a domain and want to use it instead (no Cloudflare account needed)": "Mening domenim bor, uni ishlatmoqchiman (Cloudflare hisobi kerak emas)",
+  "Point a CNAME record at": "DNS provayderingizda CNAME yozuvini",
+  "with your DNS provider, then enter the domain here. HTTPS is issued automatically.": "ga yo'naltiring, so'ng domenni shu yerga kiriting. HTTPS avtomatik beriladi.",
+  "Custom domain (optional)": "O'z domeningiz (ixtiyoriy)",
+  "To detect the local server on a port and open a tunnel, ALTB needs permission to run a background process on your machine.": "Portdagi mahalliy serverni aniqlash va tunnel ochish uchun ALTB kompyuteringizda fon jarayonini ishga tushirishga ruxsat so'raydi.",
+  "Run the cloudflared tunnel process": "cloudflared tunnel jarayonini ishga tushirish",
+  "Enter the 6-digit code from your email.": "Email'ingizga kelgan 6 xonali kodni kiriting.",
+  "Incorrect code.": "Kod noto'g'ri.",
+  "Couldn't send code.": "Kod yuborib bo'lmadi.",
+  "Code expired or not found. Request a new one.": "Kod eskirgan yoki topilmadi. Yangisini so'rang.",
+  "Please wait a minute before requesting another code.": "Yangi kod so'rashdan oldin bir daqiqa kuting.",
+  "Too many requests for this email today. Try again tomorrow.": "Bu email uchun bugun juda ko'p so'rov yuborildi. Ertaga qayta urinib ko'ring.",
+  "Too many requests from this network. Please try again later.": "Bu tarmoqdan juda ko'p so'rov keldi. Keyinroq qayta urinib ko'ring.",
+  "instead of a random trycloudflare.com link. Free for 7 days after you sign in, Pro keeps it.": "— tasodifiy trycloudflare.com havolasi o'rniga. Kirgandan keyin 7 kun bepul, Pro bilan doimiy.",
+  "Use this token in terminal for": "Bu tokenni terminalda ishlating: ",
+  "Your localhost, live on the internet.": "Localhost’ingiz internetda jonli.",
+  "Share a local server in seconds. No router setup, no port forwarding, no surprises.": "Lokal serveringizni soniyalarda ulashing. Router sozlamasi, port yo‘naltirish va kutilmagan holatlar yo‘q.",
+  "One-click tunnels": "Bir bosishli tunnellar",
+  "Expose any local port with a stable public URL.": "Istalgan lokal portni doimiy ochiq havola bilan oching.",
+  "Your own domain": "O‘z domeningiz",
+  "Bring a domain and keep it after restarts.": "Domeningizni olib keling, qayta ishga tushirishdan keyin ham saqlanadi.",
+  "Encrypted relay": "Shifrlangan relay",
+  "Traffic is tunnelled securely and never stored.": "Trafik xavfsiz tunnel orqali o‘tadi va saqlanmaydi.",
+  "Test connection": "Ulanishni sinash",
+  "Continue with GitHub": "GitHub bilan davom etish",
+  "Soon": "Tez orada",
+  "Enter this code on GitHub": "Bu kodni GitHub’da kiriting",
+  "Copy code": "Kodni nusxalash",
+  "We opened github.com/login/device in your browser. Paste the code there to finish.": "Brauzeringizda github.com/login/device ochildi. Tugatish uchun kodni u yerga joylashtiring.",
+  "Filter by path, method or status": "Yo‘l, metod yoki holat bo‘yicha filtrlang",
+  "Filter requests": "So‘rovlarni filtrlash",
+  "Filter by method": "Metod bo‘yicha filtrlash",
+  "All methods": "Barcha metodlar",
+  "Filter by status": "Holat bo‘yicha filtrlash",
+  "All statuses": "Barcha holatlar",
+  "2xx success": "2xx — muvaffaqiyat",
+  "3xx redirect": "3xx — yo‘naltirish",
+  "4xx client error": "4xx — mijoz xatosi",
+  "5xx server error": "5xx — server xatosi",
+  "Pause": "Pauza",
+  "Clear history": "Tarixni tozalash",
+  "Clear filters": "Filtrlarni tozalash",
+  "No requests match your filters.": "Filtrlaringizga mos so‘rov yo‘q.",
+  "Friend's email": "Do‘stiningizning elektron pochtasi",
+  "Invite link": "Taklif havolasi",
+  "My ALTB addresses": "Mening ALTB manzillarim",
+  "Sign in to get and manage your free ALTB addresses.": "Bepul ALTB manzillaringizni olish va boshqarish uchun kiring.",
+  "Refresh": "Yangilash",
+  "ALTB address (optional)": "ALTB manzili (ixtiyoriy)",
+  "Local port to check": "Tekshiriladigan lokal port",
+  "Relay WebSocket URL": "Relay WebSocket havolasi",
+  "Relay domain": "Relay domeni",
+  "Use the ALTB relay": "ALTB relay’dan foydalaning",
+  "Scan to open": "Ochish uchun skanerlang",
+  "Close": "Yopish",
+  "Close request details": "So‘rov tafsilotlarini yopish"
  },
  "keep": [
   "ALTB",
@@ -209,116 +300,172 @@
   "English",
   "O'zbekcha",
   "Pro",
-  "Team"
+  "Team",
+  "Desktop",
+  "GET",
+  "POST",
+  "PUT",
+  "PATCH",
+  "DELETE",
+  "HEAD",
+  "OPTIONS",
+  "altb https 8000",
+  "altb.bbroot.com",
+  "yourname.altb.bbroot.com",
+  ".altb.bbroot.com"
  ],
  "patterns": [
   [
-   "^Detecting local server on port (\\d+)…$",
-   "$1-portdagi mahalliy server aniqlanmoqda…"
-  ],
-  [
-   "^(\\d+) / (\\d+) friends invited$",
-   "$1 / $2 do'st taklif qilindi"
-  ],
-  [
-   "^(\\d+) tunnels? running$",
-   "$1 ta tunnel ishlayapti"
-  ],
-  [
-   "^(\\d+) active tunnels?$",
-   "$1 ta faol tunnel"
-  ],
-  [
-   "^(Pro|Team) plan$",
-   "$1 tarifi"
-  ],
-  [
-   "^Unlimited tunnels · Custom domains · Password protection · Renews (.+)$",
-   "Cheksiz tunnellar · O'z domenlari · Parol bilan himoya · Yangilanadi: $1"
-  ],
-  [
    "^Unlimited tunnels · Custom domains · Password protection$",
    "Cheksiz tunnellar · O'z domenlari · Parol bilan himoya"
-  ],
-  [
-   "^(\\d+) tunnels · Custom domains · Password protection · Renews (.+)$",
-   "$1 ta tunnel · O'z domenlari · Parol bilan himoya · Yangilanadi: $2"
-  ],
-  [
-   "^(\\d+) tunnels · Custom domains · Password protection$",
-   "$1 ta tunnel · O'z domenlari · Parol bilan himoya"
-  ],
-  [
-   "^Replayed — got (\\d+)$",
-   "Qayta yuborildi — $1 javob keldi"
-  ],
-  [
-   "^Exported (\\d+) requests to (.+)$",
-   "$1 ta so'rov eksport qilindi: $2"
-  ],
-  [
-   "^Update v(.+) ready — click to restart$",
-   "v$1 yangilanishi tayyor — qayta ishga tushirish uchun bosing"
-  ],
-  [
-   "^Downloading v(.+)…$",
-   "v$1 yuklab olinmoqda…"
-  ],
-  [
-   "^Local log file: (\\d+) KB\\. Nothing is sent automatically — open the folder to share it if you're reporting an issue\\.$",
-   "Mahalliy jurnal fayli: $1 KB. Hech narsa avtomatik yuborilmaydi — muammo haqida xabar bersangiz, papkani ochib faylni o'zingiz yuboring."
-  ],
-  [
-   "^Couldn't connect to Cloudflare: (.+)$",
-   "Cloudflare'ga ulanib bo'lmadi: $1"
-  ],
-  [
-   "^Couldn't reach the server: (.+)$",
-   "Serverga ulanib bo'lmadi: $1"
-  ],
-  [
-   "^The server is starting up or unavailable \\(HTTP (\\d+)\\)\\. Try again in a minute\\.$",
-   "Server ishga tushmoqda yoki mavjud emas (HTTP $1). Bir daqiqadan keyin qayta urinib ko'ring."
-  ],
-  [
-   "^Replay failed: (.+)$",
-   "Qayta yuborish amalga oshmadi: $1"
-  ],
-  [
-   "^Tunnel limit reached \\((\\d+) for (\\w+) plan\\)\\. Upgrade to Pro in Settings to run more tunnels at once\\.$",
-   "Tunnel limiti tugadi ($2 tarifida $1 ta). Bir vaqtda ko'proq tunnel ishga tushirish uchun Sozlamalarda Pro'ga o'ting."
-  ],
-  [
-   "^localhost:(\\d+) · just started$",
-   "localhost:$1 · hozirgina ishga tushdi"
-  ],
-  [
-   "^localhost:(\\d+)$",
-   "localhost:$1"
-  ],
-  [
-   "^:(\\d+) — (.+)$",
-   ":$1 — $2"
-  ],
-  [
-   "^Port (\\d+) · ALTB address$",
-   "Port $1 · ALTB manzili"
-  ],
-  [
-   "^Port (\\d+) · random URL$",
-   "Port $1 · tasodifiy havola"
-  ],
-  [
-   "^Port (\\d+) · (.+)$",
-   "Port $1 · $2"
   ],
   [
    "^(\\d+)s ago$",
    "$1 soniya oldin"
   ],
   [
+   "^Exported (\\d+) requests to (.+)$",
+   "$1 ta so'rov eksport qilindi: $2"
+  ],
+  [
+   "^(\\d+) tunnels · Custom domains · Password protection · Renews (.+)$",
+   "$1 ta tunnel · O'z domenlari · Parol bilan himoya · Yangilanadi: $2"
+  ],
+  [
+   "^Update v(.+) ready — click to restart$",
+   "v$1 yangilanishi tayyor — qayta ishga tushirish uchun bosing"
+  ],
+  [
+   "^Couldn't reach the server: (.+)$",
+   "Serverga ulanib bo'lmadi: $1"
+  ],
+  [
+   "^Offline · Requests: (\\d+) · Last used: (.+)$",
+   "Oflayn · So'rovlar: $1 · Oxirgi ishlatilgan: $2"
+  ],
+  [
+   "^(\\d+) new while paused$",
+   "To'xtatilgan · $1 ta yangi"
+  ],
+  [
+   "^(\\d+) / (\\d+) free ALTB addresses used \\(\\+(\\d+) bonus\\)$",
+   "$1 / $2 ta bepul ALTB manzili ishlatilgan (+$3 bonus)"
+  ],
+  [
+   "^The server is starting up or unavailable \\(HTTP (\\d+)\\)\\. Try again in a minute\\.$",
+   "Server ishga tushmoqda yoki mavjud emas (HTTP $1). Bir daqiqadan keyin qayta urinib ko'ring."
+  ],
+  [
+   "^Replayed — got (\\d+)$",
+   "Qayta yuborildi — $1 javob keldi"
+  ],
+  [
+   "^Local log file: (\\d+) KB\\. Nothing is sent automatically — open the folder to share it if you're reporting an issue\\.$",
+   "Mahalliy jurnal fayli: $1 KB. Hech narsa avtomatik yuborilmaydi — muammo haqida xabar bersangiz, papkani ochib faylni o'zingiz yuboring."
+  ],
+  [
+   "^:(\\d+) — (.+)$",
+   ":$1 — $2"
+  ],
+  [
+   "^Detecting local server on port (\\d+)…$",
+   "$1-portdagi mahalliy server aniqlanmoqda…"
+  ],
+  [
+   "^(\\d+) / (\\d+) free ALTB addresses used$",
+   "$1 / $2 ta bepul ALTB manzili ishlatilgan"
+  ],
+  [
+   "^Offline · Last used: (.+)$",
+   "Oflayn · Oxirgi ishlatilgan: $1"
+  ],
+  [
+   "^Downloading v(.+)…$",
+   "v$1 yuklab olinmoqda…"
+  ],
+  [
+   "^(Pro|Team) plan$",
+   "$1 tarifi"
+  ],
+  [
+   "^Tunnel limit reached \\((\\d+) for (\\w+) plan\\)\\. Upgrade to Pro in Settings to run more tunnels at once\\.$",
+   "Tunnel limiti tugadi ($2 tarifida $1 ta). Bir vaqtda ko'proq tunnel ishga tushirish uchun Sozlamalarda Pro'ga o'ting."
+  ],
+  [
+   "^Online · Last used: (.+)$",
+   "Onlayn · Oxirgi ishlatilgan: $1"
+  ],
+  [
+   "^Requests: (\\d+) · Errors: (\\d+) · Avg: (\\d+) ms$",
+   "So'rovlar: $1 · Xatolar: $2 · O'rtacha: $3 ms"
+  ],
+  [
+   "^Port (\\d+) · (.+)$",
+   "Port $1 · $2"
+  ],
+  [
+   "^Unlimited tunnels · Custom domains · Password protection · Renews (.+)$",
+   "Cheksiz tunnellar · O'z domenlari · Parol bilan himoya · Yangilanadi: $1"
+  ],
+  [
+   "^(\\d+) active tunnels?$",
+   "$1 ta faol tunnel"
+  ],
+  [
+   "^(\\d+) tunnels? running$",
+   "$1 ta tunnel ishlayapti"
+  ],
+  [
+   "^(\\d+) tunnels · Custom domains · Password protection$",
+   "$1 ta tunnel · O'z domenlari · Parol bilan himoya"
+  ],
+  [
+   "^Replay failed: (.+)$",
+   "Qayta yuborish amalga oshmadi: $1"
+  ],
+  [
+   "^localhost:(\\d+) · just started$",
+   "localhost:$1 · hozirgina ishga tushdi"
+  ],
+  [
+   "^Online · Requests: (\\d+) · Last used: (.+)$",
+   "Onlayn · So'rovlar: $1 · Oxirgi ishlatilgan: $2"
+  ],
+  [
+   "^Port (\\d+) · ALTB address$",
+   "Port $1 · ALTB manzili"
+  ],
+  [
+   "^(\\d+) / (\\d+) friends invited$",
+   "$1 / $2 do'st taklif qilindi"
+  ],
+  [
    "^(\\d+)m ago$",
    "$1 daqiqa oldin"
+  ],
+  [
+   "^Couldn't connect to Cloudflare: (.+)$",
+   "Cloudflare'ga ulanib bo'lmadi: $1"
+  ],
+  [
+   "^localhost:(\\d+)$",
+   "localhost:$1"
+  ],
+  [
+   "^Offline · Requests: (\\d+)$",
+   "Oflayn · So'rovlar: $1"
+  ],
+  [
+   "^Online · Requests: (\\d+)$",
+   "Onlayn · So'rovlar: $1"
+  ],
+  [
+   "^Showing (\\d+) of (\\d+) · Errors: (\\d+) · Avg: (\\d+) ms$",
+   "$2 tadan $1 tasi · Xatolar: $3 · O'rtacha: $4 ms"
+  ],
+  [
+   "^Port (\\d+) · random URL$",
+   "Port $1 · tasodifiy havola"
   ]
  ]
 }

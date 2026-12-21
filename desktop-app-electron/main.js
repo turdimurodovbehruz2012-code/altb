@@ -635,6 +635,18 @@ handle("get-account", () => ({
   picture: store.get("accountPicture", ""),
 }));
 
+// CLI (A varianti) uchun: token renderer'ga qaytarilmaydi, bevosita clipboard'ga nusxalanadi.
+handle("copy-cli-token", () => {
+  const token = String(getSecret("accountToken") || "").trim();
+  if (!token) return { ok: false, error: "Sign in first." };
+  try {
+    clipboard.writeText(token);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err.message || "Couldn't copy token." };
+  }
+});
+
 handle("sign-out", () => {
   signOutLocal();
   return true;
