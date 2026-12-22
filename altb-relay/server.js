@@ -566,7 +566,7 @@ ${notice}
     const headers = { ...req.headers, "x-forwarded-for": clientIp(req), "x-forwarded-proto": "https" };
     const responsePromise = new Promise((resolve, reject) => {
       const timeout = setTimeout(() => { pendingRequests.delete(requestId); reject(new Error("Timed out waiting for the local server.")); }, REQUEST_TIMEOUT_MS);
-      pendingRequests.set(requestId, { resolve, reject, timeout });
+      pendingRequests.set(requestId, { ws: conn.ws, resolve, reject, timeout });
     });
 
     try {
@@ -651,6 +651,8 @@ ${notice}
       }
       let msg;
       try { msg = JSON.parse(raw.toString()); } catch (e) { return; }
+      // JSON.parse("null") -> null; msg.type would crash the relay process (DoS).
+      if (!msg || typeof msg !== "object" || Array.isArray(msg)) return;
 
       if (msg.type === "ping") {
         // Render bepul xizmati 15 daqiqa trafiksiz uxlaydi, Cloudflare esa bo'sh
@@ -699,8 +701,10 @@ ${notice}
       }
 
       if (msg.type === "http-response") {
+        // Faqat shu so'rovni yuborgan WS javob qaytara oladi (boshqa
+        // ijarachi requestId'ni bilib qolsa ham javobni soxtalashtira olmaydi).
         const pending = pendingRequests.get(msg.requestId);
-        if (pending) {
+        if (pending && pending.ws === ws) {
           clearTimeout(pending.timeout);
           pendingRequests.delete(msg.requestId);
           pending.resolve(msg);
@@ -709,6 +713,13 @@ ${notice}
     });
 
     const cleanup = () => {
+      for (const [id, pending] of pendingRequests) {
+        if (pending.ws === ws) {
+          clearTimeout(pending.timeout);
+          pendingRequests.delete(id);
+          pending.reject(new Error("Tunnel disconnected."));
+        }
+      }
       if (!boundName) return;
       const entry = connections.get(boundName);
       if (entry && entry.ws === ws) {

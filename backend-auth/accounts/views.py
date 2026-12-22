@@ -165,6 +165,8 @@ def send_code(request):
         data = json.loads(request.body)
     except json.JSONDecodeError:
         return _j({"error": "Invalid request"}, status=400)
+    if not isinstance(data, dict):
+        return _j({"error": "Invalid request"}, status=400)
 
     email = (data.get("email") or "").strip().lower()
     ip = get_client_ip(request)
@@ -281,6 +283,8 @@ def verify_code(request):
         data = json.loads(request.body)
     except json.JSONDecodeError:
         return _j({"error": "Invalid request"}, status=400)
+    if not isinstance(data, dict):
+        return _j({"error": "Invalid request"}, status=400)
 
     email = (data.get("email") or "").strip().lower()
     code = (data.get("code") or "").strip()
@@ -342,6 +346,8 @@ def google_auth(request):
     try:
         data = json.loads(request.body)
     except json.JSONDecodeError:
+        return _j({"error": "Invalid request"}, status=400)
+    if not isinstance(data, dict):
         return _j({"error": "Invalid request"}, status=400)
 
     access_token = (data.get("access_token") or "").strip()
@@ -432,6 +438,8 @@ def github_auth(request):
         data = json.loads(request.body)
     except json.JSONDecodeError:
         return _j({"error": "Invalid request"}, status=400)
+    if not isinstance(data, dict):
+        return _j({"error": "Invalid request"}, status=400)
 
     access_token = (data.get("access_token") or "").strip()
     referral_code = (data.get("referral_code") or "").strip().upper()
@@ -493,6 +501,8 @@ def activate_license(request):
         data = json.loads(request.body)
     except json.JSONDecodeError:
         return _j({"error": "Invalid request"}, status=400)
+    if not isinstance(data, dict):
+        return _j({"error": "Invalid request"}, status=400)
 
     key = (data.get("key") or "").strip().upper()
     device_id = (data.get("device_id") or "").strip()
@@ -536,6 +546,8 @@ def license_mine(request):
         data = json.loads(request.body)
     except json.JSONDecodeError:
         return _j({"error": "Invalid request"}, status=400)
+    if not isinstance(data, dict):
+        return _j({"error": "Invalid request"}, status=400)
 
     ip = get_client_ip(request)
     if _ratelimit_hit(f"lic-mine:{ip or 'none'}", 120, 600):
@@ -572,6 +584,8 @@ def license_deactivate(request):
         data = json.loads(request.body)
     except json.JSONDecodeError:
         return _j({"error": "Invalid request"}, status=400)
+    if not isinstance(data, dict):
+        return _j({"error": "Invalid request"}, status=400)
 
     key = (data.get("key") or "").strip().upper()
     device_id = (data.get("device_id") or "").strip()
@@ -599,6 +613,8 @@ def license_status(request):
     try:
         data = json.loads(request.body)
     except json.JSONDecodeError:
+        return _j({"error": "Invalid request"}, status=400)
+    if not isinstance(data, dict):
         return _j({"error": "Invalid request"}, status=400)
 
     key = (data.get("key") or "").strip().upper()
@@ -655,6 +671,8 @@ def generate_license(request):
     try:
         data = json.loads(request.body)
     except json.JSONDecodeError:
+        return _j({"error": "Invalid request"}, status=400)
+    if not isinstance(data, dict):
         return _j({"error": "Invalid request"}, status=400)
 
     email = (data.get("email") or "").strip().lower()
@@ -730,6 +748,8 @@ def referral_status(request):
     try:
         data = json.loads(request.body)
     except json.JSONDecodeError:
+        return _j({"error": "Invalid request"}, status=400)
+    if not isinstance(data, dict):
         return _j({"error": "Invalid request"}, status=400)
 
     email = (data.get("email") or "").strip().lower()

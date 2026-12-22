@@ -340,7 +340,42 @@ function postForm(port, host, path, fields) {
   ok(framing(mk(["host", "evil.com/path?x=1"])) === true, "malformed Host rejected");
   ok(framing(mk(["host", "a".repeat(254)])) === true, "oversized Host rejected");
 
-  relay.close(); misconf.close(); guarded.close(); localGuard.close(); scanGuard.close(); uaGuard.close(); localAttack.close(); connGuard.close(); backend.close();
+  // Boshqa WS ijarachisi requestId'ni bilib qolsa ham javobni soxtalashtira olmaydi.
+  const hijack = createRelay({
+    backendApi: `http://127.0.0.1:${bport}/api`, relayKey: "k", publicDomain: "altb.dev",
+    blocklistIntervalMs: 999999, trustProxy: false, trustCloudflare: false,
+  });
+  const hport = await listen(hijack.server);
+  let victimReqId = null;
+  const victim = await connectRaw(hport, { token: "good", subdomain: "victim" }, (m) => {
+    victimReqId = m.requestId;
+    return null;
+  });
+  const attacker = await connect(hport, { token: "good", subdomain: "attacker" });
+  // JSON "null" / array WS payload must not crash the relay (msg.type TypeError DoS).
+  attacker.ws.send("null");
+  attacker.ws.send("[]");
+  attacker.ws.send("123");
+  await new Promise((r) => setTimeout(r, 60));
+  const victimGet = get(hport, "victim.altb.dev", "/hijack");
+  for (let i = 0; i < 40 && !victimReqId; i++) await new Promise((r) => setTimeout(r, 20));
+  assert.ok(victimReqId, "victim tunnel request arrived");
+  attacker.ws.send(JSON.stringify({
+    type: "http-response", requestId: victimReqId, status: 200,
+    headers: { "content-type": "text/plain" },
+    body: Buffer.from("attacker-fake").toString("base64"),
+  }));
+  await new Promise((r) => setTimeout(r, 120));
+  victim.ws.send(JSON.stringify({
+    type: "http-response", requestId: victimReqId, status: 200,
+    headers: { "content-type": "text/plain" },
+    body: Buffer.from("victim-ok").toString("base64"),
+  }));
+  const hijackRes = await victimGet;
+  ok(hijackRes.status === 200 && hijackRes.body === "victim-ok", "cross-WS http-response spoofing rejected (bound to requesting WS)");
+  victim.ws.close(); attacker.ws.close();
+
+  relay.close(); misconf.close(); guarded.close(); localGuard.close(); scanGuard.close(); uaGuard.close(); localAttack.close(); connGuard.close(); hijack.close(); backend.close();
   console.log(`\n${passed} ta tekshiruv o'tdi`);
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

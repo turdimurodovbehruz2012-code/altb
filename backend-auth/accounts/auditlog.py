@@ -98,6 +98,8 @@ def verify_chain(lines, expected_count=None):
             record = json.loads(text)
         except Exception as exc:
             return False, count, f"invalid JSON at record {expected_seq}: {exc}"
+        if not isinstance(record, dict):
+            return False, count, f"non-object JSON at record {expected_seq}"
         chain = record.pop("chain", None)
         if record.get("seq") != expected_seq or record.get("prev") != prev or not chain:
             return False, count, f"broken link at record {expected_seq}"

@@ -168,6 +168,20 @@ Relay backendga har so'rovda `X-Altb-Timestamp` + `X-Altb-Signature` yuboradi:
       va `python deploy/verify-audit.py <log-fayl> [--expect N]` bilan vaqti-vaqti bilan
       zanjirni tekshiring. `N` = joriy `audit_stats()['seq']` (qisqartirishni ham ushlaydi).
 
+## 5e) WS/JSON parse barqarorligi va CLI token IPC (22-dekabr)
+- [x] **Relay WS DoS tuzatildi:** `JSON.parse("null")` -> `null` bo'lib, `msg.type`
+      o'qishda relay jarayoni ishdan chiqardi. Endi relay, desktop va CLI WS
+      handlerlari obyekt bo'lmagan (`null`, `[]`, `123`) payload'larni jim rad etadi.
+- [x] **Cross-WS javob soxtalashtirish oldini olindi:** relay `http-response`
+      ni faqat so'rovni yuborgan WS ulanishidan qabul qiladi (`pending.ws === ws`);
+      ulanish uzilganda kutayotgan so'rovlar darhol tozalanadi.
+- [x] **Backend JSON shakli:** `/api/*` ga `null`/array/primitive JSON yuborilganda
+      500 emas, 400 qaytariladi; audit zanjir tekshiruvi obyekt bo'lmagan satrni rad etadi.
+- [x] **Desktop CLI token IPC testi:** `copy-cli-token` tokenni renderer'ga
+      qaytarmasligi va loglamasligi CI'da tekshiriladi; i18n qamrovi ham CI gate'iga qo'shildi.
+- [x] **CLI docs:** `landing-page/cli-docs.html` real ALTB oqimini
+      (`login-token`, `status`, `altb https 8000`) ko'rsatadi.
+
 ## 6) Dependency audit (CI)
 - [ ] `.github/dependabot.yml` haftalik yangilanishlarni yuboradi (npm/pip/actions).
 - [ ] `.github/workflows/dependency-audit.yml` **runtime** dependency'larni tekshiradi:
