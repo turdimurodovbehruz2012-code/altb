@@ -375,7 +375,26 @@ function postForm(port, host, path, fields) {
   ok(hijackRes.status === 200 && hijackRes.body === "victim-ok", "cross-WS http-response spoofing rejected (bound to requesting WS)");
   victim.ws.close(); attacker.ws.close();
 
-  relay.close(); misconf.close(); guarded.close(); localGuard.close(); scanGuard.close(); uaGuard.close(); localAttack.close(); connGuard.close(); hijack.close(); backend.close();
+  // Ro'yxatdan o'tmay ochiq qolgan WS va umumiy tunnel sig'imi cheklangan.
+  const limits = createRelay({
+    backendApi: `http://127.0.0.1:${bport}/api`, relayKey: "k", publicDomain: "altb.dev",
+    blocklistIntervalMs: 999999, trustProxy: false, trustCloudflare: false,
+    registerTimeoutMs: 120, maxActiveTunnels: 1,
+  });
+  const xport = await listen(limits.server);
+  const idleCode = await new Promise((resolve) => {
+    const idle = new WebSocket(`ws://127.0.0.1:${xport}/connect`);
+    idle.on("close", (code) => resolve(code));
+    idle.on("error", () => resolve("error"));
+  });
+  ok(idleCode === 4008, "unregistered WS idle timeout enforced (4008)");
+  const cap1 = await connect(xport, { token: "good", subdomain: "capone" });
+  ok(cap1.msg.type === "registered", "first tunnel opens within capacity");
+  const cap2 = await connect(xport, { token: "good", subdomain: "captwo" });
+  ok(cap2.msg.code === "capacity", "global active tunnel capacity enforced");
+  cap1.ws.close(); cap2.ws.close();
+
+  relay.close(); misconf.close(); guarded.close(); localGuard.close(); scanGuard.close(); uaGuard.close(); localAttack.close(); connGuard.close(); hijack.close(); limits.close(); backend.close();
   console.log(`\n${passed} ta tekshiruv o'tdi`);
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

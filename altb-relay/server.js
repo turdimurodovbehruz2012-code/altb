@@ -85,6 +85,8 @@ function createRelay(opts = {}) {
     // Downloaded app runs on the attacker's own machine: limit what a single IP can do.
     maxWsPerIp: Number(opts.maxWsPerIp || process.env.MAX_WS_PER_IP || 15),
     wsMessagesPerMin: Number(opts.wsMessagesPerMin || process.env.WS_MSG_PER_MIN || 3000),
+    registerTimeoutMs: Number(opts.registerTimeoutMs || process.env.WS_REGISTER_TIMEOUT_MS || 60000),
+    maxActiveTunnels: Number(opts.maxActiveTunnels || process.env.MAX_ACTIVE_TUNNELS || 500),
     domainChecksPer10Min: Number(opts.domainChecksPer10Min || process.env.DOMAIN_CHECK_PER_10MIN || 60),
     // Browser-origin WebSocket hijacking: only these hosts may open /connect from a browser.
     // The desktop app connects with Node's ws (no Origin header) and stays allowed.
@@ -641,6 +643,11 @@ ${notice}
     const ip = clientIp(req);
     const wsIpRec = ipRecord(ip);
     ws.on("close", () => { if (wsIpRec.ws > 0) wsIpRec.ws--; });
+    // Ro'yxatdan o'tmay uzoq ochiq qolgan WS ulanishlari resursni to'ldirib qo'ymasligi shart.
+    const registerTimer = cfg.registerTimeoutMs > 0 ? setTimeout(() => {
+      if (!boundName) { try { ws.close(4008, "Registration timeout"); } catch (e) {} }
+    }, cfg.registerTimeoutMs) : null;
+    if (registerTimer && registerTimer.unref) registerTimer.unref();
 
     ws.on("message", async (raw) => {
       const t = Date.now();
@@ -673,6 +680,10 @@ ${notice}
           ws.send(JSON.stringify({ type: "register-error", error: "Too many tunnel registrations from this network.", code: "rate_limited", suggestions: [] }));
           return;
         }
+        if (connections.size >= cfg.maxActiveTunnels) {
+          ws.send(JSON.stringify({ type: "register-error", error: "Server is at capacity right now. Try again in a minute.", code: "capacity", suggestions: [] }));
+          return;
+        }
         regRec.regs++;
         registering = true;
         ws.send(JSON.stringify({ type: "registering" }));
@@ -689,6 +700,12 @@ ${notice}
           ws.send(JSON.stringify({ type: "register-error", error: blocked.has(name) ? "This address is suspended." : "This address is already open in another ALTB window.", code: blocked.has(name) ? "suspended" : "in_use", suggestions: [] }));
           return;
         }
+        if (connections.size >= cfg.maxActiveTunnels) {
+          backend("/tunnel/release/", { method: "POST", body: { name, requests: 0 } }).catch(() => {});
+          ws.send(JSON.stringify({ type: "register-error", error: "Server is at capacity right now. Try again in a minute.", code: "capacity", suggestions: [] }));
+          return;
+        }
+        if (registerTimer) clearTimeout(registerTimer);
         boundName = name;
         connections.set(name, { ws, connectedAt: Date.now(), email: result.email, requests: 0, windowStart: Date.now(), windowCount: 0 });
         ws.send(JSON.stringify({
@@ -713,6 +730,7 @@ ${notice}
     });
 
     const cleanup = () => {
+      if (registerTimer) clearTimeout(registerTimer);
       for (const [id, pending] of pendingRequests) {
         if (pending.ws === ws) {
           clearTimeout(pending.timeout);
