@@ -1,4 +1,4 @@
-name: CSP integrity
+name: CSP and i18n integrity
 
 on:
   push:
@@ -7,12 +7,16 @@ on:
       - 'landing-page/**'
       - 'desktop-app-electron/renderer/index.html'
       - 'deploy/csp-hashes.py'
+      - 'i18n/**'
+      - 'tests/test_i18n_coverage.py'
       - '.github/workflows/csp-check.yml'
   pull_request:
     paths:
       - 'landing-page/**'
       - 'desktop-app-electron/renderer/index.html'
       - 'deploy/csp-hashes.py'
+      - 'i18n/**'
+      - 'tests/test_i18n_coverage.py'
       - '.github/workflows/csp-check.yml'
 
 permissions:
@@ -28,3 +32,5 @@ jobs:
           python-version: '3.12'
       - name: CSP hashes must cover every inline script
         run: python deploy/csp-hashes.py --check
+      - name: i18n coverage must cover every visible string
+        run: python tests/test_i18n_coverage.py
