@@ -101,4 +101,8 @@ assert.strictEqual(h2.isValidSubdomain("a".repeat(31)), false);
 assert.strictEqual(h2.isValidSubdomain("abc"), true);
 console.log("8 subdomain normalize/validate helpers                             OK");
 
-console.log("ALL 8 CLI CHECKS PASSED (real bin/altb.js code)");
+// 9 ? WS xabarida JSON "null" kelsa ham CLI ishdan chiqmasligi shart
+assert(/JSON\.parse\(raw\.toString\(\)\); \} catch \(e\) \{ return; \}\s*if \(!msg \|\| typeof msg !== "object" \|\| Array\.isArray\(msg\)\) return;/.test(src));
+console.log("9 WS message object guard (no null-payload crash)                   OK");
+
+console.log("ALL 9 CLI CHECKS PASSED (real bin/altb.js code)");

@@ -207,7 +207,9 @@ function getLicenseState() {
   if (enc) {
     try { lic = JSON.parse(safeStorage.decryptString(Buffer.from(enc, "base64"))); } catch (e) { lic = null; }
   }
+  if (!lic || typeof lic !== "object" || Array.isArray(lic)) lic = null;
   if (!lic) lic = store.get("license") || freeLicense();
+  if (!lic || typeof lic !== "object" || Array.isArray(lic)) lic = freeLicense();
   if (lic.plan !== "free" && lic.expiresAt && Date.parse(lic.expiresAt) <= Date.now()) {
     return { ...freeLicense(), key: lic.key || null, expiresAt: lic.expiresAt, expired: true };
   }
@@ -1135,6 +1137,7 @@ function startRelayTunnel(proxyPort, tunnelId, requestedSubdomain, customDomain,
         if (socket !== lastSocket) return;
         let msg;
         try { msg = JSON.parse(raw.toString()); } catch (e) { return; }
+        if (!msg || typeof msg !== "object" || Array.isArray(msg)) return;
 
         if (msg.type === "pong") { lastPongAt = Date.now(); return; }
 

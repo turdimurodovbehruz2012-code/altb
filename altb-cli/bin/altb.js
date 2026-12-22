@@ -581,6 +581,7 @@ function startRelayTunnel({ WebSocket, relayWsUrl, relayDomain, token, port, sub
       ws.on("message", async (raw) => {
         let msg;
         try { msg = JSON.parse(raw.toString()); } catch (e) { return; }
+        if (!msg || typeof msg !== "object" || Array.isArray(msg)) return;
 
         if (msg.type === "pong") { lastPongAt = Date.now(); return; }
 
