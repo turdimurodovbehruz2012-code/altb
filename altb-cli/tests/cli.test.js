@@ -74,6 +74,11 @@ assert(/config\.json/.test(src));
 assert(/altb login-token/.test(src));
 assert(/process\.env\.ALTB_TOKEN/.test(src));
 assert(/DEFAULT_RELAY_DOMAIN/.test(src));
+assert(/renameSync\(tmp, target\)/.test(src) || /renameSync\(tmp,target\)/.test(src));
+assert(/readStdinTrimmed/.test(src) && /token === "-"/.test(src));
+assert(/function runStatus/.test(src));
+assert(/maskToken\(/.test(src));
+assert(!/console\.log\(\s*token\s*\)/.test(src));
 console.log("7 ALTB relay https command + token login wiring present            OK");
 
 // 8 ? subdomen normalizatsiya/validatsiya (real koddan)

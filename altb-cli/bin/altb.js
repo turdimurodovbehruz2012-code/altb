@@ -73,6 +73,20 @@ function sha256Matches(filePath, expected) {
   return got === want;
 }
 
+function runStatus() {
+  const token = getToken();
+  const envToken = String(process.env.ALTB_TOKEN || "").trim();
+  console.log(`ALTB CLI v${VERSION}`);
+  console.log(`Config: ${configPath()}`);
+  console.log(`Relay:  ${DEFAULT_RELAY_URL}`);
+  console.log(`Domain: ${DEFAULT_RELAY_DOMAIN}`);
+  if (token) {
+    console.log(`Token:  ${maskToken(token)}${envToken ? " (ALTB_TOKEN env)" : " (saved)"}`);
+  } else {
+    console.log("Token:  not set (run: altb login-token)");
+  }
+}
+
 function printHelp() {
   console.log(`
 ALTB CLI v${VERSION} - expose a local port to the internet
@@ -80,7 +94,9 @@ ALTB CLI v${VERSION} - expose a local port to the internet
 Usage:
   altb https <port>                    ALTB manzil bilan tunnel (login kerak)
   altb https <port> --name=myapp       Nomni oldindan berish (ixtiyoriy)
-  altb login-token                     ALTB hisob tokenini saqlash
+  altb login-token                     ALTB hisob tokenini saqlash (interaktiv)
+  altb login-token -                   Tokenni stdin orqali o'qish (tarixga yozilmaydi)
+  altb status                          Token/konfig holatini ko'rsatish
   altb logout                          Saqlangan tokenni o'chirish
   altb http <port>                     Tasodifiy trycloudflare URL (login shart emas)
   altb http <port> --domain=<host>     O'z domeningiz (Cloudflare login kerak)
@@ -90,6 +106,7 @@ Usage:
 
 Examples:
   altb login-token
+  altb status
   altb https 8000
   altb https 3000 --name=myapp
   altb http 3000
@@ -101,7 +118,8 @@ Examples:
 // -----------------------------------------------------------------
 function getConfigDir() {
   const dir = path.join(os.homedir(), ".altb-cli");
-  fs.mkdirSync(dir, { recursive: true });
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  try { fs.chmodSync(dir, 0o700); } catch (e) {}
   return dir;
 }
 
@@ -112,8 +130,13 @@ function configPath() {
 function loadConfig() {
   try {
     const raw = fs.readFileSync(configPath(), "utf8");
+    if (raw.length > 65536) return {};
     const j = JSON.parse(raw);
-    return j && typeof j === "object" && !Array.isArray(j) ? j : {};
+    if (!j || typeof j !== "object" || Array.isArray(j)) return {};
+    // Only keep expected keys to avoid surprises from tampered/corrupt config.
+    const out = {};
+    if (typeof j.token === "string") out.token = j.token;
+    return out;
   } catch (e) {
     return {};
   }
@@ -122,9 +145,19 @@ function loadConfig() {
 function saveConfig(patch) {
   const cur = loadConfig();
   const next = { ...cur, ...(patch || {}) };
-  fs.mkdirSync(getConfigDir(), { recursive: true });
-  fs.writeFileSync(configPath(), JSON.stringify(next, null, 2) + "\n", { mode: 0o600 });
-  try { fs.chmodSync(configPath(), 0o600); } catch (e) {}
+  const dir = getConfigDir();
+  fs.mkdirSync(dir, { recursive: true });
+  const target = configPath();
+  const tmp = path.join(dir, `.config.${process.pid}.${Date.now()}.tmp`);
+  try {
+    fs.writeFileSync(tmp, JSON.stringify(next, null, 2) + "\n", { mode: 0o600 });
+    try { fs.chmodSync(tmp, 0o600); } catch (e) {}
+    fs.renameSync(tmp, target);
+    try { fs.chmodSync(target, 0o600); } catch (e) {}
+  } catch (e) {
+    try { fs.unlinkSync(tmp); } catch (_) {}
+    throw e;
+  }
   return next;
 }
 
@@ -368,9 +401,24 @@ function handleOutput(data, isNamedTunnel) {
 // -----------------------------------------------------------------
 // altb login-token / logout (ALTB hisob tokeni - A varianti)
 // -----------------------------------------------------------------
+function readStdinTrimmed() {
+  return new Promise((resolve) => {
+    let data = "";
+    process.stdin.setEncoding("utf8");
+    process.stdin.on("data", (chunk) => { data += chunk; });
+    process.stdin.on("end", () => resolve(String(data || "").trim()));
+    process.stdin.on("error", () => resolve(String(data || "").trim()));
+    process.stdin.resume();
+  });
+}
+
 async function runLoginToken(argToken) {
   let token = String(argToken || "").trim();
-  if (!token) {
+  if (token === "-") {
+    token = await readStdinTrimmed();
+  } else if (token) {
+    console.error("Ogohlantirish: tokenni buyruq argumentida berish shell tarixida ko'rinishi mumkin. Xavfsizroq: altb login-token  (yoki: altb login-token -)");
+  } else {
     console.log("ALTB hisob tokenini kiriting.");
     console.log("Tokenni ALTB desktop ilovasi (Sozlamalar/Account) dan olishingiz mumkin.");
     console.log("Token faqat shu kompyuterda saqlanadi: " + configPath() + "\n");
@@ -390,19 +438,29 @@ async function runLoginToken(argToken) {
 
 async function runLogout() {
   const cfg = loadConfig();
-  if (!cfg.token) {
+  if (!cfg.token && !process.env.ALTB_TOKEN) {
     console.log("Token saqlanmagan.");
     return;
   }
   delete cfg.token;
-  saveConfig({ token: undefined });
-  // saveConfig merges; ensure removed
-  const cur = loadConfig();
-  delete cur.token;
-  fs.mkdirSync(getConfigDir(), { recursive: true });
-  fs.writeFileSync(configPath(), JSON.stringify(cur, null, 2) + "\n", { mode: 0o600 });
-  try { fs.chmodSync(configPath(), 0o600); } catch (e) {}
-  console.log("Token o'chirildi.");
+  const dir = getConfigDir();
+  fs.mkdirSync(dir, { recursive: true });
+  const target = configPath();
+  const tmp = path.join(dir, `.config.${process.pid}.${Date.now()}.tmp`);
+  try {
+    fs.writeFileSync(tmp, JSON.stringify(cfg, null, 2) + "\n", { mode: 0o600 });
+    try { fs.chmodSync(tmp, 0o600); } catch (e) {}
+    fs.renameSync(tmp, target);
+    try { fs.chmodSync(target, 0o600); } catch (e) {}
+  } catch (e) {
+    try { fs.unlinkSync(tmp); } catch (_) {}
+    throw e;
+  }
+  if (process.env.ALTB_TOKEN) {
+    console.log("Lokal token o'chirildi. Eslatma: ALTB_TOKEN env o'zgaruvchisi hali ham o'rnatilgan.");
+  } else {
+    console.log("Token o'chirildi.");
+  }
 }
 
 // -----------------------------------------------------------------
@@ -700,6 +758,8 @@ if (!command || command === "--help" || command === "-h") {
   runLogin();
 } else if (command === "login-token") {
   runLoginToken(args[1] || "");
+} else if (command === "status") {
+  runStatus();
 } else if (command === "logout") {
   runLogout();
 } else if (command === "http") {

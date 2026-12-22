@@ -40,6 +40,18 @@ altb login-token
 
 Tokenni yopishtiring (token chatga/ekranga tarqatilmasin).
 
+Xavfsizroq variant (token shell tarixiga yozilmasligi uchun stdin):
+
+```bash
+altb login-token -
+```
+
+Holatni tekshirish (token maskalanadi):
+
+```bash
+altb status
+```
+
 ### 2) Tunnel ochish
 
 1-cmd (loyiha):
