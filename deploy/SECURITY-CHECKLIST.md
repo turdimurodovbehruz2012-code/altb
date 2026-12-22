@@ -182,6 +182,20 @@ Relay backendga har so'rovda `X-Altb-Timestamp` + `X-Altb-Signature` yuboradi:
 - [x] **CLI docs:** `landing-page/cli-docs.html` real ALTB oqimini
       (`login-token`, `status`, `altb https 8000`) ko'rsatadi.
 
+## 5f) Resurs tugashiga qarshi cheklovlar (22-dekabr)
+- [x] **Ro'yxatdan o'tish vaqti cheklovi:** `/connect` ochilib 60 s ichida
+      `register` yubormasa, relay ulanishni `4008` bilan yopadi
+      (`WS_REGISTER_TIMEOUT_MS` bilan sozlanadi). Ochiq qolib resursni band
+      qiladigan WS ulanishlari cheklanadi.
+- [x] **Umumiy faol tunnel sig'imi:** relay bir vaqtda ko'pi bilan 500 ta
+      tunnel ushlab turadi (`MAX_ACTIVE_TUNNELS`); to'lganda `register-error`
+      `code: "capacity"` qaytariladi va backend'dagi band nom darhol bo'shatiladi.
+- [x] **Basic Auth brute-force himoyasi:** parol bilan himoyalangan tunnelda
+      bitta IP 60 s da ko'pi bilan 10 marta noto'g'ri parol yubora oladi
+      (HTTP va WS upgrade ikkalasida ham); keyin 429 + `Retry-After: 60`.
+      Kalit relay uzatgan `X-Forwarded-For` dan olinadi, solishtirish
+      `crypto.timingSafeEqual` bilan constant-time saqlanadi.
+
 ## 6) Dependency audit (CI)
 - [ ] `.github/dependabot.yml` haftalik yangilanishlarni yuboradi (npm/pip/actions).
 - [ ] `.github/workflows/dependency-audit.yml` **runtime** dependency'larni tekshiradi:

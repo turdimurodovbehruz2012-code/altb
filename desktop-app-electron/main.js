@@ -1288,6 +1288,27 @@ function relayError(msg) {
 //      Django (yoki boshqa framework) ALLOWED_HOSTS'ni o'zgartirish
 //      SHART emas, chunki server tashqi (masalan trycloudflare.com)
 //      emas, 127.0.0.1'dan so'rov kelayotgandek ko'radi.
+// Parol bilan himoyalangan tunnelga Basic Auth brute-force cheklovi.
+// Relay x-forwarded-for orqali haqiqiy tashrif buyuruvchi IP'sini uzatadi.
+const AUTH_FAIL_LIMIT = 10;
+const AUTH_FAIL_WINDOW_MS = 60000;
+const authFailMap = new Map();
+function authThrottle(key, now = Date.now(), failed = false) {
+  const rec = authFailMap.get(key);
+  if (!rec || now - rec.start >= AUTH_FAIL_WINDOW_MS) {
+    if (failed) {
+      if (authFailMap.size > 2000) {
+        for (const [k, v] of authFailMap) if (now - v.start >= AUTH_FAIL_WINDOW_MS) authFailMap.delete(k);
+      }
+      authFailMap.set(key, { count: 1, start: now });
+    }
+    return true;
+  }
+  if (!failed) return rec.count < AUTH_FAIL_LIMIT;
+  rec.count++;
+  return true;
+}
+
 function createLocalProxy(targetPort, tunnelId, protection) {
   return new Promise((resolve, reject) => {
     const proxy = httpProxy.createProxyServer({
@@ -1316,13 +1337,26 @@ function createLocalProxy(targetPort, tunnelId, protection) {
 
     const server = http.createServer((req, res) => {
       // PRO XUSUSIYAT: parol bilan himoyalangan tunnel (HTTP Basic Auth)
+      const failKey = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim()
+        || String(req.socket.remoteAddress || "local");
       if (protection && protection.username) {
+        if (!authThrottle(failKey)) {
+          res.writeHead(429, {
+            "Retry-After": "60",
+            "Content-Type": "text/plain; charset=utf-8",
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+          });
+          res.end("Too many authentication attempts. Try again in a minute.");
+          return;
+        }
         const authHeader = String(req.headers["authorization"] || "");
         const expected = "Basic " + Buffer.from(`${protection.username}:${protection.password}`).toString("base64");
         const a = Buffer.from(authHeader);
         const b = Buffer.from(expected);
         const ok = a.length === b.length && crypto.timingSafeEqual(a, b);
         if (!ok) {
+          authThrottle(failKey, Date.now(), true);
           res.writeHead(401, {
             "WWW-Authenticate": 'Basic realm="jprq tunnel"',
             "Content-Type": "text/plain; charset=utf-8",
@@ -1410,13 +1444,23 @@ function createLocalProxy(targetPort, tunnelId, protection) {
 
     server.on("upgrade", (req, socket, head) => {
       // Parol himoyalangan tunnelda WS ham auth talab qiladi (local bypass bo'lmasin).
+      const failKey = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim()
+        || String(req.socket.remoteAddress || "local");
       if (protection && protection.username) {
+        if (!authThrottle(failKey)) {
+          try {
+            socket.write("HTTP/1.1 429 Too Many Requests\r\nRetry-After: 60\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+          } catch (e) {}
+          try { socket.destroy(); } catch (e) {}
+          return;
+        }
         const authHeader = String(req.headers["authorization"] || "");
         const expected = "Basic " + Buffer.from(`${protection.username}:${protection.password}`).toString("base64");
         const a = Buffer.from(authHeader);
         const b = Buffer.from(expected);
         const ok = a.length === b.length && crypto.timingSafeEqual(a, b);
         if (!ok) {
+          authThrottle(failKey, Date.now(), true);
           try {
             socket.write("HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"jprq tunnel\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
           } catch (e) {}
