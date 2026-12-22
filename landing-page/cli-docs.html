@@ -89,69 +89,97 @@
     <h5>Getting started</h5>
     <a href="#install">Install</a>
     <a href="#quickstart">Quick start</a>
-    <h5>Commands</h5>
-    <a href="#http">altb http</a>
-    <a href="#login">altb login</a>
-    <a href="#flags">Flags</a>
+    <h5>ALTB tunnel</h5>
+    <a href="#https">altb https</a>
+    <a href="#login-token">altb login-token</a>
+    <a href="#status">altb status</a>
     <h5>More</h5>
-    <a href="#exit-codes">Exit codes</a>
+    <a href="#http">Random URL (altb http)</a>
+    <a href="#login">Cloudflare domain login</a>
+    <a href="#flags">Flags</a>
     <a href="#faq">FAQ</a>
   </aside>
 
   <main>
     <h1>CLI Docs</h1>
-    <div class="note" style="background:rgba(245,165,36,.08);border:1px solid rgba(245,165,36,.3);border-radius:10px;padding:12px 14px;margin-bottom:18px;"><p style="margin:0;color:var(--text);font-size:14px;"><strong>Heads up:</strong> the CLI is an experimental extra built on Cloudflare quick tunnels. The desktop app uses the ALTB relay and gives you 7 free <code>*.altb.bbroot.com</code> addresses — <a href="index.html#download">download it here</a>.</p></div>
-    <p>The <code>altb</code> command line tool is for terminals, servers and CI. No window, no tray, just your terminal.</p>
+    <div class="note" style="background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.28);border-radius:10px;padding:12px 14px;margin-bottom:18px;"><p style="margin:0;color:var(--text);font-size:14px;"><strong>New:</strong> <code>altb https &lt;port&gt;</code> uses the ALTB relay and gives you a real ALTB address like <code>https://myapp.altb.bbroot.com</code>. Desktop app is still the easiest way for most users ? <a href="index.html#download">download it here</a>.</p></div>
+    <p>The <code>altb</code> command line tool is for terminals, servers and CI. No window, no tray.</p>
 
     <h2 id="install">Install</h2>
     <p>Requires <a href="https://nodejs.org" target="_blank" rel="noopener">Node.js</a> 16 or later.</p>
-    <pre><code><span class="comment"># from the project source</span>
+    <pre><code><span class="comment"># from project source</span>
 cd altb-cli
+npm install
 npm install -g .
 
-<span class="comment"># verify it worked</span>
+<span class="comment"># verify</span>
 altb --version</code></pre>
 
-    <h2 id="quickstart">Quick start</h2>
-    <p>Point it at any local port:</p>
+    <h2 id="quickstart">Quick start (ALTB address)</h2>
+    <p>1) Copy your CLI token from the desktop app: <strong>Settings ? CLI login token ? Copy CLI token</strong>.</p>
+    <pre><code><span class="comment"># save token locally (interactive)</span>
+altb login-token
+
+<span class="comment"># safer: read token from stdin (avoids shell history)</span>
+altb login-token -</code></pre>
+    <p>2) Run your local app, then open a tunnel:</p>
+    <pre><code>python manage.py runserver 8000
+altb https 8000</code></pre>
+    <p>ALTB asks for a name and gives you an HTTPS link:</p>
+    <pre><code>Nom yozing (masalan: myapp): myapp
+Tekshirilmoqda...
+
+Tayyor!
+Public URL: https://myapp.altb.bbroot.com
+Local:      http://localhost:8000</code></pre>
+    <p>If the name is taken, ALTB asks for another one. You can pass the name directly:</p>
+    <pre><code>altb https 8000 --name=myapp</code></pre>
+
+    <h2 id="https">altb https &lt;port&gt;</h2>
+    <p>Connects your local <code>http://localhost:&lt;port&gt;</code> to the ALTB relay and exposes it as <code>https://&lt;name&gt;.altb.bbroot.com</code>.</p>
+    <ul>
+      <li>Requires ALTB account token (<code>altb login-token</code> or <code>ALTB_TOKEN</code> env).</li>
+      <li>Name rules: 3-30 chars, lowercase letters/numbers/hyphen.</li>
+      <li>Stop with <code>Ctrl+C</code>.</li>
+    </ul>
+
+    <h2 id="login-token">altb login-token</h2>
+    <p>Saves your ALTB account token locally for CLI use.</p>
+    <pre><code>altb login-token
+altb login-token -</code></pre>
+    <p>The token is stored only on this machine at <code>~/.altb-cli/config.json</code> (chmod 600). Do not share it.</p>
+
+    <h2 id="status">altb status</h2>
+    <pre><code>altb status
+altb logout</code></pre>
+    <p><code>status</code> shows a masked token and config path. <code>logout</code> removes the locally saved token.</p>
+
+    <h2 id="http">Random URL (no ALTB login)</h2>
+    <p>For a quick random URL without ALTB account login, use Cloudflare quick tunnel mode:</p>
     <pre><code>altb http 3000</code></pre>
-    <p>You'll get a public URL right away:</p>
-    <pre><code>Public URL: https://sunny-fox-42.trycloudflare.com
+    <p>First run downloads a small <code>cloudflared</code> helper once.</p>
 
-Press Ctrl+C to stop.</code></pre>
-    <p>The first run downloads a small helper binary (<code>cloudflared</code>) — this only happens once.</p>
-
-    <h2 id="http">altb http &lt;port&gt;</h2>
-    <p>Starts a tunnel to <code>localhost:&lt;port&gt;</code>.</p>
-    <pre><code><span class="comment"># random free URL</span>
-altb http 8000
-
-<span class="comment"># your own domain (after "altb login")</span>
+    <h2 id="login">Cloudflare domain login (optional)</h2>
+    <p>Only needed for custom Cloudflare-managed domains with <code>altb http --domain=...</code>:</p>
+    <pre><code>altb login
 altb http 8000 --domain=api.mysite.dev</code></pre>
 
-    <h2 id="login">altb login</h2>
-    <p>Connects your Cloudflare account so you can use <code>--domain</code> with a domain you own. Opens your browser once; after that it's remembered on this machine.</p>
-    <pre><code>altb login</code></pre>
-
-    <h2 id="flags">Flags</h2>
+    <h2 id="flags">Commands</h2>
     <table>
-      <tr><th>Flag</th><th>Description</th></tr>
-      <tr><td><code>--domain=&lt;host&gt;</code></td><td>Use a custom domain instead of a random URL</td></tr>
-      <tr><td><code>--version</code></td><td>Print the installed version</td></tr>
-      <tr><td><code>--help</code></td><td>Show usage</td></tr>
-    </table>
-
-    <h2 id="exit-codes">Exit codes</h2>
-    <table>
-      <tr><th>Code</th><th>Meaning</th></tr>
-      <tr><td><code>0</code></td><td>Stopped cleanly (Ctrl+C)</td></tr>
-      <tr><td><code>1</code></td><td>Bad usage or missing port</td></tr>
+      <tr><th>Command</th><th>Description</th></tr>
+      <tr><td><code>altb https &lt;port&gt;</code></td><td>ALTB relay tunnel with your chosen name</td></tr>
+      <tr><td><code>altb https &lt;port&gt; --name=myapp</code></td><td>Use a specific ALTB name</td></tr>
+      <tr><td><code>altb login-token</code></td><td>Save ALTB token locally</td></tr>
+      <tr><td><code>altb status</code></td><td>Show masked token/config status</td></tr>
+      <tr><td><code>altb logout</code></td><td>Remove saved token</td></tr>
+      <tr><td><code>altb http &lt;port&gt;</code></td><td>Random quick tunnel URL (no ALTB login)</td></tr>
+      <tr><td><code>--version</code> / <code>--help</code></td><td>Version/help</td></tr>
     </table>
 
     <h2 id="faq">FAQ</h2>
-    <p><strong>Does the CLI show request history like the desktop app?</strong><br>Not yet — that's currently a desktop-app-only feature.</p>
-    <p><strong>Can I run more than one tunnel at once?</strong><br>Yes — open a second terminal and run another <code>altb http &lt;port&gt;</code>. Plan limits still apply.</p>
-    <p><strong>Something's not working — where do I get help?</strong><br>See the <a href="index.html#faq">main FAQ</a> or reach out via the contact details on the homepage.</p>
+    <p><strong>Where do I get the token?</strong><br>Desktop app ? Settings ? CLI login token ? Copy CLI token. Keep it private.</p>
+    <p><strong>Does the CLI show request history like the desktop app?</strong><br>Not yet ? request inspector is currently a desktop-app feature.</p>
+    <p><strong>Is <code>altb http</code> the same as <code>altb https</code>?</strong><br>No. <code>altb https</code> uses your ALTB account/name on the ALTB relay. <code>altb http</code> uses a random Cloudflare quick tunnel URL.</p>
   </main>
 </div>
 
