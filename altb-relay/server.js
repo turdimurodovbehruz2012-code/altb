@@ -95,6 +95,7 @@ function createRelay(opts = {}) {
   };
 
   const connections = new Map();     // nom -> { ws, connectedAt, email, requests, windowStart, windowCount }
+const startedAt = Date.now();
   const pendingRequests = new Map(); // requestId -> { resolve, reject, timeout }
   const ipHits = new Map();
   const SCANNER_PATHS = [
@@ -518,7 +519,26 @@ ${notice}
   }
 
   const server = http.createServer(async (req, res) => {
-    if (req.url === "/_health") return plain(res, 200, "ok");
+    if (req.url === "/_health" || req.url.startsWith("/_health?")) {
+      // Render health check oddiy "ok" kutadi; ?json=1 faqat status widget uchun.
+      if (new URL(req.url, "http://x").searchParams.get("json") === "1") {
+        const body = JSON.stringify({
+          ok: true,
+          active_tunnels: connections.size,
+          max_tunnels: cfg.maxActiveTunnels,
+          uptime_s: Math.floor((Date.now() - startedAt) / 1000),
+        });
+        res.writeHead(200, {
+          "Content-Type": "application/json; charset=utf-8",
+          "Content-Length": Buffer.byteLength(body),
+          "Cache-Control": "no-store",
+          "X-Content-Type-Options": "nosniff",
+          "X-Robots-Tag": "noindex, nofollow",
+        });
+        return res.end(body);
+      }
+      return plain(res, 200, "ok");
+    }
     if (hasAmbiguousFraming(req)) return plain(res, 400, "Bad request", abuseUrlFor(req));
     if (!originAllowed(req)) {
       return plain(res, 403, "Forbidden");

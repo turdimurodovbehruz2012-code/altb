@@ -218,7 +218,18 @@
   "1 · Login": "1 · Kirish",
   "2 · Check": "2 · Tekshirish",
   "3 · Share": "3 · Ulashish",
-  "bash — altb": "bash — altb"
+  "bash — altb": "bash — altb",
+  "Live service status": "Jonli xizmat holati",
+  "Checking status…": "Holat tekshirilmoqda…",
+  "Backend": "Backend",
+  "Relay": "Relay",
+  "Active tunnels": "Faol tunnellar",
+  "All systems go": "Hammasi ishlayapti",
+  "Service degraded": "Xizmatda uzilish bor",
+  "Operational": "Ishlayapti",
+  "Degraded": "Uzilish bor",
+  "Active": "Faol",
+  "Unavailable": "Ma'lumot yo'q"
  },
  "keep": [
   "ALTB",

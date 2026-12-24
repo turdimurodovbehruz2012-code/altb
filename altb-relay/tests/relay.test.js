@@ -236,7 +236,12 @@ function postForm(port, host, path, fields) {
   const noSecret = await get(gport, "nobody.altb.dev", "/");
   ok(noSecret.status === 403 && noSecret.headers["x-robots-tag"] === "noindex, nofollow", "origin secret bo'lmasa so'rov rad etiladi + noindex");
   const healthNoSecret = await get(gport, "nobody.altb.dev", "/_health");
-  ok(healthNoSecret.status === 200, "Render health check _health origin secretsiz ham o'tadi");
+  ok(healthNoSecret.status === 200 && healthNoSecret.body === "ok", "Render health check _health origin secretsiz ham o'tadi");
+  const healthJson = await get(gport, "nobody.altb.dev", "/_health?json=1");
+  const hj = JSON.parse(healthJson.body);
+  ok(healthJson.status === 200 && String(healthJson.headers["content-type"]).includes("application/json")
+    && hj.ok === true && hj.active_tunnels === 0 && hj.max_tunnels > 0 && hj.uptime_s >= 0,
+    "health ?json=1 returns sanitized status metrics without origin secret");
   const withSecret = await new Promise((resolve, reject) => {
     http.get({ host: "127.0.0.1", port: gport, path: "/", headers: { Host: "nobody.altb.dev", "X-Altb-Origin": "s3cr3t" } }, (res) => {
       let b = ""; res.on("data", (c) => (b += c)); res.on("end", () => resolve({ status: res.statusCode, body: b }));

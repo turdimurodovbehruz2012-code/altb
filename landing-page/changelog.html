@@ -102,6 +102,7 @@
         <li><strong>Tunnel uptime:</strong> active desktop tunnels show a live uptime timer next to the local port.</li>
         <li><strong>Security alerting:</strong> repeated admin login/TOTP/relay failures are deduplicated into hash-chained alerts, with an “Xavfsizlik” tab in the admin panel.</li>
         <li><strong>CLI <code>--json</code> + request keyboard nav:</strong> <code>altb status --json</code> and <code>altb doctor --json</code> for scripts/CI; ↑/↓ + Enter and 2xx/4xx/5xx status chips in the desktop request inspector.</li>
+        <li><strong>Live service status:</strong> a same-origin status proxy and nav badge show backend/relay health and active tunnel count, refreshed every minute — no third-party status service or API keys.</li>
         <li><strong>Hardening:</strong> relay WebSocket payload validation, response binding to the requesting connection, JSON body shape checks, audit chain verification and CSP/i18n CI gates.</li>
         <li>Updated <a href="cli-docs.html">CLI docs</a> with the full ALTB flow.</li>
       </ul>
