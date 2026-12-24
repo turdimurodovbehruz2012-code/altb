@@ -96,6 +96,8 @@
         <li><strong>Safe token login:</strong> copy your token from desktop <em>Settings → CLI login token</em>, then run <code>altb login-token</code> (or <code>altb login-token -</code> via stdin). Token is stored locally with <code>0600</code> permissions; <code>altb status</code> shows a masked token and <code>altb logout</code> removes it.</li>
         <li><strong>Live Requests preview:</strong> copy URL, replay animation, pause/resume, status pill, latency sparkline and a cleaner mobile layout on the front page.</li>
         <li><strong>Privacy by default in the UI:</strong> the front page and the desktop request inspector now show a clear “No bodies stored” badge, a privacy breakdown, and a live latency pulse — reflecting the app's default of never storing bodies or sensitive headers.</li>
+        <li><strong>More ways to inspect traffic:</strong> method filter chips (All / GET / POST) and p95 latency on the front page; one-click “Errors only” filter, p95 badge and a Security status card in the desktop app.</li>
+        <li><strong>Hardened without Cloudflare:</strong> a new trust section highlights HMAC-signed relay auth, hash-locked CSP, the audit hash-chain and one-click abuse reporting.</li>
         <li><strong>Hardening:</strong> relay WebSocket payload validation, response binding to the requesting connection, JSON body shape checks, audit chain verification and CSP/i18n CI gates.</li>
         <li>Updated <a href="cli-docs.html">CLI docs</a> with the full ALTB flow.</li>
       </ul>

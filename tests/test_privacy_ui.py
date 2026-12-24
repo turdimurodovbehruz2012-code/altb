@@ -12,21 +12,22 @@ site = (ROOT / "landing-page" / "index.html").read_text(encoding="utf-8")
 app = (ROOT / "desktop-app-electron" / "renderer" / "index.html").read_text(encoding="utf-8")
 main = (ROOT / "desktop-app-electron" / "main.js").read_text(encoding="utf-8")
 
-# 1) Sayt JS'i sintaktik jihatdan to'g'ri (ilgari \" escape xatosi butun JS'ni buzgandi).
-scripts = [
-    m.group(2)
-    for m in re.finditer(r"<script([^>]*)>(.*?)</script>", site, re.S | re.I)
-    if "application/ld+json" not in m.group(1)
-]
-assert scripts, "no inline JS found on landing page"
+# 1) Sayt va ilova JS'i sintaktik jihatdan to'g'ri (ilgari \" escape xatosi butun JS'ni buzgandi).
 node = shutil.which("node")
 if node:
     with tempfile.TemporaryDirectory() as td:
-        for i, body in enumerate(scripts):
-            f = Path(td) / f"script_{i}.js"
-            f.write_text(body, encoding="utf-8")
-            r = subprocess.run([node, "--check", str(f)], capture_output=True, text=True)
-            assert r.returncode == 0, f"landing script {i}: {r.stderr.strip()}"
+        for label, html in [("landing", site), ("renderer", app)]:
+            scripts = [
+                m.group(2)
+                for m in re.finditer(r"<script([^>]*)>(.*?)</script>", html, re.S | re.I)
+                if "application/ld+json" not in m.group(1)
+            ]
+            assert scripts, f"no inline JS found in {label}"
+            for i, body in enumerate(scripts):
+                f = Path(td) / f"{label}_{i}.js"
+                f.write_text(body, encoding="utf-8")
+                r = subprocess.run([node, "--check", str(f)], capture_output=True, text=True)
+                assert r.returncode == 0, f"{label} script {i}: {r.stderr.strip()}"
 
 # 2) Saytdagi yangi "Privacy by default" dizayni va latency sparkline ulangan.
 for needle in [
@@ -40,6 +41,13 @@ for needle in [
     'id="pmSparkline"',
     "function updateSparkline(ms)",
     "updateSparkline(ms);",
+    'id="pmP95"',
+    'data-pm-method="GET"',
+    "function applyPmMethod(method)",
+    'id="hardening"',
+    "Hardened at every hop.",
+    ".well-known/security.txt",
+    'href="abuse.html"',
 ]:
     assert needle in site, f"landing page missing {needle!r}"
 
@@ -59,6 +67,13 @@ for needle in [
     'id="reqSpark"',
     "function updateReqSpark(duration)",
     "updateReqSpark(data.duration);",
+    'id="reqP95"',
+    'id="reqErrorsBtn"',
+    "let reqErrorsOnly = false;",
+    "(!reqErrorsOnly || Number(row.dataset.status) >= 400)",
+    'id="securityStatusSection"',
+    "Security status",
+    "Basic Auth brute-force limit: 10 failed attempts per minute per IP",
 ]:
     assert needle in app, f"renderer missing {needle!r}"
 
@@ -73,9 +88,13 @@ assert 'replace("\\r\\n", "\\n")' in csp_src, "CSP hashing must normalize CRLF"
 # 7) Yangi matnlar UZ lug'atda bor.
 for name, keys in [
     ("landing.json", ["No bodies stored", "Privacy by default", "Your traffic stays yours.",
-                      "Visible in the inspector", "Never stored by default", "Latency"]),
+                      "Visible in the inspector", "Never stored by default", "Latency",
+                      "Built without Cloudflare", "Hardened at every hop.", "Signed relay auth",
+                      "CSP hash-locked", "Audit hash-chain", "Abuse reporting", "Filter by method"]),
     ("app.json", ["No bodies stored", "Bodies and sensitive headers are not stored by default",
-                  "Latency", "Last 24 requests", "Recent response times"]),
+                  "Latency", "Last 24 requests", "Recent response times", "Security status",
+                  "Request privacy", "Password-protected tunnels", "Encrypted relay",
+                  "Show only 4xx and 5xx responses"]),
 ]:
     d = json.loads((ROOT / "i18n" / name).read_text(encoding="utf-8"))["dict"]
     for k in keys:

@@ -196,7 +196,22 @@
   "Redacted headers": "Yashirilgan sarlavhalar",
   "Request and response bodies": "So'rov va javob tanalari",
   "Passwords and tokens": "Parollar va tokenlar",
-  "Authorization headers": "Avtorizatsiya sarlavhalari"
+  "Authorization headers": "Avtorizatsiya sarlavhalari",
+  "All": "Barchasi",
+  "Built without Cloudflare": "Cloudflaresiz qurilgan",
+  "Hardened at every hop.": "Har bir bosqichda himoyalangan.",
+  "Read our security policy ↗": "Xavfsizlik siyosatini o'qing ↗",
+  "Signed relay auth": "Imzolangan relay autentifikatsiyasi",
+  "HMAC-signed relay calls with one-time nonces and origin checks.": "Bir martalik nonce va origin tekshiruvi bilan HMAC-imzolangan relay chaqiruvlari.",
+  "CSP hash-locked": "CSP hash bilan qulflangan",
+  "No unsafe-inline. Every inline script is hashed in CI.": "unsafe-inline yo'q. Har bir inline script CI'da hashlanadi.",
+  "Audit hash-chain": "Audit hash-zanjiri",
+  "Secret-free, tamper-evident event log for security actions.": "Xavfsizlik harakatlari uchun maxfiysiz, o'zgartirishni aniqlaydigan hodisa jurnali.",
+  "Abuse reporting": "Suiiste'molni xabar qilish",
+  "Every public tunnel shows a one-click": "Har bir ochiq tunnelda bir bosishda",
+  "report link": "xabar berish havolasi",
+  ".": ".",
+  "Filter by method": "Usul bo'yicha filtrlash"
  },
  "keep": [
   "ALTB",
@@ -250,6 +265,10 @@
   [
    "^Download for (.+)$",
    "$1 uchun yuklab olish"
+  ],
+  [
+   "^p95 (\\d+)ms$",
+   "p95 $1ms"
   ]
  ]
 }
