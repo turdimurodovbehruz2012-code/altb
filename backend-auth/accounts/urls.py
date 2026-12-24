@@ -43,6 +43,7 @@ urlpatterns = [
     path("admin/", admin_api.panel, name="admin-panel"),
     path("admin/login/", admin_api.login, name="admin-login"),
     path("admin/overview/", admin_api.overview, name="admin-overview"),
+    path("admin/security-alerts/", admin_api.security_alerts, name="admin-security-alerts"),
     path("admin/users/", admin_api.users_list, name="admin-users"),
     path("admin/users.csv", admin_api.users_csv, name="admin-users-csv"),
     path("admin/users/extra/", admin_api.users_extra, name="admin-users-extra"),

@@ -270,6 +270,7 @@
   "Last 24 requests": "Oxirgi 24 ta so'rov",
   "Recent response times": "So'nggi javob vaqtlari",
   "Show only 4xx and 5xx responses": "Faqat 4xx va 5xx javoblarini ko'rsatish",
+  "Status breakdown": "Holat taqsimoti",
   "Security status": "Xavfsizlik holati",
   "Always-on protections — no configuration needed": "Doimiy himoya — sozlash talab qilmaydi",
   "Request privacy": "So'rov maxfiyligi",
@@ -487,6 +488,10 @@
   [
    "^p95 (\\d+) ms$",
    "p95 $1 ms"
+  ],
+  [
+   "^([245])xx (\\d+)$",
+   "$1xx $2"
   ]
  ]
 }

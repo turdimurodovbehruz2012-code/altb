@@ -16,7 +16,8 @@ main = (ROOT / "desktop-app-electron" / "main.js").read_text(encoding="utf-8")
 node = shutil.which("node")
 if node:
     with tempfile.TemporaryDirectory() as td:
-        for label, html in [("landing", site), ("renderer", app)]:
+        admin_panel = (ROOT / "backend-auth" / "admin_panel" / "index.html").read_text(encoding="utf-8")
+        for label, html in [("landing", site), ("renderer", app), ("admin_panel", admin_panel)]:
             scripts = [
                 m.group(2)
                 for m in re.finditer(r"<script([^>]*)>(.*?)</script>", html, re.S | re.I)
@@ -81,6 +82,12 @@ for needle in [
     "function formatUptime(seconds)",
     "function startUptimeTicker()",
     'class="tunnel-uptime"',
+    'id="reqBreakdown"',
+    'data-rb="2"',
+    "function visibleReqRows()",
+    "function selectReqRow(index)",
+    'e.key === "ArrowDown" || e.key === "ArrowUp"',
+    "openRequestDetail(row.dataset.requestId)",
 ]:
     assert needle in app, f"renderer missing {needle!r}"
 
@@ -108,7 +115,7 @@ for name, keys in [
     ("app.json", ["No bodies stored", "Bodies and sensitive headers are not stored by default",
                   "Latency", "Last 24 requests", "Recent response times", "Security status",
                   "Request privacy", "Password-protected tunnels", "Encrypted relay",
-                  "Show only 4xx and 5xx responses"]),
+                  "Show only 4xx and 5xx responses", "Status breakdown"]),
 ]:
     d = json.loads((ROOT / "i18n" / name).read_text(encoding="utf-8"))["dict"]
     for k in keys:

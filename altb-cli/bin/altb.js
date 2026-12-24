@@ -74,9 +74,21 @@ function sha256Matches(filePath, expected) {
   return got === want;
 }
 
-function runStatus() {
+function runStatus(jsonMode = false) {
   const token = getToken();
   const envToken = String(process.env.ALTB_TOKEN || "").trim();
+  if (jsonMode) {
+    console.log(JSON.stringify({
+      version: VERSION,
+      config: configPath(),
+      relay: DEFAULT_RELAY_URL,
+      domain: DEFAULT_RELAY_DOMAIN,
+      token_set: !!token,
+      token_source: !token ? null : (envToken ? "env" : "saved"),
+      token_masked: token ? maskToken(token) : null,
+    }));
+    return 0;
+  }
   console.log(`ALTB CLI v${VERSION}`);
   console.log(`Config: ${configPath()}`);
   console.log(`Relay:  ${DEFAULT_RELAY_URL}`);
@@ -86,6 +98,7 @@ function runStatus() {
   } else {
     console.log("Token:  not set (run: altb login-token)");
   }
+  return 0;
 }
 
 // --- DOCTOR HELPERS ---
@@ -150,58 +163,78 @@ function doctorTcp(port, timeoutMs = 1500) {
 }
 // --- END DOCTOR HELPERS ---
 
-async function runDoctor(portArg) {
-  console.log(`ALTB doctor v${VERSION}`);
+async function runDoctor(portArg, jsonMode = false) {
   const token = getToken();
   const envToken = String(process.env.ALTB_TOKEN || "").trim();
-  const safeToken = token ? `OK (${maskToken(token)}${envToken ? ", ALTB_TOKEN env" : ", saved"})` : "not set (run: altb login-token)";
-  console.log(`Token:  ${safeToken}`);
+  const result = {
+    version: VERSION,
+    token: {
+      set: !!token,
+      source: !token ? null : (envToken ? "env" : "saved"),
+      masked: token ? maskToken(token) : null,
+    },
+    config: { ok: true, path: configPath(), state: "ok" },
+    checks: [],
+  };
 
   // POSIX: ~/.altb-cli/config.json faqat egasi o'qishi kerak (0600).
-  let modeWarn = false;
   if (process.platform !== "win32" && !envToken) {
     try {
       const st = fs.statSync(configPath());
       if ((st.mode & 0o077) !== 0) {
-        modeWarn = true;
-        console.log("Config: WARN  config.json is readable by others — run: chmod 600 " + configPath());
+        result.config = { ok: false, path: configPath(), state: "insecure_mode",
+          hint: "run: chmod 600 " + configPath() };
       } else {
-        console.log("Config: OK   0600");
+        result.config.state = "0600";
       }
     } catch (e) {
-      console.log("Config: OK   no saved config file");
+      result.config.state = "no_saved_config";
     }
   } else {
-    console.log("Config: OK   " + (envToken ? "environment token" : "Windows ACL / none"));
+    result.config.state = envToken ? "environment_token" : "windows_acl_or_none";
   }
 
-  let failed = false;
+  if (!jsonMode) {
+    console.log(`ALTB doctor v${VERSION}`);
+    const safeToken = token ? `OK (${result.token.masked}${envToken ? ", ALTB_TOKEN env" : ", saved"})` : "not set (run: altb login-token)";
+    console.log(`Token:  ${safeToken}`);
+    if (result.config.ok) console.log(`Config: OK   ${result.config.state}`);
+    else console.log(`Config: WARN  config.json is readable by others — ${result.config.hint}`);
+  }
+
   const targets = [
-    ["Backend", doctorHealthUrl("backend", DEFAULT_RELAY_URL, process.env.ALTB_API_BASE)],
-    ["Relay", doctorHealthUrl("relay", DEFAULT_RELAY_URL)],
+    ["backend", doctorHealthUrl("backend", DEFAULT_RELAY_URL, process.env.ALTB_API_BASE)],
+    ["relay", doctorHealthUrl("relay", DEFAULT_RELAY_URL)],
   ];
-  for (const [label, url] of targets) {
+  for (const [name, url] of targets) {
     const r = await doctorProbe(url);
-    if (r.ok) console.log(`${label}:  OK   ${url}`);
-    else {
-      failed = true;
-      console.log(`${label}:  FAIL ${url} (${r.error || "HTTP " + r.status})`);
+    const check = { name, url, ok: !!r.ok };
+    if (r.ok) check.status = r.status;
+    else check.error = r.error || "HTTP " + r.status;
+    result.checks.push(check);
+    if (!jsonMode) {
+      console.log(r.ok ? `${name === "backend" ? "Backend" : "Relay"}:  OK   ${url}`
+                       : `${name === "backend" ? "Backend" : "Relay"}:  FAIL ${url} (${check.error})`);
     }
   }
 
   if (portArg != null && portArg !== "") {
     if (!isValidPort(portArg)) {
-      failed = true;
-      console.log(`Local:  FAIL invalid port "${portArg}"`);
+      result.checks.push({ name: "local", ok: false, error: `invalid port "${portArg}"` });
+      if (!jsonMode) console.log(`Local:  FAIL invalid port "${portArg}"`);
     } else {
       const ok = await doctorTcp(portArg);
-      console.log(ok ? `Local:  OK   127.0.0.1:${portArg} is listening`
-                     : `Local:  FAIL 127.0.0.1:${portArg} is not reachable`);
-      if (!ok) failed = true;
+      result.checks.push({ name: "local", ok, port: Number(portArg), host: "127.0.0.1",
+        error: ok ? null : "not reachable" });
+      if (!jsonMode) console.log(ok ? `Local:  OK   127.0.0.1:${portArg} is listening`
+                                    : `Local:  FAIL 127.0.0.1:${portArg} is not reachable`);
     }
   }
-  console.log(failed ? "Doctor: issues found." : "Doctor: all checks passed.");
-  return failed ? 1 : 0;
+
+  result.ok = result.config.ok && result.checks.every((c) => c.ok);
+  if (jsonMode) console.log(JSON.stringify(result));
+  else console.log(result.ok ? "Doctor: all checks passed." : "Doctor: issues found.");
+  return result.ok ? 0 : 1;
 }
 
 function printHelp() {
@@ -213,8 +246,8 @@ Usage:
   altb https <port> --name=myapp       Nomni oldindan berish (ixtiyoriy)
   altb login-token                     ALTB hisob tokenini saqlash (interaktiv)
   altb login-token -                   Tokenni stdin orqali o'qish (tarixga yozilmaydi)
-  altb status                          Token/konfig holatini ko'rsatish
-  altb doctor [port]                   Backend, relay, token va lokal portni tekshirish
+  altb status [--json]                 Token/konfig holatini ko'rsatish
+  altb doctor [port] [--json]          Backend, relay, token va lokal portni tekshirish
   altb logout                          Saqlangan tokenni o'chirish
   altb http <port>                     Tasodifiy trycloudflare URL (login shart emas)
   altb http <port> --domain=<host>     O'z domeningiz (Cloudflare login kerak)
@@ -867,7 +900,9 @@ async function runLogin() {
 // Entry point
 // -----------------------------------------------------------------
 const args = process.argv.slice(2);
-const command = args[0];
+const jsonMode = args.includes("--json");
+const positional = args.filter((a) => a !== "--json");
+const command = positional[0];
 
 if (!command || command === "--help" || command === "-h") {
   printHelp();
@@ -878,9 +913,9 @@ if (!command || command === "--help" || command === "-h") {
 } else if (command === "login-token") {
   runLoginToken(args[1] || "");
 } else if (command === "status") {
-  runStatus();
+  process.exitCode = runStatus(jsonMode);
 } else if (command === "doctor") {
-  runDoctor(args[1]).then((code) => { process.exitCode = code; });
+  runDoctor(positional[1], jsonMode).then((code) => { process.exitCode = code; });
 } else if (command === "logout") {
   runLogout();
 } else if (command === "http") {

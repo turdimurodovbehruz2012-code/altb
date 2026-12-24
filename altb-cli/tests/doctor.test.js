@@ -1,5 +1,6 @@
 // altb-cli/tests/doctor.test.js — `altb doctor` health URL allowlist, probe va TCP tekshiruvi
 const fs = require("fs"), path = require("path"), assert = require("assert"), net = require("net");
+const { spawnSync } = require("child_process");
 const src = fs.readFileSync(path.join(__dirname, "..", "bin", "altb.js"), "utf8");
 
 const from = src.indexOf("// --- DOCTOR HELPERS ---");
@@ -55,6 +56,51 @@ const h = new Function("net", src.slice(from, to) +
   assert(/command === "doctor"/.test(src));
   assert(/\(st\.mode & 0o077\) !== 0/.test(src), "POSIX config permission warning present");
   console.log("4 doctor CLI dispatch + config permission check OK");
+
+  // 7) `altb status --json` — mashina o'qiy oladigan, xom token chiqarmaydi
+  const cli = path.join(__dirname, "..", "bin", "altb.js");
+  const st = spawnSync(process.execPath, [cli, "status", "--json"], { encoding: "utf8" });
+  assert.strictEqual(st.status, 0, st.stderr);
+  const status = JSON.parse(st.stdout.trim());
+  assert.strictEqual(status.version, "1.1.0");
+  assert.strictEqual(typeof status.config, "string");
+  assert.strictEqual(typeof status.token_set, "boolean");
+  assert(!("token" in status), "raw token must never appear in JSON output");
+  assert(status.token_masked === null || status.token_masked.includes("..."));
+  console.log("5 status --json contract OK");
+
+  // 8) `runDoctor(..., true)` — JSON yagona satr, ok/checks va xom token yo'q
+  const dfrom = src.indexOf("async function runDoctor(");
+  const dto = src.indexOf("function printHelp()", dfrom);
+  assert(dfrom >= 0 && dto > dfrom, "runDoctor block not found");
+  const lines = [];
+  const fakeConsole = { log: (s) => lines.push(String(s)) };
+  const secret = "super-secret-token-123456";
+  const fakeDeps = {
+    VERSION: "1.1.0",
+    DEFAULT_RELAY_URL: "wss://altb-relay.onrender.com/connect",
+    getToken: () => secret,
+    maskToken: () => "sup...3456",
+    configPath: () => "/home/u/.altb-cli/config.json",
+    fs: { statSync: () => ({ mode: 0o100600 }) },
+    process: { platform: "linux", env: {} },
+    isValidPort: (p) => /^\d+$/.test(p) && Number(p) > 0 && Number(p) <= 65535,
+    doctorHealthUrl: (kind) => "https://" + kind + ".example.test/health",
+    doctorProbe: async () => ({ ok: true, status: 200 }),
+    doctorTcp: async () => true,
+    console: fakeConsole,
+  };
+  const fn = new Function(...Object.keys(fakeDeps),
+    src.slice(dfrom, dto) + "\nreturn runDoctor;")(...Object.values(fakeDeps));
+  const code = await fn("8000", true);
+  assert.strictEqual(code, 0);
+  assert.strictEqual(lines.length, 1, "JSON mode must print exactly one line");
+  const doc = JSON.parse(lines[0]);
+  assert.strictEqual(doc.ok, true);
+  assert.strictEqual(doc.checks.length, 3);
+  assert.deepStrictEqual(doc.checks.map((c) => c.name), ["backend", "relay", "local"]);
+  assert(!lines[0].includes(secret), "raw token leaked into doctor --json");
+  console.log("6 doctor --json contract OK");
 
   console.log("ALL DOCTOR CHECKS PASSED");
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -158,8 +158,9 @@ altb logout</code></pre>
     <h2 id="doctor">altb doctor [port]</h2>
     <p>Checks backend health, relay health, your saved token and config permissions in one command. Pass a local port to verify that your app is listening on <code>127.0.0.1</code>.</p>
     <pre><code>altb doctor
-altb doctor 8000</code></pre>
-    <p>Exits with code <code>1</code> if any check fails, so it can be used in scripts and CI. Health check hosts are limited to the official ALTB endpoints (or local dev overrides).</p>
+altb doctor 8000
+altb doctor 8000 --json</code></pre>
+    <p>Exits with code <code>1</code> if any check fails, so it can be used in scripts and CI. <code>--json</code> prints one machine-readable line (also supported by <code>altb status --json</code>); tokens are always masked. Health check hosts are limited to the official ALTB endpoints (or local dev overrides).</p>
 
     <h2 id="http">Random URL (no ALTB login)</h2>
     <p>For a quick random URL without ALTB account login, use Cloudflare quick tunnel mode:</p>

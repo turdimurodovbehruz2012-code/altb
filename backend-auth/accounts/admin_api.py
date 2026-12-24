@@ -433,6 +433,15 @@ def overview(request):
 
 
 @admin_endpoint("GET")
+def security_alerts(request):
+    """Anomaliya ogohlantirishlari: deduplikatsiyalangan, maxfiysiz, HMAC zanjirli."""
+    return _j({
+        "alerts": auditlog.recent_alerts(),
+        "stats": auditlog.audit_stats(),
+    })
+
+
+@admin_endpoint("GET")
 def users_list(request):
     """Foydalanuvchilar + ularning ALTB manzillari va bonus limiti."""
     q = (request.GET.get("q") or "").strip().lower()

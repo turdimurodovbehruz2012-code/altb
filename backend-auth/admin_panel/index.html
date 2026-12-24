@@ -79,7 +79,9 @@
   .chip.active, .chip.pro { color: var(--live); border-color: rgba(52,211,153,.35); background: rgba(52,211,153,.08); }
   .chip.team { color: var(--blue); border-color: rgba(125,167,217,.4); background: rgba(125,167,217,.08); }
   .chip.expired { color: var(--amber); border-color: rgba(245,165,36,.4); background: rgba(245,165,36,.08); }
-  .chip.revoked { color: var(--bad); border-color: rgba(248,113,113,.4); background: rgba(248,113,113,.08); }
+  .chip.revoked, .chip.critical { color: var(--bad); border-color: rgba(248,113,113,.4); background: rgba(248,113,113,.08); }
+.chip.expired, .chip.high { color: var(--amber); border-color: rgba(245,165,36,.4); background: rgba(245,165,36,.08); }
+.chip.medium { color: var(--blue); border-color: rgba(125,167,217,.4); background: rgba(125,167,217,.08); }
 
   .chart { width: 100%; height: 150px; display: block; }
   .chart .bar { fill: var(--amber); } .chart .bar.zero { fill: var(--line); }
@@ -126,6 +128,7 @@
     <button class="nav" data-route="users">Foydalanuvchilar</button>
     <button class="nav" data-route="tunnels">ALTB manzillari</button>
     <button class="nav" data-route="abuse">Shikoyatlar</button>
+    <button class="nav" data-route="security">Xavfsizlik</button>
     <div class="spacer"></div>
     <button class="nav" id="signOut">Chiqish</button>
   </aside>
@@ -550,7 +553,37 @@
     await load();
   }
 
-  const VIEWS = { overview: viewOverview, licenses: viewLicenses, users: viewUsers, tunnels: viewTunnels, abuse: viewAbuse };
+  async function viewSecurity(root) {
+    root.replaceChildren(head("Xavfsizlik ogohlantirishlari", "Hujum va anomaliyalar bir marta ko'rsatiladi; barcha yozuvlar HMAC zanjiri bilan himoyalangan."), loading());
+    async function load() {
+      const d = await api("/security-alerts/");
+      const s = d.stats || {};
+      const stats = h("div", { class: "chips", style: "margin:0 0 14px" },
+        chip("active", "zanjir: #" + (s.seq || 0)),
+        chip((d.alerts || []).length ? "expired" : "active", "ogohlantirishlar: " + (s.alerts || 0)),
+        chip("active", "yozilmay qolgan: " + (s.dropped || 0)),
+        chip("", "oyna: " + (s.window_seconds || 300) + " s"));
+      const rows = (d.alerts || []).map((a) => h("tr", null,
+        h("td", { class: "nowrap" }, chip(a.severity || "medium", a.severity || "medium")),
+        h("td", null, a.event),
+        h("td", { class: "nowrap" }, String(a.alert_count || 1)),
+        h("td", { class: "nowrap" }, a.ts || ""),
+        h("td", { class: "nowrap" }, a.ip || ""),
+        h("td", null, (a.method || "") + " " + (a.path || ""))));
+      const table = rows.length
+        ? h("div", { class: "tablewrap" }, h("table", null,
+            h("thead", null, h("tr", null, ["Daraja", "Hodisa", "Soni", "Vaqt (UTC)", "IP (hash)", "So'rov"].map((c) => h("th", null, c)))),
+            h("tbody", null, rows)))
+        : h("div", { class: "card empty" }, "Hozircha ogohlantirish yo'q.");
+      root.replaceChildren(
+        head("Xavfsizlik ogohlantirishlari", "Hujum va anomaliyalar bir marta ko'rsatiladi; barcha yozuvlar HMAC zanjiri bilan himoyalangan.",
+          h("button", { class: "btn sm", onclick: () => load().catch((e) => toast(e.message, true)) }, "Yangilash")),
+        stats, table);
+    }
+    await load();
+  }
+
+  const VIEWS = { overview: viewOverview, licenses: viewLicenses, users: viewUsers, tunnels: viewTunnels, abuse: viewAbuse, security: viewSecurity };
   async function render() {
     const name = VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : "overview";
     document.querySelectorAll(".nav[data-route]").forEach((b) => { if (b.dataset.route === name) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });

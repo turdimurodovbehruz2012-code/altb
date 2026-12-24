@@ -230,7 +230,10 @@ Bularning ba'zisini agent kodda qila olmaydi — tashqi panel yoki sertifikat ta
 - [ ] **mTLS** (relay↔backend, desktop↔relay): bepul, lekin kalit boshqaruvi murakkab.
       Hozir HMAC + origin-lock + relay key bor — mTLS qo'shimcha qatlam bo'ladi.
 - [ ] **Distributed rate-limit sozlamasi:** kod tayyor (5c); faqat Redis ulanishini panelda qilish qoladi.
-- [ ] **Audit log monitoringi:** kod tayyor (5c); ogohlantirish (alert) qo'shish keyingi bosqich.
+- [x] **Audit log monitoringi (kod qismi):** `accounts/auditlog.py` da anomaliya ogohlantirishlari
+      (critical/high/medium), oyna bo'yicha deduplikatsiya va `AUDIT_ALERT_WINDOW` sozlamasi;
+      `GET /api/admin/security-alerts/` va admin panelning «Xavfsizlik» bo'limi.
+      Tashqi bildirishnoma (email/webhook) qo'shish ixtiyoriy keyingi bosqich.
 - [ ] **Anti-tamper / ASAR integrity:** lokal fayl almashtirishni aniqlash. Foydalanuvchi
       admin huquqiga ega bo'lsa, bu qatlam yorib o'tiladi — oxirgi chora sifatida qaraladi.
 - [ ] **WAF (ModSecurity/OWASP CRS):** faqat o'z VPS'ingiz bo'lganda; Cloudflare ishlatilmaydi.

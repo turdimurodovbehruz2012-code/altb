@@ -153,4 +153,49 @@ with mock.patch.dict(os.environ, {"AUDIT_CHAIN_SECRET": "verify-test"}):
         os.unlink(log_path)
 print("10 verify-audit.py zanjirni tasdiqlaydi va tahrirni ushlaydi  OK")
 
-print("ALL 10 AUDIT CHECKS PASSED")
+# 11 - critical hodisalar darhol ogohlantirish, oyna ichida deduplikatsiya
+with mock.patch.dict(os.environ, {"AUDIT_ALERT_WINDOW": "300"}):
+    auditlog._ALERT_STATE.clear()
+    auditlog._ALERT_RING.clear()
+    emitted = []
+    with mock.patch.object(auditlog.logger, "info", side_effect=emitted.append):
+        a1 = auditlog.log_event("admin_totp_replayed", request=Req(), secret="totp-secret-xyz")
+        a2 = auditlog.log_event("admin_totp_replayed", request=Req())
+        a3 = auditlog.log_event("admin_totp_replayed", request=Req())
+    assert a1.get("alert") is True and a1["severity"] == "critical"
+    assert not a2.get("alert") and not a3.get("alert")
+    assert len(auditlog.recent_alerts()) == 1
+    assert "totp-secret-xyz" not in json.dumps(auditlog.recent_alerts())
+print("11 critical ogohlantirish va deduplikatsiya ishlaydi                OK")
+
+
+# 12 - takroriy muvaffaqiyatsiz login chegaradan keyin ogohlantiradi
+with mock.patch.dict(os.environ, {"AUDIT_ALERT_WINDOW": "300"}):
+    auditlog._CHAIN["seq"] = 0
+    auditlog._CHAIN["prev"] = ""
+    auditlog._ALERT_STATE.clear()
+    auditlog._ALERT_RING.clear()
+    emitted = []
+    with mock.patch.object(auditlog.logger, "info", side_effect=emitted.append):
+        recs = [auditlog.log_event("admin_login_failed", request=Req(), fails=i) for i in (1, 2, 3, 4)]
+    hits = [r for r in recs if r.get("alert")]
+    assert len(hits) == 1 and hits[0]["severity"] == "medium" and hits[0]["alert_count"] == 3
+    # Ogohlantirish maydonlari qo'shilgan bo'lsa ham hash zanjiri buzilmaydi.
+    ok, count, err = auditlog.verify_chain(emitted)
+    assert ok and count == 4 and not err, err
+print("12 eskalatsiya va ogohlantirish bilan hash zanjiri butun            OK")
+
+
+# 13 - admin endpoint faqat admin kaliti/sessiyasi bilan ochiladi
+admin_text = open(os.path.join(BACKEND, "accounts", "admin_api.py"), encoding="utf-8").read()
+urls_text = open(os.path.join(BACKEND, "accounts", "urls.py"), encoding="utf-8").read()
+panel_text = open(os.path.join(BACKEND, "admin_panel", "index.html"), encoding="utf-8").read()
+assert "@admin_endpoint(\"GET\")\ndef security_alerts(request):" in admin_text
+assert "path(\"admin/security-alerts/\", admin_api.security_alerts" in urls_text
+assert 'data-route="security"' in panel_text and 'api("/security-alerts/")' in panel_text
+assert "auditlog.recent_alerts()" in admin_text
+print("13 admin security-alerts endpointi va panel bog'langan              OK")
+
+auditlog._ALERT_STATE.clear()
+auditlog._ALERT_RING.clear()
+print("ALL 13 AUDIT CHECKS PASSED")
