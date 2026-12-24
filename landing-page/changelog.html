@@ -98,6 +98,8 @@
         <li><strong>Privacy by default in the UI:</strong> the front page and the desktop request inspector now show a clear “No bodies stored” badge, a privacy breakdown, and a live latency pulse — reflecting the app's default of never storing bodies or sensitive headers.</li>
         <li><strong>More ways to inspect traffic:</strong> method filter chips (All / GET / POST) and p95 latency on the front page; one-click “Errors only” filter, p95 badge and a Security status card in the desktop app.</li>
         <li><strong>Hardened without Cloudflare:</strong> a new trust section highlights HMAC-signed relay auth, hash-locked CSP, the audit hash-chain and one-click abuse reporting.</li>
+        <li><strong>CLI health check &amp; terminal guide:</strong> <code>altb doctor [port]</code> checks backend, relay, token permissions and a local port in one command; the front page now has an interactive 3-step terminal walkthrough.</li>
+        <li><strong>Tunnel uptime:</strong> active desktop tunnels show a live uptime timer next to the local port.</li>
         <li><strong>Hardening:</strong> relay WebSocket payload validation, response binding to the requesting connection, JSON body shape checks, audit chain verification and CSP/i18n CI gates.</li>
         <li>Updated <a href="cli-docs.html">CLI docs</a> with the full ALTB flow.</li>
       </ul>

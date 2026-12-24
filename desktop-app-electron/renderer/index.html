@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; script-src 'self' 'sha256-9HNrwPbzEHEn3twJiq/zL3BHycHpLZRqCl9WwiZIBq8=' 'sha256-Diqk0wa8hXHhb3XOoosnU/aWoTXx5yPvHnJqToje0QA=' 'sha256-vNHErjZbXU+FQFsF7KdJ9gG7Hlj2N4TR9J41Db0cfLI='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https:; connect-src https://altb-backend.onrender.com wss://altb-relay.onrender.com https://fonts.googleapis.com https://fonts.gstatic.com http://localhost:8000 http://127.0.0.1:8000 ws://localhost:8000 ws://127.0.0.1:8000; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; script-src 'self' 'sha256-0m2fzrdhZQIWPE6vpLrIdQDvYaNlWQ0wzTNgcb/7cWE=' 'sha256-9HNrwPbzEHEn3twJiq/zL3BHycHpLZRqCl9WwiZIBq8=' 'sha256-vNHErjZbXU+FQFsF7KdJ9gG7Hlj2N4TR9J41Db0cfLI='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https:; connect-src https://altb-backend.onrender.com wss://altb-relay.onrender.com https://fonts.googleapis.com https://fonts.gstatic.com http://localhost:8000 http://127.0.0.1:8000 ws://localhost:8000 ws://127.0.0.1:8000; form-action 'none'">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -241,6 +241,7 @@
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .tunnel-meta { font-size: 12px; color: var(--text-faint); margin-top: 4px; }
+  .tunnel-uptime { color: var(--accent); font-variant-numeric: tabular-nums; }
 
   .tunnel-actions { display: flex; gap: 8px; flex-shrink: 0; }
   .icon-btn {
@@ -2497,6 +2498,32 @@ function updateTunnelsHeader() {
   if (emptyState) emptyState.style.display = count === 0 ? "block" : "none";
 }
 
+// --- TUNNEL UPTIME HELPERS ---
+function formatUptime(seconds) {
+  const s = Math.max(0, Math.floor(seconds));
+  if (s < 60) return s + "s";
+  const m = Math.floor(s / 60);
+  if (m < 60) return m + "m " + (s % 60) + "s";
+  return Math.floor(m / 60) + "h " + (m % 60) + "m";
+}
+let uptimeTicker = null;
+function refreshTunnelUptimes() {
+  const now = Date.now();
+  document.querySelectorAll(".tunnel-card[data-started-at]").forEach((card) => {
+    if (card.querySelector(".tunnel-status-dot.reconnecting")) return;
+    const el = card.querySelector(".tunnel-uptime");
+    if (!el) return;
+    const started = Number(card.dataset.startedAt);
+    if (!started || !Number.isFinite(started)) return;
+    el.textContent = formatUptime((now - started) / 1000);
+  });
+}
+function startUptimeTicker() {
+  if (uptimeTicker) return;
+  uptimeTicker = setInterval(refreshTunnelUptimes, 1000);
+}
+// --- END TUNNEL UPTIME HELPERS ---
+
 function addTunnelCard(tunnelId, port, url, isProtected, detectedName) {
   const emptyState = document.getElementById("tunnelsEmptyState");
   if (emptyState) emptyState.style.display = "none";
@@ -2507,12 +2534,13 @@ function addTunnelCard(tunnelId, port, url, isProtected, detectedName) {
   card.className = "tunnel-card";
   card.dataset.tunnelId = tunnelId;
   card.dataset.url = url;
+  card.dataset.startedAt = String(Date.now());
   card.innerHTML = `
     <span class="tunnel-status-dot live"></span>
     <div class="tunnel-info">
       <div class="tunnel-name">${displayName} ${isProtected ? '<span class="plan-tag pro" style="margin-left:6px;">🔒 protected</span>' : ""}</div>
       <div class="tunnel-url"></div>
-      <div class="tunnel-meta">localhost:${escapeHtml(String(port))} · just started</div>
+      <div class="tunnel-meta">localhost:${escapeHtml(String(port))} · <span class="tunnel-uptime" data-no-i18n>just started</span></div>
     </div>
     <div class="tunnel-actions">
       <button class="icon-btn" title="Copy URL" data-action="copy">
@@ -2532,6 +2560,7 @@ function addTunnelCard(tunnelId, port, url, isProtected, detectedName) {
   if (urlEl) urlEl.textContent = safeUrl;
 document.getElementById("tunnelList").prepend(card);
   updateTunnelsHeader();
+  startUptimeTicker();
 
   card.querySelector('[data-action="copy"]').addEventListener("click", () => {
     if (card.dataset.url) copyText(card.dataset.url);

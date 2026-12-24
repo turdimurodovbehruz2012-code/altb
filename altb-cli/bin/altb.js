@@ -20,6 +20,7 @@ const fs = require("fs");
 const os = require("os");
 const https = require("https");
 const http = require("http");
+const net = require("net");
 const crypto = require("crypto");
 
 const VERSION = "1.1.0";
@@ -87,6 +88,122 @@ function runStatus() {
   }
 }
 
+// --- DOCTOR HELPERS ---
+const DOCTOR_BACKEND_HOSTS = new Set(["altb-backend.onrender.com", "localhost", "127.0.0.1"]);
+const DOCTOR_RELAY_HOSTS = new Set(["altb-relay.onrender.com", "localhost", "127.0.0.1"]);
+
+function doctorHealthUrl(kind, relayUrl, apiBase) {
+  if (kind === "backend") {
+    const raw = String(apiBase || "").trim();
+    if (raw) {
+      try {
+        const u = new URL(raw);
+        if (u.protocol === "https:" || u.protocol === "http:") {
+          if (DOCTOR_BACKEND_HOSTS.has(u.hostname.toLowerCase())) {
+            const base = raw.replace(/\/+$/, "");
+            return base.endsWith("/api") ? base + "/health/" : base + "/api/health/";
+          }
+        }
+      } catch (e) {}
+    }
+    return "https://altb-backend.onrender.com/api/health/";
+  }
+  try {
+    const u = new URL(String(relayUrl || ""));
+    if (DOCTOR_RELAY_HOSTS.has(u.hostname.toLowerCase())) {
+      const proto = u.protocol === "ws:" ? "http:" : "https:";
+      return `${proto}//${u.host}/_health`;
+    }
+  } catch (e) {}
+  return "https://altb-relay.onrender.com/_health";
+}
+
+async function doctorProbe(url, timeoutMs = 8000, fetchImpl = globalThis.fetch) {
+  // Node 16 mosligi: AbortSignal.timeout yo'q, AbortController + timer ishlatamiz.
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), timeoutMs);
+  try {
+    const res = await fetchImpl(url, { signal: ac.signal, redirect: "error" });
+    return { ok: !!res.ok, status: res.status };
+  } catch (e) {
+    return { ok: false, error: e && e.message ? e.message : "unreachable" };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function doctorTcp(port, timeoutMs = 1500) {
+  return new Promise((resolve) => {
+    const socket = net.connect({ host: "127.0.0.1", port: Number(port) });
+    let done = false;
+    const finish = (ok) => {
+      if (done) return;
+      done = true;
+      try { socket.destroy(); } catch (e) {}
+      resolve(ok);
+    };
+    socket.setTimeout(timeoutMs);
+    socket.once("connect", () => finish(true));
+    socket.once("timeout", () => finish(false));
+    socket.once("error", () => finish(false));
+  });
+}
+// --- END DOCTOR HELPERS ---
+
+async function runDoctor(portArg) {
+  console.log(`ALTB doctor v${VERSION}`);
+  const token = getToken();
+  const envToken = String(process.env.ALTB_TOKEN || "").trim();
+  const safeToken = token ? `OK (${maskToken(token)}${envToken ? ", ALTB_TOKEN env" : ", saved"})` : "not set (run: altb login-token)";
+  console.log(`Token:  ${safeToken}`);
+
+  // POSIX: ~/.altb-cli/config.json faqat egasi o'qishi kerak (0600).
+  let modeWarn = false;
+  if (process.platform !== "win32" && !envToken) {
+    try {
+      const st = fs.statSync(configPath());
+      if ((st.mode & 0o077) !== 0) {
+        modeWarn = true;
+        console.log("Config: WARN  config.json is readable by others — run: chmod 600 " + configPath());
+      } else {
+        console.log("Config: OK   0600");
+      }
+    } catch (e) {
+      console.log("Config: OK   no saved config file");
+    }
+  } else {
+    console.log("Config: OK   " + (envToken ? "environment token" : "Windows ACL / none"));
+  }
+
+  let failed = false;
+  const targets = [
+    ["Backend", doctorHealthUrl("backend", DEFAULT_RELAY_URL, process.env.ALTB_API_BASE)],
+    ["Relay", doctorHealthUrl("relay", DEFAULT_RELAY_URL)],
+  ];
+  for (const [label, url] of targets) {
+    const r = await doctorProbe(url);
+    if (r.ok) console.log(`${label}:  OK   ${url}`);
+    else {
+      failed = true;
+      console.log(`${label}:  FAIL ${url} (${r.error || "HTTP " + r.status})`);
+    }
+  }
+
+  if (portArg != null && portArg !== "") {
+    if (!isValidPort(portArg)) {
+      failed = true;
+      console.log(`Local:  FAIL invalid port "${portArg}"`);
+    } else {
+      const ok = await doctorTcp(portArg);
+      console.log(ok ? `Local:  OK   127.0.0.1:${portArg} is listening`
+                     : `Local:  FAIL 127.0.0.1:${portArg} is not reachable`);
+      if (!ok) failed = true;
+    }
+  }
+  console.log(failed ? "Doctor: issues found." : "Doctor: all checks passed.");
+  return failed ? 1 : 0;
+}
+
 function printHelp() {
   console.log(`
 ALTB CLI v${VERSION} - expose a local port to the internet
@@ -97,6 +214,7 @@ Usage:
   altb login-token                     ALTB hisob tokenini saqlash (interaktiv)
   altb login-token -                   Tokenni stdin orqali o'qish (tarixga yozilmaydi)
   altb status                          Token/konfig holatini ko'rsatish
+  altb doctor [port]                   Backend, relay, token va lokal portni tekshirish
   altb logout                          Saqlangan tokenni o'chirish
   altb http <port>                     Tasodifiy trycloudflare URL (login shart emas)
   altb http <port> --domain=<host>     O'z domeningiz (Cloudflare login kerak)
@@ -761,6 +879,8 @@ if (!command || command === "--help" || command === "-h") {
   runLoginToken(args[1] || "");
 } else if (command === "status") {
   runStatus();
+} else if (command === "doctor") {
+  runDoctor(args[1]).then((code) => { process.exitCode = code; });
 } else if (command === "logout") {
   runLogout();
 } else if (command === "http") {

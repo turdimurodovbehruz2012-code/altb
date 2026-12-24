@@ -48,6 +48,10 @@ for needle in [
     "Hardened at every hop.",
     ".well-known/security.txt",
     'href="abuse.html"',
+    'id="cli-walk"',
+    "Three commands to a live link.",
+    "function renderWalkStep(idx)",
+    'id="walkCopyBtn"',
 ]:
     assert needle in site, f"landing page missing {needle!r}"
 
@@ -74,8 +78,17 @@ for needle in [
     'id="securityStatusSection"',
     "Security status",
     "Basic Auth brute-force limit: 10 failed attempts per minute per IP",
+    "function formatUptime(seconds)",
+    "function startUptimeTicker()",
+    'class="tunnel-uptime"',
 ]:
     assert needle in app, f"renderer missing {needle!r}"
+
+# 4b) CLI docs yangi `altb doctor` buyrug'ini qamrab oladi.
+cli_docs = (ROOT / "landing-page" / "cli-docs.html").read_text(encoding="utf-8")
+for needle in ['id="doctor"', "altb doctor [port]", "altb doctor 8000", "altb logout"]:
+    assert needle in cli_docs, f"cli-docs.html missing {needle!r}"
+assert " ? " not in cli_docs, "cli-docs.html contains broken arrow glyphs"
 
 # 5) "No bodies stored" da'vosi default xatti-harakatga mos: opt-in flaglar.
 assert 'process.env.ALTB_CAPTURE_BODIES === "1"' in main
@@ -90,7 +103,8 @@ for name, keys in [
     ("landing.json", ["No bodies stored", "Privacy by default", "Your traffic stays yours.",
                       "Visible in the inspector", "Never stored by default", "Latency",
                       "Built without Cloudflare", "Hardened at every hop.", "Signed relay auth",
-                      "CSP hash-locked", "Audit hash-chain", "Abuse reporting", "Filter by method"]),
+                      "CSP hash-locked", "Audit hash-chain", "Abuse reporting", "Filter by method",
+                      "Terminal walkthrough", "Three commands to a live link.", "CLI steps"]),
     ("app.json", ["No bodies stored", "Bodies and sensitive headers are not stored by default",
                   "Latency", "Last 24 requests", "Recent response times", "Security status",
                   "Request privacy", "Password-protected tunnels", "Encrypted relay",

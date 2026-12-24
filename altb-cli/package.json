@@ -6,7 +6,7 @@
     "altb": "./bin/altb.js"
   },
   "scripts": {
-    "test": "node tests/cli.test.js"
+    "test": "node tests/cli.test.js && node tests/doctor.test.js"
   },
   "engines": {
     "node": ">=16"

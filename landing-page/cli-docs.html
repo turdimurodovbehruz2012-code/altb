@@ -93,6 +93,7 @@
     <a href="#https">altb https</a>
     <a href="#login-token">altb login-token</a>
     <a href="#status">altb status</a>
+    <a href="#doctor">altb doctor</a>
     <h5>More</h5>
     <a href="#http">Random URL (altb http)</a>
     <a href="#login">Cloudflare domain login</a>
@@ -102,7 +103,7 @@
 
   <main>
     <h1>CLI Docs</h1>
-    <div class="note" style="background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.28);border-radius:10px;padding:12px 14px;margin-bottom:18px;"><p style="margin:0;color:var(--text);font-size:14px;"><strong>New:</strong> <code>altb https &lt;port&gt;</code> uses the ALTB relay and gives you a real ALTB address like <code>https://myapp.altb.bbroot.com</code>. Desktop app is still the easiest way for most users ? <a href="index.html#download">download it here</a>.</p></div>
+    <div class="note" style="background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.28);border-radius:10px;padding:12px 14px;margin-bottom:18px;"><p style="margin:0;color:var(--text);font-size:14px;"><strong>New:</strong> <code>altb https &lt;port&gt;</code> uses the ALTB relay and gives you a real ALTB address like <code>https://myapp.altb.bbroot.com</code>. Desktop app is still the easiest way for most users &rarr; <a href="index.html#download">download it here</a>.</p></div>
     <p>The <code>altb</code> command line tool is for terminals, servers and CI. No window, no tray.</p>
 
     <h2 id="install">Install</h2>
@@ -116,7 +117,7 @@ npm install -g .
 altb --version</code></pre>
 
     <h2 id="quickstart">Quick start (ALTB address)</h2>
-    <p>1) Copy your CLI token from the desktop app: <strong>Settings ? CLI login token ? Copy CLI token</strong>.</p>
+    <p>1) Copy your CLI token from the desktop app: <strong>Settings &rarr; CLI login token &rarr; Copy CLI token</strong>.</p>
     <pre><code><span class="comment"># save token locally (interactive)</span>
 altb login-token
 
@@ -154,6 +155,12 @@ altb login-token -</code></pre>
 altb logout</code></pre>
     <p><code>status</code> shows a masked token and config path. <code>logout</code> removes the locally saved token.</p>
 
+    <h2 id="doctor">altb doctor [port]</h2>
+    <p>Checks backend health, relay health, your saved token and config permissions in one command. Pass a local port to verify that your app is listening on <code>127.0.0.1</code>.</p>
+    <pre><code>altb doctor
+altb doctor 8000</code></pre>
+    <p>Exits with code <code>1</code> if any check fails, so it can be used in scripts and CI. Health check hosts are limited to the official ALTB endpoints (or local dev overrides).</p>
+
     <h2 id="http">Random URL (no ALTB login)</h2>
     <p>For a quick random URL without ALTB account login, use Cloudflare quick tunnel mode:</p>
     <pre><code>altb http 3000</code></pre>
@@ -171,14 +178,15 @@ altb http 8000 --domain=api.mysite.dev</code></pre>
       <tr><td><code>altb https &lt;port&gt; --name=myapp</code></td><td>Use a specific ALTB name</td></tr>
       <tr><td><code>altb login-token</code></td><td>Save ALTB token locally</td></tr>
       <tr><td><code>altb status</code></td><td>Show masked token/config status</td></tr>
+      <tr><td><code>altb doctor [port]</code></td><td>Check backend, relay, token and local port</td></tr>
       <tr><td><code>altb logout</code></td><td>Remove saved token</td></tr>
       <tr><td><code>altb http &lt;port&gt;</code></td><td>Random quick tunnel URL (no ALTB login)</td></tr>
       <tr><td><code>--version</code> / <code>--help</code></td><td>Version/help</td></tr>
     </table>
 
     <h2 id="faq">FAQ</h2>
-    <p><strong>Where do I get the token?</strong><br>Desktop app ? Settings ? CLI login token ? Copy CLI token. Keep it private.</p>
-    <p><strong>Does the CLI show request history like the desktop app?</strong><br>Not yet ? request inspector is currently a desktop-app feature.</p>
+    <p><strong>Where do I get the token?</strong><br>Desktop app &rarr; Settings &rarr; CLI login token &rarr; Copy CLI token. Keep it private.</p>
+    <p><strong>Does the CLI show request history like the desktop app?</strong><br>Not yet &mdash; request inspector is currently a desktop-app feature.</p>
     <p><strong>Is <code>altb http</code> the same as <code>altb https</code>?</strong><br>No. <code>altb https</code> uses your ALTB account/name on the ALTB relay. <code>altb http</code> uses a random Cloudflare quick tunnel URL.</p>
   </main>
 </div>

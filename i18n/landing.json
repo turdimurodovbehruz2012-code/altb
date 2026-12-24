@@ -211,7 +211,14 @@
   "Every public tunnel shows a one-click": "Har bir ochiq tunnelda bir bosishda",
   "report link": "xabar berish havolasi",
   ".": ".",
-  "Filter by method": "Usul bo'yicha filtrlash"
+  "Filter by method": "Usul bo'yicha filtrlash",
+  "Terminal walkthrough": "Terminal bosqichma-bosqich qo'llanma",
+  "Three commands to a live link.": "Jonli havolagacha uchta buyruq.",
+  "CLI steps": "CLI bosqichlari",
+  "1 · Login": "1 · Kirish",
+  "2 · Check": "2 · Tekshirish",
+  "3 · Share": "3 · Ulashish",
+  "bash — altb": "bash — altb"
  },
  "keep": [
   "ALTB",
