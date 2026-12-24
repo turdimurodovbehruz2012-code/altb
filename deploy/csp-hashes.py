@@ -25,7 +25,9 @@ def file_hashes(path):
     html = open(path, encoding="utf-8", newline="").read()
     out = []
     for m in SCRIPT_RE.finditer(html):
-        digest = hashlib.sha256(m.group(1).encode("utf-8")).digest()
+        # Windows (CRLF) va Linux/CI/Vercel (LF) bir xil hash hisoblaydi.
+        content = m.group(1).replace("\r\n", "\n").encode("utf-8")
+        digest = hashlib.sha256(content).digest()
         out.append("sha256-" + base64.b64encode(digest).decode("ascii"))
     return sorted(set(out))
 

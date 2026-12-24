@@ -26,6 +26,7 @@ def check(cond, label):
 
 tool_src = open(TOOL, encoding="utf-8").read()
 check('"**"' in tool_src and "recursive=True" in tool_src, "CSP hash skaneri subpapkalarni ham qamrab oladi")
+check('replace("\\r\\n", "\\n")' in tool_src, "CSP hash Windows/Linux satr yakuniga bog'liq emas")
 
 config = json.load(open(VERCEL, encoding="utf-8"))
 csp = ""
@@ -47,7 +48,8 @@ missing = []
 for path in html_files:
     html = open(path, encoding="utf-8", newline="").read()
     for m in SCRIPT_RE.finditer(html):
-        digest = hashlib.sha256(m.group(1).encode("utf-8")).digest()
+        content = m.group(1).replace("\r\n", "\n").encode("utf-8")
+        digest = hashlib.sha256(content).digest()
         h = "sha256-" + base64.b64encode(digest).decode("ascii")
         if h not in declared:
             missing.append((os.path.relpath(path, ROOT), h))

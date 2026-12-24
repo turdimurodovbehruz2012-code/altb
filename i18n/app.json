@@ -263,7 +263,12 @@
   "Use the ALTB relay": "ALTB relay’dan foydalaning",
   "Scan to open": "Ochish uchun skanerlang",
   "Close": "Yopish",
-  "Close request details": "So‘rov tafsilotlarini yopish"
+  "Close request details": "So‘rov tafsilotlarini yopish",
+  "No bodies stored": "Tana ma'lumoti saqlanmaydi",
+  "Bodies and sensitive headers are not stored by default": "Tanalar va sezgir sarlavhalar sukut bo'yicha saqlanmaydi",
+  "Latency": "Kechikish",
+  "Last 24 requests": "Oxirgi 24 ta so'rov",
+  "Recent response times": "So'nggi javob vaqtlari"
  },
  "keep": [
   "ALTB",

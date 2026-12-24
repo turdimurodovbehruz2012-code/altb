@@ -94,7 +94,8 @@
       <ul>
         <li><strong>Real ALTB address in CLI:</strong> <code>altb https 8000</code> asks for a name and opens <code>https://&lt;name&gt;.altb.bbroot.com</code> through the ALTB relay. No Cloudflare account needed.</li>
         <li><strong>Safe token login:</strong> copy your token from desktop <em>Settings → CLI login token</em>, then run <code>altb login-token</code> (or <code>altb login-token -</code> via stdin). Token is stored locally with <code>0600</code> permissions; <code>altb status</code> shows a masked token and <code>altb logout</code> removes it.</li>
-        <li><strong>Live Requests preview:</strong> copy URL, replay animation, pause/resume, status pill and a cleaner mobile layout on the front page.</li>
+        <li><strong>Live Requests preview:</strong> copy URL, replay animation, pause/resume, status pill, latency sparkline and a cleaner mobile layout on the front page.</li>
+        <li><strong>Privacy by default in the UI:</strong> the front page and the desktop request inspector now show a clear “No bodies stored” badge, a privacy breakdown, and a live latency pulse — reflecting the app's default of never storing bodies or sensitive headers.</li>
         <li><strong>Hardening:</strong> relay WebSocket payload validation, response binding to the requesting connection, JSON body shape checks, audit chain verification and CSP/i18n CI gates.</li>
         <li>Updated <a href="cli-docs.html">CLI docs</a> with the full ALTB flow.</li>
       </ul>
